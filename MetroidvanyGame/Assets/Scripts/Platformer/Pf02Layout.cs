@@ -128,14 +128,17 @@ namespace Fortress.Platformer
         // с кругами НЕ синхронно (автор: «придётся крутиться, чтобы дождаться панельки»).
         public const float CircleR = 0.595f;
         public const float CircleT = 0.1f;
-        public const float CircleDX = 0.907f;     // от правой колонки правых квадратов до центра круга
-        public const float CircleGap = 1.0f;      // между кругами (кромка — кромка)
+        // Круги прилегают к краям (автор 2026-11-29: «на рисунке круги специально прилегают к краям — оттуда легче слезть
+        // с квадрата на круг»): верхний — на уровне верхнего правого угла верхнего квадрата, нижний — нижнего правого угла
+        // нижнего квадрата; от кромки угловой платформы до кромки круга — 0.05, как между квадратами.
+        public const float CircleEdgeGap = 0.05f;
         public static float CircleSpin => V / CircleR * Mathf.Rad2Deg;   // °/с: скорость края — v
         public static float BridgeSpeed => 2f * V;
-        static float CircleX => SquareBL(1).x + Side + CircleDX;
+        static float CircleX => SquareBL(1).x + Side + Plat * 0.5f + CircleEdgeGap + CircleR;
         static float MidZ => Zc + Side * 0.5f;    // середина между правыми квадратами
-        public static Vector3 CircleUp => new Vector3(CircleX, 0f, MidZ + CircleGap * 0.5f + CircleR);
-        public static Vector3 CircleDown => new Vector3(CircleX, 0f, MidZ - CircleGap * 0.5f - CircleR);
+        public static Vector3 CircleUp => new Vector3(CircleX, 0f, SquareBL(1).z + Side);
+        public static Vector3 CircleDown => new Vector3(CircleX, 0f, SquareBL(2).z);
+        public static float CircleGap => CircleUp.z - CircleDown.z - 2f * CircleR;   // между кругами (кромка — кромка)
         /// <summary>Мостик: центр у нижнего круга (старт) и ход вдоль +Z до верхнего; зазор до кромки круга 0.03.</summary>
         public static Vector3 BridgeLow => new Vector3(CircleX, 0f, CircleDown.z + CircleR + 0.03f + Plat * 0.5f);
         public static float BridgeTravel => CircleGap - 0.06f - Plat;
