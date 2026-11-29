@@ -105,7 +105,7 @@ namespace Fortress.Platformer
         public const float RightDX = 1.5f;       // правые квадраты правее левого на 1.5 (схема: 511 px); соседние углы — 0.5 м
         public const float PitY = -1.0f;         // дно провала под платформами
         public const float ArenaPad = 0.6f;      // от крайних платформ до стен вокруг
-        public static float CornerPause = 0.2f;     // автор 2026-11-29: «на каждом углу пускай будет микропауза на 0.2 с»
+        public static float CornerPause = 0.4f;     // автор 2026-11-29: «микропауза на 0.2 с», потом «паузу на месте вдвое увеличь» — 0.4
         public static float SquareSpeed => 2f * V;   // автор: «4v», потом «замедляем всё вдвое» (2026-11-29) — 2v
         public static Vector3 Entry => new Vector3(XEnd, 0f, Zc);
         /// <summary>Нижний левый угол квадрата k (0 — левый, 1 — правый верхний, 2 — правый нижний), центр платформы на опоре.</summary>
