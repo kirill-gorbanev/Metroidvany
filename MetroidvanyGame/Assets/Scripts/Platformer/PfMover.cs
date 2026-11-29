@@ -14,6 +14,12 @@ namespace Fortress.Platformer
     {
         public Vector3 axis = Vector3.forward;
         public float travel = 1f, speed = 0.3f, dwell = 3f, phase = 0f, spin = 0f;
+        // ХОД ПО ЗАМКНУТОЙ ЛОМАНОЙ (уровень 2, «платформы по квадрату», 2026-11-29): loop — углы в мире по порядку обхода,
+        // loopSpeed — скорость на отрезке, brake — торможение на углах (Df автора: 0 — разворот без замедления, 1 — разгон и
+        // торможение по косинусу на весь отрезок). Если loop задан, travel/dwell не используются. Платформы одного квадрата —
+        // те же углы и та же фаза, но старт с разных углов (loopStart) — поэтому ходят синхронно.
+        public Vector3[] loop; public float loopSpeed = 1f, brake = 0f, cornerPause = 0f; public int loopStart = 0;   // cornerPause — стоит на каждом углу, с
+        bool Looping => loop != null && loop.Length >= 2 && loopSpeed > 0f;
 
         public static readonly List<PfMover> All = new List<PfMover>();
         Rigidbody rb; Vector3 origin; Quaternion rot0; float t;
@@ -26,7 +32,7 @@ namespace Fortress.Platformer
         {
             get
             {
-                float tm = MoveTime; if (tm <= 0f) return 0f;
+                float tm = MoveTime; if (tm <= 0f || Looping) return 0f;
                 float u = Mathf.Repeat(t, 2f * (tm + dwell));
                 if (u < dwell) return dwell - u;
                 if (u >= dwell + tm && u < 2f * dwell + tm) return 2f * dwell + tm - u;
@@ -50,8 +56,34 @@ namespace Fortress.Platformer
 
         float MoveTime => travel > 0f && speed > 0f ? travel * Mathf.PI / (2f * speed) : 0f;   // косинус: пиковая скорость = speed
 
+        /// <summary>Время на один отрезок ломаной: при торможении по косинусу пиковая скорость — loopSpeed, отрезок дольше.</summary>
+        float MoveLegTime(float len) => len / loopSpeed * (1f + Mathf.Clamp01(brake) * (Mathf.PI * 0.5f - 1f));
+        float LegTime(float len) => cornerPause + MoveLegTime(len);   // пауза на углу в начале отрезка + ход
+
+        Vector3 LoopPos(float time)
+        {
+            int n = loop.Length; float total = 0f;
+            for (int i = 0; i < n; i++) total += LegTime(Vector3.Distance(loop[i], loop[(i + 1) % n]));
+            float u = Mathf.Repeat(time, total);
+            for (int k = 0; k < n; k++)
+            {
+                int i = (loopStart + k) % n; Vector3 a = loop[i], b = loop[(i + 1) % n];
+                float lt = LegTime(Vector3.Distance(a, b));
+                if (u <= lt)
+                {
+                    if (u < cornerPause) return a;                     // микропауза на углу (автор: «0.2 с»)
+                    float x = (u - cornerPause) / (lt - cornerPause), df = Mathf.Clamp01(brake);
+                    float sCos = 0.5f - 0.5f * Mathf.Cos(Mathf.PI * x);
+                    return Vector3.Lerp(a, b, Mathf.Lerp(x, sCos, df));
+                }
+                u -= lt;
+            }
+            return loop[loopStart % n];
+        }
+
         Vector3 Pos(float time)
         {
+            if (Looping) return LoopPos(time);
             float tm = MoveTime; if (tm <= 0f) return origin;
             float cycle = 2f * (tm + dwell), u = Mathf.Repeat(time, cycle), s;
             if (u < dwell) s = 0f;
@@ -68,7 +100,7 @@ namespace Fortress.Platformer
         {
             Vector3 p0 = Pos(t); t += dt; Vector3 p1 = Pos(t);
             Velocity = (p1 - p0) / Mathf.Max(dt, 1e-5f);
-            if (MoveTime > 0f) rb.MovePosition(p1);
+            if (MoveTime > 0f || Looping) rb.MovePosition(p1);
             if (Mathf.Abs(spin) > 0.001f) rb.MoveRotation(Rot(t));
         }
     }

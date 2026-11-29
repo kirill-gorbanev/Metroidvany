@@ -18,7 +18,7 @@ namespace Fortress.EditorTools
         public static bool Verbose;
         static float simTime; static int turnSign = -1;          // знак хода мыши для поворота вправо (уточняется по ходу)
 
-        static string Begin()
+        public static string Begin()
         {
             if (!EditorApplication.isPlaying) return "нужен Play (сцена Platformer01)";
             H = Arm2Hero.Live;
@@ -28,12 +28,12 @@ namespace Fortress.EditorTools
             Arm2Hero.Manual = true; Physics.simulationMode = SimulationMode.Script;
             return null;
         }
-        static void End()
+        public static void End()
         {
             Physics.simulationMode = savedMode == SimulationMode.Script ? SimulationMode.FixedUpdate : savedMode;
             Arm2Hero.Manual = false;
         }
-        static void Step() { foreach (var m in Arm2Mover.All) m.FixedStep(Dt); foreach (var m in PfMover.All) m.FixedStep(Dt); foreach (var p in PfBreakPlank.All) p.FixedStep(Dt); foreach (var l in PfArrowLauncher.All) l.FixedStep(Dt); foreach (var pl in PfPlate.All) pl.FixedStep(Dt); foreach (var tr in PfGuardTrap.All) tr.FixedStep(Dt); if (PfGuard.Live) PfGuard.Live.FixedStep(Dt); foreach (var bo in PfBounce.All) bo.FixedStep(Dt); PfIce.Step(Dt); foreach (var lv in PfLever.All) lv.FixedStep(Dt); foreach (var dr in PfDoor.All) dr.FixedStep(Dt); if (PfFinish.Live) PfFinish.Live.FixedStep(Dt); H.FixedStep(Dt); Physics.SyncTransforms(); foreach (var z in PfLaser.All) z.FixedStep(Dt); Physics.Simulate(Dt); simTime += Dt; }
+        static void Step() { foreach (var m in Arm2Mover.All) m.FixedStep(Dt); foreach (var m in PfMover.All) m.FixedStep(Dt); foreach (var fz in PfFallZone.All.ToArray()) fz.FixedStep(Dt); foreach (var p in PfBreakPlank.All) p.FixedStep(Dt); foreach (var l in PfArrowLauncher.All) l.FixedStep(Dt); foreach (var pl in PfPlate.All) pl.FixedStep(Dt); foreach (var tr in PfGuardTrap.All) tr.FixedStep(Dt); if (PfGuard.Live) PfGuard.Live.FixedStep(Dt); foreach (var bo in PfBounce.All) bo.FixedStep(Dt); PfIce.Step(Dt); foreach (var lv in PfLever.All) lv.FixedStep(Dt); foreach (var dr in PfDoor.All) dr.FixedStep(Dt); if (PfFinish.Live) PfFinish.Live.FixedStep(Dt); H.FixedStep(Dt); Physics.SyncTransforms(); foreach (var z in PfLaser.All) z.FixedStep(Dt); Physics.Simulate(Dt); simTime += Dt; }
 
         static bool lastLmb;
         static void Frame(Vector3 cursorWorld, bool lmb, Vector2 delta)
@@ -45,7 +45,7 @@ namespace Fortress.EditorTools
             H.FrameStep(f); H.LateStep(f.dt);
             for (int k = 0; k < StepsPerFrame; k++) Step();
         }
-        static void Hold(Vector3 c, float sec, bool lmb, Vector2 d) { int n = Mathf.RoundToInt(sec / (Dt * StepsPerFrame)); for (int i = 0; i < n; i++) Frame(c, lmb, d); }
+        public static void Hold(Vector3 c, float sec, bool lmb, Vector2 d) { int n = Mathf.RoundToInt(sec / (Dt * StepsPerFrame)); for (int i = 0; i < n; i++) Frame(c, lmb, d); }
 
         static float Heading(Vector3 v) => Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg;
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }

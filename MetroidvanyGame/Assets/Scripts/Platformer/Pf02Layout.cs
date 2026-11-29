@@ -19,7 +19,9 @@ namespace Fortress.Platformer
         // ЕДИНИЦЫ АВТОРА
         public const float M = 0.33f;           // одно место тела = одно движение, м
         public static float V = 0.66f;          // скорость тела v, м/с (≈ 0.33 м за 0.5 с); механизмы — в долях v
-        public static float Df = 0f;            // торможение движущихся платформ на точках разворота (автор: «пока 0»)
+        // торможение движущихся платформ на точках разворота. Автор: «пока 0, потом, может, поменяю». Замер точки 3 (2v):
+        // при 0 тело сбрасывает на развороте за 0.4–1 с — и без хвата, и держась рукой; при 0.5 и 1 едет, смещение ≤ 0.05 м
+        public static float Df = 0.5f;
 
         // ОБЩИЕ РАЗМЕРЫ
         public const float Half = 0.6f;         // полуширина коридора 0.6 (автор: «стены раздвинуть вдвое» — было 0.3)
@@ -74,9 +76,11 @@ namespace Fortress.Platformer
             S(3, "ступенька вниз 1",   0.6f, -0.2f),
             S(3, "ступенька вниз 2",   0.6f, -0.4f),
             S(3, "низ спуска",         0.6f, -0.6f),
-            // 4 — проход под навесом на два места («прячет взгляд»; на схеме — штриховка), за ним место
-            S(4, "под навесом",        2f,   -0.6f, Half, true),
-            S(4, "за навесом",         1f,   -0.6f),
+            // 4 — проход под навесом («прячет взгляд»; на схеме — штриховка). Автор 2026-11-29: «удлини кусок с перегородкой —
+            // надо длиннее — и больше запаса спереди-сзади + надпись „ПКМ вращать камеру“» — навес 4 движения, запас 1.5 и 2
+            S(4, "перед навесом",      1.5f, -0.6f),
+            S(4, "под навесом",        4f,   -0.6f, Half, true),
+            S(4, "за навесом",         2f,   -0.6f),
             // 5 — три подъёма по 0.2, проступь полтора тела (в одно тело тело съезжало назад при следующем хвате — замер точки 2)
             S(5, "подъём 1",           1.5f, -0.4f),
             S(5, "подъём 2",           1.5f, -0.2f),
@@ -90,6 +94,50 @@ namespace Fortress.Platformer
             return s;
         }
         public static float XEnd => Spans[Spans.Length - 1].x1;
+
+        // БЛОК 8 — ПЛАТФОРМЫ ПО КВАДРАТУ (Figma: Group 98 — левый, 99 — правый верхний, 100 — правый нижний; 1 м = 344 px).
+        // Автор: «синий квадрат размером с тело — платформа», 4 платформы в углах квадрата ходят синхронно по стрелкам,
+        // сторона — 3 тела, скорость 4v, Df = 0. Два пути: по верхнему или по нижнему квадрату.
+        public const float Side = 3f * M;        // сторона квадрата ≈ 1.0 м (центр угла — центр угла)
+        public const float Plat = 0.45f;         // платформа (место тела) и её толщина
+        public const float PlatT = 0.1f;
+        public const float Gap0 = 0.365f;        // от конца коридора до центра первой платформы (зазор кромок ≈ 0.14)
+        public const float RightDX = 1.5f;       // правые квадраты правее левого на 1.5 (схема: 511 px); соседние углы — 0.5 м
+        public const float PitY = -1.0f;         // дно провала под платформами
+        public const float ArenaPad = 0.6f;      // от крайних платформ до стен вокруг
+        public static float CornerPause = 0.2f;     // автор 2026-11-29: «на каждом углу пускай будет микропауза на 0.2 с»
+        public static float SquareSpeed => 2f * V;   // автор: «4v», потом «замедляем всё вдвое» (2026-11-29) — 2v
+        public static Vector3 Entry => new Vector3(XEnd, 0f, Zc);
+        /// <summary>Нижний левый угол квадрата k (0 — левый, 1 — правый верхний, 2 — правый нижний), центр платформы на опоре.</summary>
+        public static Vector3 SquareBL(int k)
+        {
+            Vector3 l = Entry + Vector3.right * Gap0;
+            return k == 0 ? l : l + new Vector3(RightDX, 0f, k == 1 ? Side : -Side);
+        }
+        /// <summary>Углы обхода по стрелкам схемы (вид сверху, север — +Z): вверх по левой стороне, вправо по верху, вниз
+        /// по правой, влево по низу — по часовой.</summary>
+        public static Vector3[] SquareLoop(int k)
+        {
+            Vector3 bl = SquareBL(k);
+            return new[] { bl, bl + Vector3.forward * Side, bl + new Vector3(Side, 0f, Side), bl + Vector3.right * Side };
+        }
+        public static readonly string[] SquareNames = { "левый", "правый верхний", "правый нижний" };
+        /// <summary>Провал с платформами: x, z границы внутри стен.</summary>
+        public static float ArenaX0 => XEnd;
+        public static float ArenaX1 => SquareBL(1).x + Side + Plat * 0.5f + ArenaPad;
+        public static float ArenaZ0 => SquareBL(2).z - Plat * 0.5f - ArenaPad;
+        public static float ArenaZ1 => SquareBL(1).z + Side + Plat * 0.5f + ArenaPad;
+
+        /// <summary>Надписи-подсказки на полу (автор: «в начало надпись — ЛКМ двигаться», перед навесом — «ПКМ вращать камеру»).</summary>
+        public static (Vector3 at, float yaw, string text)[] Hints()
+        {
+            var before = System.Array.Find(Spans, s => s.name == "перед навесом");
+            return new[]
+            {
+                (new Vector3(0.75f, 0f, 0f), StartYaw, "ЛКМ — двигаться"),   // впереди героя (старт — x 0)
+                (new Vector3(before.x0 + 0.15f, before.y, Zc), StartYaw, "ПКМ — вращать камеру"),   // ближе к началу запаса: не под краем навеса
+            };
+        }
 
         public static readonly string[] BlockNames =
         {

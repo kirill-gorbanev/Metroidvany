@@ -15,6 +15,7 @@ namespace Fortress.EditorTools
         const string MatDir = "Assets/Location/Platformer/Materials";
 
         static readonly Color FloorC = new Color(0.30f, 0.31f, 0.33f), WallC = new Color(0.52f, 0.44f, 0.36f), PitC = new Color(0.22f, 0.21f, 0.21f);
+        static readonly Color PlatC = new Color(0.17f, 0.45f, 0.84f);   // синий, как на схеме автора
         static readonly Color StepA = new Color(0.44f, 0.46f, 0.50f), StepB = new Color(0.52f, 0.54f, 0.58f), RoofC = new Color(0.40f, 0.36f, 0.32f);
 
         static Material Mat(string n, Color c)
@@ -54,6 +55,24 @@ namespace Fortress.EditorTools
         {
             var t = Box(n, x0, x1, floorY + Pf02Layout.RoofUp, floorY + Pf02Layout.RoofUp + Pf02Layout.RoofT, z0, z1, "Крыша", RoofC, parent);
             t.GetComponent<BoxCollider>().isTrigger = true;
+        }
+
+        /// <summary>Надпись-подсказка на полу: лежит почти плашмя (наклон 70°), читается из-за спины героя; без коллайдера.
+        /// Материал — тот же, что у надписей первого уровня (шейдер с проверкой глубины: сквозь стены не видна).</summary>
+        static void Hint(string text, Vector3 at, float yaw, Transform parent)
+        {
+            var g = new GameObject("Подсказка: " + text);
+            g.transform.SetParent(parent, false);
+            g.transform.SetPositionAndRotation(at + Vector3.up * 0.01f, Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(70f, 0f, 0f));
+            var tm = g.AddComponent<TextMesh>();
+            tm.text = text; tm.fontSize = 64; tm.characterSize = 0.02f; tm.anchor = TextAnchor.LowerCenter;
+            tm.alignment = TextAlignment.Center; tm.color = new Color(1f, 0.82f, 0.45f);
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); tm.font = font;
+            string p = $"{MatDir}/Текст.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (!m) { m = new Material(Shader.Find("Fortress/Pf01 Text")); AssetDatabase.CreateAsset(m, p); }
+            m.mainTexture = font.material.mainTexture;
+            g.GetComponent<MeshRenderer>().sharedMaterial = m;
         }
 
         [MenuItem("Fortress/Platformer/Build Level 02")]
@@ -133,8 +152,46 @@ namespace Fortress.EditorTools
                 }
                 // временный торец: дальше будет блок 8 (платформы по квадрату) — точка 3
                 var e = Pf02Layout.Spans[Pf02Layout.Spans.Length - 1];
-                Box("торец (дальше — блок 8, точка 3)", e.x1, e.x1 + 0.2f, B, e.y + up, zc - WO, zc + WO, "Стена", WallC, world);
             }
+
+            // БЛОК 8 — провал со стенами вокруг и три квадрата платформ (PfMover в режиме ломаной, 4 платформы на квадрат)
+            {
+                var b8 = new GameObject("8 Платформы по квадрату").transform; b8.SetParent(world, false);
+                float zc = Pf02Layout.Zc, ax0 = Pf02Layout.ArenaX0, ax1 = Pf02Layout.ArenaX1, az0 = Pf02Layout.ArenaZ0, az1 = Pf02Layout.ArenaZ1, py = Pf02Layout.PitY;
+                const float t = 0.3f;
+                Box("дно провала", ax0, ax1, B, py, az0, az1, "Яма", PitC, b8);
+                Box("стена север", ax0 - t, ax1 + t, B, up, az1, az1 + t, "Стена", WallC, b8);
+                Box("стена юг", ax0 - t, ax1 + t, B, up, az0 - t, az0, "Стена", WallC, b8);
+                Box("стена восток (дальше — круги, точка 4)", ax1, ax1 + t, B, up, az0, az1, "Стена", WallC, b8);
+                Box("стена запад (над входом)", ax0 - t, ax0, B, up, zc + hw, az1, "Стена", WallC, b8);
+                Box("стена запад (под входом)", ax0 - t, ax0, B, up, az0, zc - hw, "Стена", WallC, b8);
+                Box("стена запад (под краем коридора)", ax0 - t, ax0, B, py, zc - hw, zc + hw, "Стена", WallC, b8);
+                
+                for (int k = 0; k < 3; k++)
+                {
+                    var loop = Pf02Layout.SquareLoop(k);
+                    for (int j = 0; j < 4; j++)
+                    {
+                        Vector3 c = loop[j] + Vector3.down * (Pf02Layout.PlatT * 0.5f);
+                        var pt = Solid($"квадрат {Pf02Layout.SquareNames[k]}: платформа {j + 1}", c, new Vector3(Pf02Layout.Plat, Pf02Layout.PlatT, Pf02Layout.Plat),
+                                       Quaternion.identity, "Платформа синяя", PlatC, b8);
+                        pt.gameObject.isStatic = false;
+                        pt.gameObject.AddComponent<Rigidbody>().isKinematic = true;
+                        var mv = pt.gameObject.AddComponent<PfMover>();
+                        // углы — по уровню верха платформы минус полтолщины: центр платформы идёт по ним
+                        var lp = new Vector3[4]; for (int q = 0; q < 4; q++) lp[q] = loop[q] + Vector3.down * (Pf02Layout.PlatT * 0.5f);
+                        mv.loop = lp; mv.loopStart = j; mv.loopSpeed = Pf02Layout.SquareSpeed; mv.brake = Pf02Layout.Df; mv.cornerPause = Pf02Layout.CornerPause;
+                        mv.spin = 0f; mv.travel = 0f;
+                    }
+                }
+                var fz = new GameObject("провал: назад в начало зоны").AddComponent<PfFallZone>(); fz.transform.SetParent(b8, false);
+                fz.transform.position = new Vector3((ax0 + ax1) * 0.5f, (py + (-0.3f)) * 0.5f, (az0 + az1) * 0.5f);
+                fz.size = new Vector3(ax1 - ax0, -0.3f - py + 0.4f, az1 - az0);
+                fz.spawn = Pf02Layout.Entry + Vector3.left * 0.3f; fz.yaw = Pf02Layout.StartYaw; fz.title = "начало платформ";
+            }
+
+            var hints = new GameObject("Уровень: подсказки").transform;
+            foreach (var (at, yaw, text) in Pf02Layout.Hints()) Hint(text, at, yaw, hints);
 
             var run = new GameObject("Забег (время, пауза)"); var pr = run.AddComponent<PfRun>(); pr.coinsHud = false; run.AddComponent<PfPause>();
 

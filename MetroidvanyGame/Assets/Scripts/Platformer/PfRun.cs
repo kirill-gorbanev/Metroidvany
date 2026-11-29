@@ -75,6 +75,8 @@ namespace Fortress.Platformer
         }
 
         static void Toast(string s) { toast = s; toastTime = Time.unscaledTime; }
+        /// <summary>Строка посреди экрана на пару секунд (провал уровня 2 и т. п.).</summary>
+        public static void Say(string s) => Toast(s);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Clear() { ResetAll(); }
