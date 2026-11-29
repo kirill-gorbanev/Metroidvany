@@ -20,6 +20,7 @@ namespace Fortress.Hero.Arm2
         public Arm2Arm arm;
         public Arm2ItemGuard guard;
         public Arm2Grip grip;
+        public Arm2Auto auto;
 
         [Header("Физика")]
         [Arm2Tune("шаг физики, с", 0.002f, 0.02f)]
@@ -40,6 +41,8 @@ namespace Fortress.Hero.Arm2
         void OnEnable()
         {
             Live = this;
+            // блок «Автоход» (29.11) в префаб не вписан — добавляется здесь (до Arm2Tuning.Start: его ползунки попадут в F1)
+            if (!auto) { auto = GetComponent<Arm2Auto>(); if (!auto) auto = gameObject.AddComponent<Arm2Auto>(); auto.hero = this; }
             savedFixedDt = Time.fixedDeltaTime; savedMaxDt = Time.maximumDeltaTime; saved = true;
             // Старый герой шагает физику сам (SimulationMode.Script); новому нужен обычный цикл FixedUpdate.
             // Оба героя в одной сцене спорят за режим физики: старый шагал бы её сам из Update, у нового молча ломались бы шаг и интерполяция.
@@ -80,6 +83,7 @@ namespace Fortress.Hero.Arm2
             if (f.lmbDown || (f.lmb && !lastLmb)) state.pendingPress = true;
             if (!f.lmb && (lastLmb || f.lmbDown)) state.pendingRelease = true;      // клик короче кадра: нажали и уже отпустили
             lastLmb = f.lmb;
+            if (auto) auto.FrameStep(f);            // курсор за зоной руки при зажатой ЛКМ → автоход
             if (intent) intent.FrameStep(f);        // курсор → цель кисти (запросы к физике — здесь, раз в кадр, не на шаге физики)
         }
 
@@ -88,6 +92,7 @@ namespace Fortress.Hero.Arm2
         public void FixedStep(float dt)
         {
             if (guard) guard.FixedStep(dt);
+            if (auto) auto.FixedStep(dt);            // автоход: просит хват / отпускание и тягу — раньше «Хвата» и «Намерения»
             if (grip) grip.FixedStep(dt);            // нажатие / отпускание → сустав хвата
             if (intent) intent.FixedStep(dt);        // жест при хвате → длина руки, которую хочет игрок
             if (body) body.FixedStep(dt);            // удержание курса тела при хвате
@@ -118,6 +123,8 @@ namespace Fortress.Hero.Arm2
             body.PlaceAtStart(pos, rot);
             if (arm) arm.PlaceAtStart();
             if (intent) intent.ResetIntent();
+            if (auto) auto.ResetAuto();
+            state.autoPull = 0f; state.autoTurn = 0f; state.autoAim = false; state.autoDrive = false;
             state.cursorItem = null;
             state.wantGrip = false; state.liftForce = 0f; state.pullVec = Vector3.zero; state.carryForce = 0f; state.hangLower = 0f; state.hanging = false; state.hangPullUp = false; state.slideWant = 0f;
             state.pendingDelta = Vector2.zero; state.pendingPress = false; state.pendingRelease = false;
@@ -172,6 +179,16 @@ namespace Fortress.Hero.Arm2
         /// heldLift — на сколько центр кисти выше обычного места над поверхностью (взялся за верх — кисть там и остаётся).
         /// Владелец: Arm2Grip. cursorItem — предмет под курсором в досягаемости руки; владелец: Arm2Intent.</summary>
         public Rigidbody heldItem; public Rigidbody cursorItem;
+        /// <summary>УПОР В СТЕНУ. targetWall — цель кисти стоит на стене (курсор показывает на стену); владелец: Arm2Intent.
+        /// gripWall — кисть упёрта в стену (хват без подъёма, виса и съезда); владелец: Arm2Grip.</summary>
+        public bool targetWall, gripWall;
+        /// <summary>АВТОХОД: тяга «на себя» (м за этот шаг) и доворот курса (° за этот шаг), которые просит блок Arm2Auto.
+        /// Владелец: Arm2Auto (ставит каждый шаг); исполняет Arm2Intent вместе с жестом игрока.</summary>
+        public float autoPull, autoTurn;
+        /// <summary>АВТОХОД: кисть в перехвате целится в эту точку мира вместо курсора. Владелец: Arm2Auto; читает Arm2Intent.</summary>
+        public bool autoAim; public Vector3 autoGoal;
+        /// <summary>ДЖОЙСТИК ведёт героя: мышь — стик, ручные жесты (тяга, поворот) не исполняются. Владелец: Arm2Auto.</summary>
+        public bool autoDrive;
     }
 
     /// <summary>Ползунок настройки в игре (окно Arm2Tuning, F1). Автор: «ощущение настраивает автор сам, не дожидаясь правок».</summary>

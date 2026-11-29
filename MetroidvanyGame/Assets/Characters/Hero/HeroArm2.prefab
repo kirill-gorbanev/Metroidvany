@@ -302,7 +302,7 @@ MonoBehaviour:
   railRadius: 0.4
   railThickness: 0.02
   hangMetersPerPx: 0.0012
-  turnSensitivity: 0.4
+  turnSensitivity: 0.6
   turnMinRadius: 0.12
   turnLimit: 90
   turnLead: 6
@@ -1505,9 +1505,9 @@ MonoBehaviour:
   linearDamping: 0.05
   solverIterations: 12
   hero: {fileID: 6290812860108746466}
-  yawStiffness: 1500
+  yawStiffness: 1700
   yawDamping: 80
-  yawTorque: 250
+  yawTorque: 285
   yawFrictionHelp: 60
   levelStiffness: 1200
   levelDamping: 60

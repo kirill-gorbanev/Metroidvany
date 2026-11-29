@@ -40,11 +40,11 @@ namespace Fortress.Hero.Arm2
         public Arm2Hero hero;
         [Header("Курс тела при хвате")]
         [Arm2Tune("курс: жёсткость, Н·м/рад", 0f, 3000f)]
-        public float yawStiffness = 1500f;
+        public float yawStiffness = 1700f;      // автор 2026-11-29: 1950 («Лёгкий поворот») — «слишком резко»; середина между 1500 и 1950
         [Arm2Tune("курс: демпфер", 0f, 200f)]
         public float yawDamping = 80f;
         [Arm2Tune("курс: предел момента, Н·м", 0f, 400f)]
-        public float yawTorque = 250f;
+        public float yawTorque = 285f;          // середина между 250 и 325
         [Arm2Tune("курс: помощь против трения, Н·м", 0f, 150f)]
         [Tooltip("Трение тела о пол держит курс моментом ~30 Н·м, плюс рука при повороте тащит тело вбок: без помощи малые повороты недобирали треть.")]
         public float yawFrictionHelp = 60f;

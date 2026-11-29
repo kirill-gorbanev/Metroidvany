@@ -65,6 +65,9 @@ namespace Fortress.Hero.Arm2
         [Arm2Tune("тяга: сила руки, Н", 100f, 1500f)]
         [Tooltip("С какой силой рука тянет тело. Тело 40 кг с трением 0.74 сдвигается от ~290 Н.")]
         public float pullForce = 700f;
+        [Arm2Tune("тяга: торможение у цели, м/с²", 0f, 30f)]
+        [Tooltip("С каким замедлением тело должно успеть остановиться у цели тяги: больше — позже и резче тормозит, 0 — выключено (было: перелёт 8 см).")]
+        public float pullBrake = 12f;
         [Arm2Tune("тяга: помощь против трения тела, Н", 0f, 400f)]
         [Tooltip("Добавка к пружине, чуть меньше трения тела о пол (~290 Н): убирает мёртвый ход тяги. Больше трения — тело поедет само.")]
         public float frictionHelp = 270f;
@@ -84,6 +87,8 @@ namespace Fortress.Hero.Arm2
         [Tooltip("Тело поднимается на уступ не выше этого (м) — автор: 0.4.")]
         public float maxClimb = 0.4f;
         float unsupported;
+        /// <summary>Под телом нет опоры дольше hangDelay (для блока «Хват»: упор в стену срывается).</summary>
+        public bool Unsupported => unsupported > hangDelay;
         /// <summary>Под телом есть опора (по касаниям тела при хвате; для замеров).</summary>
         public bool Supported => unsupported <= 0f;
 
@@ -259,6 +264,16 @@ namespace Fortress.Hero.Arm2
                 // ТРЕНИЕ ТЕЛА. Тело 40 кг держит трение ~290 Н: одной пружине нужна ошибка ~5 см, чтобы его стронуть, — мёртвая зона и
                 // люфт при смене направления. К пружине добавляется сила чуть меньше трения — плавно на первых 5 мм ошибки.
                 float pull = pullStiffness * err + frictionHelp * Mathf.Clamp(err / 0.005f, -1f, 1f) - pullDamping * Vector3.Dot(relVel, t);
+                // ТОРМОЖЕНИЕ У ЦЕЛИ (2026-11-29, запись автора 12:41: «подёргивание»). На большой ошибке пружина упирается в предел
+                // силы и разгоняет тело до 2,2 м/с, а демпфер слабее критического — тело проскакивало цель на 8 см и возвращалось
+                // (встаёт через 0,7 с). Правило: скорость сближения с целью не больше той, с которой тело успеет остановиться
+                // на оставшемся пути при замедлении pullBrake (v² = 2·a·s); лишняя скорость гасится силой в пределах силы руки.
+                if (pullBrake > 0f)
+                {
+                    float sgn = err >= 0f ? 1f : -1f, closing = Vector3.Dot(relVel, t) * sgn;
+                    float vmaxNow = Mathf.Sqrt(2f * pullBrake * Mathf.Abs(err));
+                    if (closing > vmaxNow) pull -= sgn * brb.mass * (closing - vmaxNow) / dt * 0.5f;
+                }
 
                 // ПОДЪЁМ НА СТУПЕНЬ (срез 5). Кисть держится за поверхность выше опоры тела (хват выше 0.4 не берётся — блок «Хват»),
                 // а тело упёрлось в грань впереди по ходу тяги — рука поднимает тело, пока плечо не окажется над поверхностью хвата
@@ -284,7 +299,7 @@ namespace Fortress.Hero.Arm2
                 // «верёвке» длины руки. Тело при этом остаётся ровным (блок «Тело»). Отпустил ЛКМ — падает.
                 // «Под телом ничего нет» — из касаний самого тела; флагов «край / обрыв» нет: за край тело уводит обычная тяга.
                 unsupported = standing ? 0f : unsupported + dt;
-                bool hang = unsupported > hangDelay && !Climbing;
+                bool hang = unsupported > hangDelay && !Climbing && !st.gripWall;     // упор в стену вес тела не несёт
                 if (hang && !st.hanging) carryY = brb.position.y;
                 st.hanging = hang;
                 // насколько тело ниже, чем стояло бы на поверхности хвата; пока грань впереди — с запасом над ребром (иначе низ тела
@@ -298,7 +313,7 @@ namespace Fortress.Hero.Arm2
                     bool fromHang = st.hanging && st.hangPullUp && ahead;
                     // начинается только если кисть и правда выше опоры тела (без запаса над ребром): запись автора 00:33 — у угла уступа
                     // подъём включался на ровном полу, тяга падала до 150 Н, и тело застревало
-                    if (ahead && needRaw > 0.04f && need < maxClimb + 0.05f && (err > -0.01f || fromHang))
+                    if (ahead && !st.gripWall && needRaw > 0.04f && need < maxClimb + 0.05f && (err > -0.01f || fromHang))
                     {
                         Climbing = true;
                         if (fromHang) { st.pullLength = len; err = 0f; pull = 0f; st.hanging = false; hang = false; }

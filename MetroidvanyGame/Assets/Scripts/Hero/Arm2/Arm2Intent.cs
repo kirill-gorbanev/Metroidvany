@@ -71,7 +71,7 @@ namespace Fortress.Hero.Arm2
         [Header("Поворот на месте (срез 4)")]
         [Arm2Tune("поворот: чувствительность", 0.1f, 1.5f)]
         [Tooltip("Как у старого героя: 0.4.")]
-        public float turnSensitivity = 0.4f;
+        public float turnSensitivity = 0.6f;    // автор 2026-11-29: «Лёгкий поворот» (0.8) — «слишком резко», середина между 0.4 и 0.8
         [Tooltip("Кисть ближе этого к плечу — поворот считается как от этого радиуса (м). Как у старого: 0.12.")]
         public float turnMinRadius = 0.12f;
         [Tooltip("За один хват лицо не уходит от направления на кисть дальше этого (градусы). Как у старого: 90.")]
@@ -91,7 +91,10 @@ namespace Fortress.Hero.Arm2
             var st = hero.state;
             if (!st.gripped || !cam || st.frame.rmb) return;
             Vector2 md = st.pendingDelta;
-            if (md.sqrMagnitude < 1e-8f) return;
+            // автоход (блок Arm2Auto) просит тягу и доворот в метрах и градусах — исполняются здесь же, вместе с жестом игрока
+            float autoM = st.autoPull, autoDeg = st.autoTurn;
+            if (st.autoDrive) md = Vector2.zero;                              // джойстик: мышь — стик, а не жест
+            if (md.sqrMagnitude < 1e-8f && autoM == 0f && autoDeg == 0f) return;
             if (st.hanging)
             {
                 // ВИС: «от себя» (мышь вверх) — рука длиннее, тело опускается вдоль стенки; «на себя» — просьба подтянуться
@@ -109,15 +112,17 @@ namespace Fortress.Hero.Arm2
             int w = st.frame.screenW > 0 ? st.frame.screenW : Screen.width, h = st.frame.screenH > 0 ? st.frame.screenH : Screen.height;
             Vector3 a = cam.WorldToViewportPoint(S), b = cam.WorldToViewportPoint(hand);
             float axisPx = new Vector2((b.x - a.x) * w, (b.y - a.y) * h).magnitude;
-            if (axisPx < 1f) return;                                           // линия «в торец» к камере — жест не исполняется (как у старого)
-            float mpp = len / axisPx;
+            // линия «в торец» к камере — жест мыши не исполняется (как у старого); автоход от экрана не зависит
+            float mpp = axisPx >= 1f ? len / axisPx : 0f;
+            if (mpp == 0f && autoM == 0f && autoDeg == 0f) return;
             var rb = hero.body.Rb;
             Vector3 face = rb.rotation * Vector3.forward; face.y = 0f;
 
             // ТЯГА: мышь вниз — «на себя», вверх — «от себя»
-            float push = -md.y;
-            if (Mathf.Abs(push) > 1e-4f)
+            float push = mpp > 0f ? -md.y : 0f;
+            if (Mathf.Abs(push) > 1e-4f || autoM > 0f)
             {
+                if (Mathf.Abs(push) <= 1e-4f) push = 1e-5f;                        // только автоход: направление — «на себя»
                 Vector3 travel = line / len * Mathf.Sign(push); travel.y = 0f;     // куда поедет тело: к кисти или от неё
                 float fwd = travel.sqrMagnitude > 1e-6f && face.sqrMagnitude > 1e-6f ? Vector3.Dot(travel.normalized, face.normalized) : 1f;
                 // ЗАДНИЙ ХОД КАК В АВТОМАТЕ: передача меняется только от явной езды (ход вперёд-назад сильнее хода вбок)
@@ -128,7 +133,7 @@ namespace Fortress.Hero.Arm2
                 float k = Mathf.Lerp(backK, 1f, (fwd + 1f) * 0.5f) * pullGain;
                 float hN = Vector3.Dot(S0 - hand, n);                              // плечо над поверхностью хвата
                 float far = Mathf.Sqrt(Mathf.Max(dMin * dMin, Reach * Reach - hN * hN));
-                float wanted = st.pullLength - push * mpp * k, farLimit = Mathf.Max(far, st.pullMin);
+                float wanted = st.pullLength - push * mpp * k - autoM, farLimit = Mathf.Max(far, st.pullMin);
                 // рука уже вытянута, а «от себя» продолжается — кисть съезжает по поверхности вслед за телом (блок «Хват»)
                 if (push < 0f && wanted > farLimit && len > farLimit - 0.04f) st.slideWant = Mathf.Min(st.slideWant + (wanted - farLimit), 0.1f);
                 st.pullLength = Mathf.Clamp(wanted, st.pullMin, farLimit);
@@ -142,11 +147,12 @@ namespace Fortress.Hero.Arm2
             // экрана × 0.4; знак зафиксирован автором («вправо = поворот вправо; знак не менять») и перенесён по коду старого:
             // мышь вправо — рыскание тела в минус (точка хвата на экране уходит вправо, вслед за мышью). Едешь спиной — руль
             // переворачивается (кроме хвата из-за спины). Пишется только желаемый курс; поворачивает тело момент в блоке «Тело».
-            if (Mathf.Abs(md.x) > 1e-4f && face.sqrMagnitude > 1e-6f)
+            if ((Mathf.Abs(md.x) * mpp > 1e-9f || autoDeg != 0f) && face.sqrMagnitude > 1e-6f)
             {
                 float r = Mathf.Max(turnMinRadius, len);
                 float deg = -md.x * mpp / r * Mathf.Rad2Deg * turnSensitivity;
                 if (reverseSteer && st.reverseGear && !st.mirrorGrip) deg = -deg;
+                deg += autoDeg;
                 float yaw = hero.body.YawRb(st.yawTarget);
                 float target = st.yawTarget + deg;
                 // тело упёрлось — желаемый курс не убегает от настоящего дальше turnLead
@@ -191,6 +197,8 @@ namespace Fortress.Hero.Arm2
             float reach = Reach;
 
             Ray ray = cam.ViewportPointToRay(new Vector3(f.pos.x / f.screenW, f.pos.y / f.screenH, 0f));
+            // автоход в перехвате: «курсор» — запомненная точка на земле (камера крутится с телом, курсор на экране уезжает от неё)
+            if (st.autoAim) { Vector3 o = cam.transform.position, d = st.autoGoal - o; if (d.sqrMagnitude > 1e-4f) ray = new Ray(o, d.normalized); }
             if (!st.heldItem) offItem = null;
             bool onSurface = FirstSurface(ray, 60f, out RaycastHit hit);
             // предмет под курсором, до которого рука достаёт: ЛКМ возьмёт его, а не пол по дороге к нему (срез 9)
@@ -451,6 +459,7 @@ namespace Fortress.Hero.Arm2
 
         void SetTarget(Arm2State st, Vector3 p, Vector3 n)
         {
+            st.targetWall = Mathf.Abs(n.y) < 0.5f;                                // цель на стене — кисть может в неё упереться (блок «Хват»)
             SetCentre(st, p + n * (handRadius - press));
         }
 
@@ -500,7 +509,7 @@ namespace Fortress.Hero.Arm2
         /// <summary>Первая поверхность по лучу, кроме самого героя (тело, рука) и триггеров.</summary>
         Rigidbody liftItem; Collider liftCollider;
         int itemLayer = -2;
-        bool FirstSurface(Ray ray, float dist, out RaycastHit best)
+        public bool FirstSurface(Ray ray, float dist, out RaycastHit best)
         {
             int n = Physics.RaycastNonAlloc(ray, hits, dist, ~0, QueryTriggerInteraction.Ignore);
             best = default; float bd = float.MaxValue; bool any = false; var held = hero.state.heldItem;

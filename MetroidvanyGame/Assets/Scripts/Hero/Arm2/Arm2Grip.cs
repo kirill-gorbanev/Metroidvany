@@ -16,6 +16,24 @@ namespace Fortress.Hero.Arm2
         public float maxHeight = 0.4f;
         [Tooltip("Браться можно за поверхность не круче этого (нормаль.y ≥ cos): пол, уступ, склон до 60°. Стена и потолок — нет.")]
         public float minNormalY = 0.5f;
+        // УПОР В СТЕНУ (2026-11-29, запись автора 15:24: «отталкиваться и двигаться вдоль стены»). По записи: 9 нажатий ЛКМ с кистью
+        // на стене — 9 отказов «нормаль круче 60°»: за стену кисть не бралась вовсе. Правило: курсор показывает на стену, кисть её
+        // касается — кисть упирается в стену ладонью (тот же сустав хвата), и от этой точки работают те же тяга, толчок и поворот
+        // в плоскости опоры тела. Залезть по стене нельзя: подъёма на ступень, виса и съезда кисти у упора нет; тело потеряло
+        // опору — ладонь срывается. Высота не ограничена (0.4 — правило для уступов, на которые поднимаются).
+        [Tooltip("Кисть упирается в стену, если курсор показывает на стену: от стены можно оттолкнуться и тянуться вдоль неё.")]
+        public bool wallGrip = true;
+        // УПОР ШИРЕ СТЕНЫ (2026-11-29, запись автора 15:29: «рука зацепилась сверху или нет — но я-то хочу отодвинуться или
+        // повернуться»). По записи: курсор на верхе уступа 0.6, предплечье легло на ребро, кисть висит в 2–13 см над верхом —
+        // 8 нажатий, 8 отказов («нет касания кисти», «зазор»); а дотянулась бы — отказ «выше 0.4». Правило: ЛКМ даёт точку опоры
+        // всегда, когда рука во что-то упёрлась. Тот же упор, что у стены (без подъёма, виса и съезда кисти), берётся ещё:
+        //  • за поверхность ВЫШЕ 0.4 (раньше — «только ощупать»): оттолкнуться и повернуться можно, подняться — нет;
+        //  • когда кисть до поверхности не достала, а ПРЕДПЛЕЧЬЕ лежит на твёрдом и рука уже встала (propDelay): упор — там, где кисть.
+        [Tooltip("Упор за поверхность выше 0.4 и упор предплечьем (кисть не достала): можно оттолкнуться и повернуться, подняться нельзя.")]
+        public bool propGrip = true;
+        [Tooltip("Упор предплечьем берётся, если хват не получился за это время (с) и кисть почти стоит.")]
+        public float propDelay = 0.1f;
+        float waitT; Vector3 lastHand; float handSpeed;
         [Tooltip("При хвате за ступень тело можно подтянуть к кисти до этого расстояния вдоль поверхности (м) — ближе обычных 0.18.")]
         public float stepMin = 0.05f;
         [Arm2Tune("хват: скорость съезда кисти, м/с", 0.1f, 3f)]
@@ -51,6 +69,9 @@ namespace Fortress.Hero.Arm2
             if (st.pendingRelease) st.wantGrip = false;
             if (!st.frame.lmb && !st.pendingPress) st.wantGrip = false;       // кнопка не нажата — хвата не ждём (страховка от залипания)
             if (st.gripped && (!joint || !st.wantGrip)) Release();            // отпустили или сустав порвался
+            // сколько ждём хвата и как быстро идёт кисть — для упора предплечьем
+            waitT = st.wantGrip && !st.gripped && !st.heldItem ? waitT + dt : 0f;
+            { Vector3 hp = hero.arm.HandPos; handSpeed = (hp - lastHand).magnitude / Mathf.Max(dt, 1e-5f); lastHand = hp; }
             if (st.heldItem && (!itemJoint || !st.wantGrip)) ReleaseItem();
             if (slipLock && (!st.wantGrip || (hero.arm.HandPos - slipFrom).magnitude > slipRegrip)) slipLock = false;
             if (st.heldItem) No("в руке предмет");                                    // предмет в руке: рука свободна, за мир не берётся
@@ -58,6 +79,20 @@ namespace Fortress.Hero.Arm2
             else if (st.wantGrip && !st.gripped) { if (st.cursorItem) { No("курсор на предмете: " + st.cursorItem.name); TryGripItem(); } else if (!TryGripHold()) TryGrip(); else if (!st.gripped) No("цель — зацеп, кисть летит"); }
             else if (!st.gripped && st.frame.lmb) No("ЛКМ зажата, но хват не запрошен");
             else if (!st.gripped) No("ЛКМ не зажата");
+            else if (st.gripped && st.gripWall)
+            {
+                // УПОР: тело без опоры — ладонь срывается. «От себя» при вытянутой руке (замер: с верха уступа тело не отъезжало,
+                // 0 см): на высокой поверхности кисть съезжает за телом по ней, как при обычном хвате (до кромки); упор предплечьем —
+                // точка упора едет к телу на своей высоте, пока рука лежит на твёрдом; у стены съезда нет (оттолкнулся — и всё).
+                if (hero.arm.Unsupported) SlipOff();
+                else if (propKind == 2) Slide(dt);
+                else if (propKind == 3)
+                {
+                    armLost = contact && contact.hasArm ? 0f : armLost + dt;
+                    if (armLost > 0.2f) SlipOff(); else PropSlide(dt);
+                }
+                else st.slideWant = 0f;
+            }
             else if (st.gripped) { if (slipping) Slip(dt); else Slide(dt); }
             if (contact) contact.Clear();
         }
@@ -174,7 +209,7 @@ namespace Fortress.Hero.Arm2
                     if (rh.normal.y > 0.3f) { bd = rh.distance; n = rh.normal; }
                 }
             }
-            st.gripped = true; st.gripOnHold = true; st.gripBody = joint.connectedBody; st.gripPoint = hand; st.gripNormal = n; st.pullNormal = n; st.slideWant = 0f;
+            st.gripped = true; st.gripOnHold = true; st.gripWall = false; st.gripBody = joint.connectedBody; st.gripPoint = hand; st.gripNormal = n; st.pullNormal = n; st.slideWant = 0f;
             Vector3 along = Vector3.ProjectOnPlane(hand - hero.intent.ShoulderWorld(), n);
             st.pullLength = along.magnitude; st.pullMin = Mathf.Min(hero.intent.dMin, st.pullLength);
             Vector3 fwd = hero.body.Rb.rotation * Vector3.forward;
@@ -218,18 +253,30 @@ namespace Fortress.Hero.Arm2
         void TryGrip()
         {
             var st = hero.state;
-            if (!contact || !contact.has || !contact.other) { No("нет касания кисти"); return; }     // кисть ничего не касается — ждём
-            if (contact.normal.y < minNormalY) { No("нормаль круче 60°"); return; }                   // стена или потолок
-            if (contact.separation > 0.005f) { No(contact.separation > 0.012f ? "зазор > 12 мм" : "зазор 5–12 мм"); return; }   // ещё не коснулась (упреждающее касание)
-            if (itemLayer >= 0 && contact.other.gameObject.layer == itemLayer) { No("кисть на предмете, курсор не на нём"); return; }
+            // упор предплечьем: кисть не достала, рука лежит на твёрдом и уже встала
+            bool armProp = false;
+            bool noHand = !contact || !contact.has || !contact.other || contact.separation > 0.005f;
+            if (noHand)
+            {
+                if (propGrip && contact && contact.hasArm && contact.armOther && waitT >= propDelay && handSpeed < 0.15f) armProp = true;
+                else if (!contact || !contact.has || !contact.other) { No("нет касания кисти"); return; }     // кисть ничего не касается — ждём
+            }
+            Collider other = armProp ? contact.armOther : contact.other;
+            bool wall = !armProp && contact.normal.y < minNormalY;
+            if (wall && !(wallGrip && st.targetWall && contact.normal.y > -0.5f)) { No("нормаль круче 60°"); return; }   // потолок; стена, на которую не показывали
+            if (!armProp && contact.separation > 0.005f) { No(contact.separation > 0.012f ? "зазор > 12 мм" : "зазор 5–12 мм"); return; }   // ещё не коснулась (упреждающее касание)
+            if (itemLayer >= 0 && other.gameObject.layer == itemLayer) { No("кисть на предмете, курсор не на нём"); return; }
             var body = hero.body.Rb;
             float support = body.position.y - Arm2Body.Height * 0.5f;                                 // опора тела
-            if (contact.point.y - support > maxHeight + 0.02f) { No("выше 0.4"); return; }            // выше 0.4 — только ощупать
+            bool high = !armProp && !wall && contact.point.y - support > maxHeight + 0.02f;
+            if (high && !propGrip) { No("выше 0.4"); return; }                                        // выше 0.4 — только упор (без подъёма)
+            propKind = armProp ? 3 : high ? 2 : wall ? 1 : 0; armLost = 0f;
+            wall = wall || high || armProp;                                                           // дальше «wall» = упор любого вида            // выше 0.4 — только ощупать
 
             var fore = hero.arm.fore;
             joint = fore.gameObject.AddComponent<ConfigurableJoint>();
             joint.anchor = hero.arm.tipLocal;
-            joint.connectedBody = contact.other.attachedRigidbody;                                    // нет тела — сцепка с миром
+            joint.connectedBody = other.attachedRigidbody;                                    // нет тела — сцепка с миром
             // точка хвата — явно (кисть сейчас); дальше её двигает только Slide. Автонастройка не годится: её значение считается
             // позже, и выключение сразу после создания оставляло точку в нуле мира (замер: героя выстрелило через всю сцену).
             joint.autoConfigureConnectedAnchor = false;
@@ -241,13 +288,14 @@ namespace Fortress.Hero.Arm2
             joint.projectionMode = JointProjectionMode.PositionAndRotation; joint.projectionDistance = 0.01f; joint.projectionAngle = 180f;
             joint.breakForce = breakForce > 0f ? breakForce : Mathf.Infinity;
 
-            gripCollider = contact.other;
-            st.gripped = true; st.gripOnHold = false; st.gripBody = joint.connectedBody; st.slideWant = 0f; overEdge = 0f; hooked = false;
+            gripCollider = other;
+            st.gripped = true; st.gripOnHold = false; st.gripWall = wall; st.gripBody = joint.connectedBody; st.slideWant = 0f; overEdge = 0f; hooked = false;
             st.gripPoint = hero.arm.HandPos;
             // Плоскость тяги — ГРАНЬ, за которую взялись, а не нормаль касания: на ребре ступени нормаль касания наклонена
             // (до 60°), и тяга «вдоль поверхности» потянула бы тело вверх. Один луч вниз в тот же коллайдер, только в момент хвата.
             Vector3 n = contact.normal;
-            if (n.y < 0.98f)
+            if (wall) n = Vector3.up;                                             // упор в стену: тяга — в горизонтали (дальше — по опоре тела)
+            else if (n.y < 0.98f)
             {
                 // на ребре кисть висит за краем грани: луч вниз из её центра грань не находит — пробуем со сдвигом внутрь (против
                 // горизонтальной части нормали касания). Не нашли — это ребро: плоскость тяги горизонтальная, «крутым склоном» ребро
@@ -284,7 +332,7 @@ namespace Fortress.Hero.Arm2
             }
             // Хват за ступень (поверхность выше опоры тела): тело надо затащить на неё дальше обычного сгиба — чтобы центр масс
             // оказался за ребром, иначе после отпускания оно падает обратно (замер). Кисть на ступени — сбоку от тела, не под ним.
-            if (contact.point.y - support > 0.05f) st.pullMin = Mathf.Min(st.pullMin, stepMin);
+            if (!wall && contact.point.y - support > 0.05f) st.pullMin = Mathf.Min(st.pullMin, stepMin);
             st.yawTarget = hero.body.YawRb(0f);
             st.mirrorGrip = hero.intent.LastMirrorT > 0.5f; st.reverseGear = false;
         }
@@ -294,6 +342,20 @@ namespace Fortress.Hero.Arm2
         /// встаёт на кромке и держит: тело уходит за край спиной и повисает на руке, которая держится за самый край (урок 14:
         /// иначе прямая плечо–кисть режет угол уступа). Правило одно для любого места — края оно не ищет, флагов «обрыв» нет.
         /// Один луч вниз в тот же коллайдер за шаг физики, только пока кисть едет.</summary>
+        int propKind; float armLost;       // вид упора: 1 — стена, 2 — поверхность выше 0.4, 3 — предплечьем (кисть в воздухе)
+        void PropSlide(float dt)
+        {
+            var st = hero.state;
+            float d = Mathf.Min(st.slideWant, slideSpeed * dt);
+            if (!joint || d <= 1e-5f) { st.slideWant = 0f; return; }
+            st.slideWant -= d;
+            Vector3 toBody = hero.intent.ShoulderWorld() - st.gripPoint; toBody.y = 0f;
+            if (toBody.sqrMagnitude < 0.04f) { st.slideWant = 0f; return; }       // точка упора уже у плеча — дальше некуда
+            Vector3 world = st.gripPoint + toBody.normalized * d;
+            joint.connectedAnchor = joint.connectedBody ? joint.connectedBody.transform.InverseTransformPoint(world) : world;
+            st.gripPoint = world;
+        }
+
         void Slide(float dt)
         {
             var st = hero.state;
@@ -335,7 +397,7 @@ namespace Fortress.Hero.Arm2
                 joint.xMotion = joint.yMotion = joint.zMotion = ConfigurableJointMotion.Free;
                 Destroy(joint);
             }
-            joint = null; ReleaseItem();
+            joint = null; hero.state.gripWall = false; ReleaseItem();
             var st = hero.state; st.gripped = false; st.gripOnHold = false; st.gripBody = null; st.slideWant = 0f; gripCollider = null; slipping = false;
         }
     }

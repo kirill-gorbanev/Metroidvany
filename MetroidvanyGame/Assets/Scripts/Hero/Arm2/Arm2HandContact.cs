@@ -12,11 +12,13 @@ namespace Fortress.Hero.Arm2
         public bool has; public Vector3 point, normal; public Collider other; public float separation;
         /// <summary>Отдельно — касание кисти с ПРЕДМЕТОМ (слой Item), с любой стороны: за предмет берутся в любой точке.</summary>
         public bool hasItem; public Vector3 itemPoint; public Collider itemOther; public float itemSeparation;
+        /// <summary>Касание ПРЕДПЛЕЧЬЯ (не кисти) с твёрдым, кроме предметов: рука легла на ребро, кисть до поверхности не достала.</summary>
+        public bool hasArm; public Vector3 armPoint; public Collider armOther;
         int itemLayer = -1;
         void Awake() { itemLayer = LayerMask.NameToLayer("Item"); }
 
         /// <summary>Блок хвата прочитал — ждать касаний следующего шага.</summary>
-        public void Clear() { has = false; other = null; hasItem = false; itemOther = null; }
+        public void Clear() { has = false; other = null; hasItem = false; itemOther = null; hasArm = false; armOther = null; }
 
         void OnCollisionStay(Collision c) { Take(c); }
         void OnCollisionEnter(Collision c) { Take(c); }
@@ -26,7 +28,12 @@ namespace Fortress.Hero.Arm2
             for (int i = 0; i < c.contactCount; i++)
             {
                 var cp = c.GetContact(i);
-                if (cp.thisCollider != hand || !cp.otherCollider || cp.otherCollider.transform.IsChildOf(heroRoot)) continue;
+                if (!cp.otherCollider || cp.otherCollider.transform.IsChildOf(heroRoot)) continue;
+                if (cp.thisCollider != hand)
+                {
+                    if (!hasArm && cp.separation < 0.005f && (itemLayer < 0 || cp.otherCollider.gameObject.layer != itemLayer)) { hasArm = true; armPoint = cp.point; armOther = cp.otherCollider; }
+                    continue;
+                }
                 if (itemLayer >= 0 && cp.otherCollider.gameObject.layer == itemLayer && (!hasItem || cp.separation < itemSeparation))
                 { hasItem = true; itemPoint = cp.point; itemOther = cp.otherCollider; itemSeparation = cp.separation; }
                 // из нескольких касаний — то, на которое кисть опирается (нормаль выше)

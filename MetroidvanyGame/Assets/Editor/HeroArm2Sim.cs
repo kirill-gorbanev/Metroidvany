@@ -20,13 +20,17 @@ namespace Fortress.EditorTools
         static string Begin()
         {
             if (!EditorApplication.isPlaying) return "нужен Play (сцена HeroArm2Sandbox)";
+            // замеры привязаны к геометрии песочницы: в другой сцене (платформер) они дают ложные красные строки
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "HeroArm2Sandbox") return "замеры идут только в сцене HeroArm2Sandbox (сейчас открыта " + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name + ")";
             H = Arm2Hero.Live;
             if (!H || !H.body || !H.body.Rb) return "нового героя (Arm2Hero) в сцене нет";
             Application.runInBackground = true;
             Dt = Time.fixedDeltaTime;
             savedMode = Physics.simulationMode; savedSleep = H.body.Rb.sleepThreshold;
             H.body.Rb.sleepThreshold = 0f;                          // сон прятал бы медленное сползание: с рукой на суставах тело спать не будет
-            Arm2Hero.Manual = true; Physics.simulationMode = SimulationMode.Script;
+            Arm2Hero.Manual = true; Physics.simulationMode = SimulationMode.Script; savedAutoOff = Arm2Auto.Off; Arm2Auto.Off = true;
+            // замеры — всегда на варианте управления «как сейчас» (выбор автора в F1 возвращается в End)
+            var tune = H.GetComponentInChildren<Arm2Tuning>(); if (tune) { savedVariant = tune.Current; tune.Apply(SimVariant, false); }
             return null;
         }
 
@@ -35,8 +39,12 @@ namespace Fortress.EditorTools
             foreach (var m in Arm2Mover.All) m.ResetPhase();
             if (H) { H.body.Rb.sleepThreshold = savedSleep; Arm2Sandbox.Place(H, Arm2Sandbox.Stations()[0]); }
             Physics.simulationMode = savedMode == SimulationMode.Script ? SimulationMode.FixedUpdate : savedMode;
-            Arm2Hero.Manual = false;
+            Arm2Hero.Manual = false; Arm2Auto.Off = savedAutoOff;
+            var tune = H ? H.GetComponentInChildren<Arm2Tuning>() : null; if (tune) tune.Apply(savedVariant, false);
         }
+        static int savedVariant; static bool savedAutoOff;
+        /// <summary>На каком варианте управления идут замеры (0 — «как сейчас»; другой — чтобы проверить сам вариант).</summary>
+        public static int SimVariant = 0;
 
         /// <summary>Один шаг: платформы (порядок −100) → блоки героя (−50) → физика. Порядок — как в игре.</summary>
         static void Step()
@@ -381,10 +389,12 @@ namespace Fortress.EditorTools
             /// <summary>Кадр бота: курсор на мировую точку (или «мышь не трогали»), потом шаги физики под замером.
             /// expect — куда курсор должен попасть (проверка, что луч не заслонён); null — не проверять.</summary>
             bool lastLmb;
+            /// <summary>Курсор задан прямо на экране (px), а не точкой мира: для ввода, который читает экран (джойстик).</summary>
+            public Vector2? screenPos;
             public void Frame(Vector3 cursorWorld, bool checkCursor = true, bool lmb = false, Vector2 delta = default)
             {
                 Vector3 vp = H.intent.cam.WorldToViewportPoint(cursorWorld);
-                var f = new Arm2InputFrame { dt = Dt * StepsPerFrame, pos = new Vector2(vp.x * ScreenW, vp.y * ScreenH), screenW = ScreenW, screenH = ScreenH, lmb = lmb, lmbDown = lmb && !lastLmb, delta = delta };
+                var f = new Arm2InputFrame { dt = Dt * StepsPerFrame, pos = screenPos ?? new Vector2(vp.x * ScreenW, vp.y * ScreenH), screenW = ScreenW, screenH = ScreenH, lmb = lmb, lmbDown = lmb && !lastLmb, delta = delta };
                 lastLmb = lmb;
                 swF.Start(); H.FrameStep(f); swF.Stop(); frames++;
                 if (checkCursor && (!H.state.cursorValid || Vector3.Distance(H.state.cursorPoint, cursorWorld) > 0.03f)) s.missed++;
@@ -807,10 +817,10 @@ namespace Fortress.EditorTools
                     sb.Append(Row("2 хват за верх ступени 0.3", H.state.gripped, H.state.gripped ? "взялся (как задумано)" : "НЕ взялся"));
                     run = new ArmRun("уступ", new Vector3(-1.4f, 0f, 1.55f), 0f);
                     c = new Vector3(-1.2f, 0.5f, 2.07f); run.Hold(c, 1.5f); bool onTop = H.arm.HandPos.y > 0.5f; Drag(run, c, 0.4f, 0f);
-                    sb.Append(Row("2 хват за верх уступа 0.5", onTop && !H.state.gripped, (onTop ? "кисть на верхе; " : "КИСТЬ НЕ ДОШЛА до верха; ") + (!H.state.gripped ? "не взялся (как задумано: выше 0.4)" : "ВЗЯЛСЯ")));
+                    sb.Append(Row("2 верх уступа 0.5 — только упор", onTop && H.state.gripWall && H.body.Rb.position.y < Arm2Body.Height * 0.5f + 0.03f, (onTop ? "кисть на верхе; " : "КИСТЬ НЕ ДОШЛА до верха; ") + (H.state.gripWall ? "упор без подъёма (как задумано с 29.11: выше 0.4 — упор)" : H.state.gripped ? "ВЗЯЛСЯ ОБЫЧНЫМ ХВАТОМ" : "не упёрлась") + $", низ тела {H.body.Rb.position.y - Arm2Body.Height * 0.5f:F2} м"));
                     run = new ArmRun("стена", new Vector3(0f, 0f, 3.55f), 0f);
                     c = new Vector3(Sh().x + 0.05f, 0.3f, 4f); run.Hold(c, 1.5f); bool onWall = H.arm.HandPos.y > 0.25f; Drag(run, c, 0.4f, 0f);
-                    sb.Append(Row("2 хват за стену", onWall && !H.state.gripped, (onWall ? "кисть на грани; " : "КИСТЬ НЕ ДОШЛА до грани; ") + (!H.state.gripped ? "не взялся (как задумано: грань стены)" : "ВЗЯЛСЯ")));
+                    sb.Append(Row("2 упор в стену", onWall && H.state.gripped && H.state.gripWall, (onWall ? "кисть на грани; " : "КИСТЬ НЕ ДОШЛА до грани; ") + (H.state.gripWall ? "упёрлась (как задумано с 29.11: упор в стену)" : "НЕ упёрлась")));
                     run = new ArmRun("кубик", new Vector3(-0.3f, 0f, 0.45f), 0f);
                     c = new Vector3(-0.45f, 0.12f, 0.8f); run.Hold(c, 2.0f, false); bool onCube = H.arm.HandPos.y > 0.12f; Drag(run, c, 0.4f, 0f);
                     sb.Append(Row("2 хват за кубик", onCube && !H.state.gripped, (onCube ? "кисть на кубике; " : "КИСТЬ НЕ ДОШЛА до кубика; ") + (!H.state.gripped ? "не взялся (предметы — отдельный срез)" : "ВЗЯЛСЯ")));
@@ -2031,6 +2041,199 @@ namespace Fortress.EditorTools
                 sb.Append($"ИТОГ: скачков цели > 10 см за кадр: {jumps}, наибольший {maxJump * 100f:F0} см\n");
             }
             finally { cube.position = cube0; cube.rotation = cubeR0; cube.linearVelocity = Vector3.zero; cube.angularVelocity = Vector3.zero; End(); }
+            return sb.ToString();
+        }
+
+        /// <summary>ПРОБА «РЫВОК В КОНЦЕ ТЯГИ» (запись автора 29.11 12:41: тело проскакивает цель на 7,6 см и возвращается).
+        /// Пол, хват на вытянутой руке, быстрый жест «на себя» до упора, держать. Печатает: ход тела, перелёт (пик минус итог),
+        /// скорость, время до покоя; и сколько метров проходит тело за 5 циклов «хват — тяга — отпустить» и за какое время.</summary>
+        public static string PullProbe(float pxPerFrame = 14f)
+        {
+            string err = Begin(); if (err != null) return err;
+            var sb = new StringBuilder("ПРОБА ТЯГИ\n");
+            try
+            {
+                float frame = Dt * StepsPerFrame;
+                var run = new ArmRun("тяга", Vector3.zero, 0f);
+                Vector3 Sh() => H.intent.ShoulderWorld();
+                Vector3 c = new Vector3(Sh().x, 0f, Sh().z + 0.55f);
+                run.Hold(c, 0.5f, false);
+                for (int i = 0; i < 25; i++) run.Frame(c, false, true);
+                Vector3 b0 = H.body.Rb.position; float peak = 0f, vmax = 0f, tilt = 0f, settle = 0f; Vector3 prev = b0;
+                int n = Mathf.RoundToInt(1.2f / frame);
+                for (int i = 0; i < n; i++)
+                {
+                    run.Frame(c, false, true, new Vector2(0f, i * frame < 0.35f ? -pxPerFrame : 0f));
+                    Vector3 p = H.body.Rb.position; float d = (p - b0).magnitude, v = (p - prev).magnitude / frame; prev = p;
+                    peak = Mathf.Max(peak, d); vmax = Mathf.Max(vmax, v); tilt = Mathf.Max(tilt, Vector3.Angle(H.body.Rb.rotation * Vector3.up, Vector3.up));
+                    if (v > 0.03f) settle = (i + 1) * frame;
+                }
+                float fin = (H.body.Rb.position - b0).magnitude;
+                sb.Append($"рывок {pxPerFrame:F0} px/кадр: тело прошло {fin * 100f:F1} см, пик {peak * 100f:F1} см — ПЕРЕЛЁТ {(peak - fin) * 100f:F1} см | скорость макс {vmax:F2} м/с | наклон макс {tilt:F1}° | встало через {settle:F2} с\n");
+                // ход: 5 циклов «кисть вперёд — хват — тяга до упора — отпустить»
+                var run2 = new ArmRun("ход", Vector3.zero, 0f);
+                Vector3 s0 = H.body.Rb.position; float t = 0f; int frames = 0;
+                for (int k = 0; k < 5; k++)
+                {
+                    Vector3 cc = new Vector3(Sh().x, 0f, Sh().z + 0.58f);
+                    for (int i = 0; i < 400 && !(H.state.handLag < 0.03f && i > 4); i++) { run2.Frame(cc, false, false); frames++; }
+                    for (int i = 0; i < 400 && !H.state.gripped; i++) { run2.Frame(cc, false, true); frames++; }
+                    for (int i = 0; i < 400; i++) { run2.Frame(cc, false, true, new Vector2(0f, -pxPerFrame)); frames++; if (H.state.pullLength <= H.state.pullMin + 0.005f && H.body.Rb.linearVelocity.magnitude < 0.1f) break; }
+                    run2.Frame(cc, false, false); frames++;
+                }
+                t = frames * frame; float dist = (H.body.Rb.position - s0).magnitude;
+                sb.Append($"ход вперёд: 5 циклов — {dist:F2} м за {t:F2} с = {dist / t:F2} м/с; за цикл {dist / 5f * 100f:F0} см и {t / 5f:F2} с | рука: досягаемость {H.intent.Reach:F2} м, сгиб до упора {H.intent.dMin:F2} м\n");
+            }
+            finally { End(); }
+            return sb.ToString();
+        }
+            /// <summary>ПРОБА «ДЖОЙСТИК» (29.11): нажали ЛКМ далеко впереди и держим — герой ползёт вперёд по лицу; мышь вбок от места
+        /// нажатия — поворот. Печатает путь, скорость, уход с прямой, поворот курса; нажатие в зоне руки, за спиной и с выключенным
+        /// блоком — стоит на месте.</summary>
+        public static string AutoProbe()
+        {
+            string err = Begin(); if (err != null) return err;
+            var sb = new StringBuilder("ПРОБА ДЖОЙСТИКА\n"); bool savedOff = Arm2Auto.Off;
+            try
+            {
+                float frame = Dt * StepsPerFrame;
+                // stickPx — на сколько px увести мышь вбок через 1 с после нажатия; back — через сколько секунд вернуть в центр (0 — не возвращать)
+                string Run(string name, Vector3 press, float seconds, bool off, float stickPx = 0f, float back = 0f)
+                {
+                    Arm2Auto.Off = off;
+                    var run = new ArmRun(name, new Vector3(0f, 0f, -0.6f), 180f);
+                    run.Hold(press, 0.4f, false);
+                    Vector3 vp0 = H.intent.cam.WorldToViewportPoint(press); Vector2 pos0 = new Vector2(vp0.x * ScreenW, vp0.y * ScreenH);
+                    Vector3 b0 = H.body.Rb.position, prev = b0; float vmax = 0f, tilt = 0f, t = 0f, side = 0f, yaw0 = H.body.YawRb(0f); int n = Mathf.RoundToInt(seconds / frame), s0 = H.auto.Strokes;
+                    Vector3 f0 = H.body.Rb.rotation * Vector3.forward, right0 = H.body.Rb.rotation * Vector3.right; bool armed = false;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float px = stickPx != 0f && t >= 1f && (back <= 0f || t < 1f + back) ? stickPx * Mathf.Clamp01((t - 1f) / 0.15f) : 0f;
+                        run.screenPos = pos0 + new Vector2(px, 0f); run.Frame(press, false, true); t += frame; armed |= H.auto.Armed;
+                        Vector3 p = H.body.Rb.position; vmax = Mathf.Max(vmax, (p - prev).magnitude / frame); prev = p;
+                        tilt = Mathf.Max(tilt, Vector3.Angle(H.body.Rb.rotation * Vector3.up, Vector3.up));
+                        side = Mathf.Max(side, Mathf.Abs(Vector3.Dot(p - b0, right0)));
+                    }
+                    Vector3 e = H.body.Rb.position;
+                    string r = $"{name}: джойстик {(armed ? "да" : "нет")} | прошёл {(e - b0).magnitude:F2} м за {t:F2} с = {(e - b0).magnitude / Mathf.Max(0.01f, t):F2} м/с | перехватов {H.auto.Strokes - s0} | вбок от прямой макс {side * 100f:F0} см | курс изменился на {Mathf.DeltaAngle(yaw0, H.body.YawRb(0f)):F0}° | скорость макс {vmax:F2} м/с | наклон макс {tilt:F1}° | в твёрдом макс {run.s.maxPen * 1000f:F1} мм | шаг кисти макс {run.s.maxHandStep * 1000f:F1} мм | дрожь {run.s.jitter} | кисть в воздухе {run.s.floating} шагов\n";
+                    run.screenPos = null; run.Frame(press, false, false);
+                    for (int i = 0; i < 40; i++) run.Frame(press, false, false);
+                    Vector3 after = H.body.Rb.position;
+                    return r.TrimEnd('\n') + $" | после отпускания проехал ещё {(after - e).magnitude * 100f:F0} см\n";
+                }
+                sb.Append(Run("1 держим 3 с, мышь не трогаем", new Vector3(-0.2f, 0f, -3.1f), 3f, false));
+                sb.Append(Run("2 стик вправо 100 px с 1-й секунды", new Vector3(-0.2f, 0f, -3.1f), 2.5f, false, 100f));
+                sb.Append(Run("3 стик влево 100 px с 1-й секунды", new Vector3(-0.2f, 0f, -3.1f), 2.5f, false, -100f));
+                sb.Append(Run("3б стик вправо на 0,7 с и обратно в центр", new Vector3(-0.2f, 0f, -3.1f), 3f, false, 100f, 0.7f));
+                sb.Append(Run("4 нажатие в зоне руки (0,5 м)", new Vector3(-0.2f, 0f, -1.1f), 2f, false));
+                sb.Append(Run("4б нажатие за спиной", new Vector3(0f, 0f, 2.5f), 2f, false));
+                sb.Append(Run("5 блок выключен, нажатие далеко", new Vector3(-0.2f, 0f, -3.1f), 2f, true));
+            }
+            finally { Arm2Auto.Off = savedOff; End(); }
+            return sb.ToString();
+        }
+
+        /// <summary>ПРОБА «УПОР В СТЕНУ» (запись автора 29.11 15:24: «отталкиваться и двигаться вдоль стены»). Стена песочницы z = 4.
+        /// 1 — лицом к стене: упор, жест «от себя» — тело отъезжает. 2 — боком к стене: кисть на стене впереди, «на себя» — тело едет
+        /// вдоль стены, три хвата подряд. 3 — лицом к стене, «на себя» изо всех сил: тело не должно лезть вверх.
+        /// 4 — курсор на полу у стены, кисть задела стену: упора быть не должно (берётся пол).</summary>
+        public static string WallProbe()
+        {
+            string err = Begin(); if (err != null) return err;
+            var sb = new StringBuilder("ПРОБА УПОРА В СТЕНУ\n");
+            try
+            {
+                float frame = Dt * StepsPerFrame; const float wallZ = 4f;
+                Vector3 Sh() => H.intent.ShoulderWorld();
+                string Tail(ArmRun run, float rise) => $" | тело поднялось макс {rise * 100f:F1} см | наклон {Vector3.Angle(H.body.Rb.rotation * Vector3.up, Vector3.up):F1}° | в твёрдом макс {run.s.maxPen * 1000f:F1} мм | шаг кисти макс {run.s.maxHandStep * 1000f:F1} мм | дрожь {run.s.jitter}\n";
+                // жест: px за кадр по вертикали (минус — «на себя»), seconds; возвращает макс подъём тела
+                float Gesture(ArmRun run, Vector3 c, float pxY, float seconds, float y0)
+                {
+                    float rise = 0f; int n = Mathf.RoundToInt(seconds / frame);
+                    for (int i = 0; i < n; i++) { run.Frame(c, false, true, new Vector2(0f, i * frame < seconds * 0.6f ? pxY : 0f)); rise = Mathf.Max(rise, H.body.Rb.position.y - y0); }
+                    return rise;
+                }
+                {   // 1 — оттолкнуться
+                    var run = new ArmRun("толчок", new Vector3(0f, 0f, 3.55f), 0f);
+                    Vector3 c = new Vector3(Sh().x + 0.05f, 0.25f, wallZ); run.Hold(c, 1.0f, false);
+                    for (int i = 0; i < 40; i++) run.Frame(c, false, true);
+                    bool wall = H.state.gripWall; Vector3 b0 = H.body.Rb.position;
+                    float rise = Gesture(run, c, 10f, 1.0f, b0.y);
+                    Vector3 e = H.body.Rb.position;
+                    sb.Append($"1 лицом к стене, «от себя»: упор {(wall ? "да" : "НЕТ («" + Arm2Grip.Last + "»)")} | тело отъехало от стены на {(b0.z - e.z) * 100f:F0} см, вбок {Mathf.Abs(e.x - b0.x) * 100f:F0} см" + Tail(run, rise));
+                    run.Frame(c, false, false);
+                }
+                {   // 2 — вдоль стены: правым боком к стене (лицо в −x), три хвата
+                    var run = new ArmRun("вдоль", new Vector3(0.6f, 0f, wallZ - 0.32f), -90f);
+                    Vector3 b0 = H.body.Rb.position; float rise = 0f, gapMin = 9f; int walls = 0;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        Vector3 c = new Vector3(Sh().x - 0.45f, 0.25f, wallZ);
+                        run.Hold(c, 0.8f, false);
+                        for (int i = 0; i < 40; i++) run.Frame(c, false, true);
+                        if (H.state.gripWall) walls++;
+                        rise = Mathf.Max(rise, Gesture(run, c, -10f, 0.8f, b0.y));
+                        gapMin = Mathf.Min(gapMin, wallZ - H.body.Rb.position.z);
+                        run.Frame(c, false, false);
+                    }
+                    Vector3 e = H.body.Rb.position;
+                    sb.Append($"2 боком к стене, «на себя» ×3: упор {walls} из 3 | вдоль стены прошёл {(b0.x - e.x) * 100f:F0} см | от стены центр тела: было {(wallZ - b0.z) * 100f:F0}, стало {(wallZ - e.z) * 100f:F0} см | курс ушёл на {Mathf.DeltaAngle(-90f, H.body.YawRb(0f)):F0}°" + Tail(run, rise));
+                }
+                {   // 3 — по стене не залезть
+                    var run = new ArmRun("не лезет", new Vector3(0f, 0f, 3.55f), 0f);
+                    Vector3 c = new Vector3(Sh().x + 0.05f, 0.35f, wallZ); run.Hold(c, 1.0f, false);
+                    for (int i = 0; i < 40; i++) run.Frame(c, false, true);
+                    bool wall = H.state.gripWall; Vector3 b0 = H.body.Rb.position;
+                    float rise = Gesture(run, c, -14f, 1.5f, b0.y);
+                    sb.Append($"3 лицом к стене, «на себя» до упора: упор {(wall ? "да" : "НЕТ")} | тело к стене на {(H.body.Rb.position.z - b0.z) * 100f:F0} см" + Tail(run, rise));
+                    run.Frame(c, false, false);
+                }
+                {   // 4 — курсор на полу у самой стены
+                    var run = new ArmRun("пол у стены", new Vector3(0f, 0f, 3.45f), 0f);
+                    Vector3 c = new Vector3(Sh().x + 0.05f, 0f, wallZ - 0.05f); run.Hold(c, 1.0f, false);
+                    for (int i = 0; i < 40; i++) run.Frame(c, false, true);
+                    sb.Append($"4 курсор на полу у стены: хват {(H.state.gripped ? "да" : "НЕТ («" + Arm2Grip.Last + "»)")}, упор в стену {(H.state.gripWall ? "ДА" : "нет")}\n");
+                    run.Frame(c, false, false);
+                }
+            }
+            finally { End(); }
+            return sb.ToString();
+        }
+        /// <summary>ПРОБА «УПОР НА ВЫСОКОМ» (запись автора 29.11 15:29: кисть над верхом уступа 0.6, ЛКМ ничего не даёт, «хочу
+        /// отодвинуться или повернуться»). Уступ 0.5 песочницы (x −2…−0.8, z 2…3.2). Тело боком у грани, курсор на верхе.
+        /// Печатает: взялся ли упор и какой, отъезд по жесту «от себя», поворот по жесту вбок, подъём тела (должен быть 0).</summary>
+        public static string PropProbe()
+        {
+            string err = Begin(); if (err != null) return err;
+            var sb = new StringBuilder("ПРОБА УПОРА НА ВЫСОКОМ\n");
+            try
+            {
+                float frame = Dt * StepsPerFrame;
+                Vector3 Sh() => H.intent.ShoulderWorld();
+                string One(string name, Vector3 feet, float yaw, Vector3 cOff, Vector2 px, float seconds)
+                {
+                    var run = new ArmRun(name, feet, yaw);
+                    Vector3 c = new Vector3(Sh().x + cOff.x, cOff.y, Sh().z + cOff.z);
+                    run.Hold(c, 1.2f, false);
+                    Vector3 hand0 = H.arm.HandPos; float t = 0f;
+                    for (int i = 0; i < 60 && !H.state.gripped; i++) { run.Frame(c, false, true); t += frame; }
+                    bool got = H.state.gripped, prop = H.state.gripWall; string why = Arm2Grip.Last;
+                    Vector3 b0 = H.body.Rb.position; float yaw0 = H.body.YawRb(0f), rise = 0f; int n = Mathf.RoundToInt(seconds / frame);
+                    for (int i = 0; i < n; i++) { run.Frame(c, false, true, i * frame < seconds * 0.6f ? px : Vector2.zero); rise = Mathf.Max(rise, H.body.Rb.position.y - b0.y); }
+                    Vector3 e = H.body.Rb.position;
+                    string r = $"{name}: кисть над опорой {hand0.y:F2} м | хват {(got ? (prop ? "упор" : "обычный") : "НЕТ («" + why + "»)")} через {t:F2} с | тело сдвинулось на {(e - b0).magnitude * 100f:F0} см | курс повернулся на {Mathf.DeltaAngle(yaw0, H.body.YawRb(0f)):F0}° | тело поднялось макс {rise * 100f:F1} см | наклон {Vector3.Angle(H.body.Rb.rotation * Vector3.up, Vector3.up):F1}° | в твёрдом макс {run.s.maxPen * 1000f:F1} мм | дрожь {run.s.jitter}\n";
+                    run.Frame(c, false, false);
+                    return r;
+                }
+                // тело лицом к грани уступа 0.5 (грань z = 2.0), курсор на верхе в 0.3 м за ребром
+                sb.Append(One("1 лицом к уступу 0.5, «от себя»", new Vector3(-1.4f, 0f, 1.62f), 0f, new Vector3(0.05f, 0.5f, 0.68f), new Vector2(0f, 10f), 1.0f));
+                sb.Append(One("2 лицом к уступу 0.5, мышь вбок", new Vector3(-1.4f, 0f, 1.62f), 0f, new Vector3(0.05f, 0.5f, 0.68f), new Vector2(8f, 0f), 1.0f));
+                sb.Append(One("3 лицом к уступу 0.5, «на себя» до упора", new Vector3(-1.4f, 0f, 1.45f), 0f, new Vector3(0.05f, 0.5f, 0.85f), new Vector2(0f, -14f), 1.5f));
+                // как в записи: тело вплотную боком, кисть через ребро вбок-вперёд
+                sb.Append(One("4 вплотную у грани, курсор на верхе сбоку", new Vector3(-1.4f, 0f, 1.80f), 20f, new Vector3(0.25f, 0.5f, 0.45f), new Vector2(0f, 10f), 1.0f));
+                sb.Append(One("5 вплотную у грани, мышь вбок", new Vector3(-1.4f, 0f, 1.80f), 20f, new Vector3(0.25f, 0.5f, 0.45f), new Vector2(8f, 0f), 1.0f));
+            }
+            finally { End(); }
             return sb.ToString();
         }
     }
