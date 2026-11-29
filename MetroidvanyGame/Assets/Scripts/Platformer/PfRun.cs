@@ -101,6 +101,7 @@ namespace Fortress.Platformer
             if (kb != null && kb.rKey.wasPressedThisFrame) ReturnToCheckpoint();
         }
 
+        public bool coinsHud = true;   // уровень 2 без монет: строку «Монеты» не показывать
         GUIStyle style, small, big;
         void OnGUI()
         {
@@ -110,8 +111,8 @@ namespace Fortress.Platformer
                 small = new GUIStyle(GUI.skin.label) { fontSize = 15, normal = { textColor = new Color(0.85f, 0.88f, 0.9f) } };
                 big = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             }
-            GUI.Label(new Rect(Screen.width - 330, 12, 320, 34), $"Монеты {Coins} / {CoinsTotal}", style);
-            GUI.Label(new Rect(Screen.width - 330, 44, 320, 34), "Время " + Clock(RunTime), style);
+            if (coinsHud) GUI.Label(new Rect(Screen.width - 330, 12, 320, 34), $"Монеты {Coins} / {CoinsTotal}", style);
+            GUI.Label(new Rect(Screen.width - 330, coinsHud ? 44 : 12, 320, 34), "Время " + Clock(RunTime), style);
             GUI.Label(new Rect(Screen.width - 330, 78, 320, 24), "R — назад к отметке    Esc — пауза", small);
             if (toast != null)
             {

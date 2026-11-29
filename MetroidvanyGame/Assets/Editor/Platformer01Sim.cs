@@ -396,9 +396,15 @@ namespace Fortress.EditorTools
         /// <summary>Прогон зоны с точки маршрута from (−1 — со старта зоны): для разбора одного места.</summary>
         public static string RunZoneFrom(int zi, int from, float maxSeconds = 700f, int alt = -1)
         {
+            var z = Pf01Layout.Zones[zi];
+            return RunRoute(z, alt < 0 ? z.route : z.alts[alt], alt < 0 ? z.name : $"{z.name} — {z.altNames[alt]}", from, maxSeconds);
+        }
+
+        /// <summary>Прогон по любому маршруту (уровень 2 даёт свои блоки тем же ботом). Последняя строка шапки — «жестов N».</summary>
+        public static string RunRoute(Pf01Layout.Zone z, Vector3[] route, string label, int from = -1, float maxSeconds = 700f)
+        {
             string err = Begin(); if (err != null) return err;
-            var z = Pf01Layout.Zones[zi]; var sb = new StringBuilder();
-            var route = alt < 0 ? z.route : z.alts[alt]; string label = alt < 0 ? z.name : $"{z.name} — {z.altNames[alt]}";
+            var sb = new StringBuilder();
             try
             {
                 simTime = 0f; lastLmb = false; stall = 0; lastAng = 0f;
