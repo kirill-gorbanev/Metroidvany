@@ -160,9 +160,10 @@ namespace Fortress.EditorTools
                 float zc = Pf02Layout.Zc, ax0 = Pf02Layout.ArenaX0, ax1 = Pf02Layout.ArenaX1, az0 = Pf02Layout.ArenaZ0, az1 = Pf02Layout.ArenaZ1, py = Pf02Layout.PitY;
                 const float t = 0.3f;
                 Box("дно провала", ax0, ax1, B, py, az0, az1, "Яма", PitC, b8);
-                Box("стена север", ax0 - t, ax1 + t, B, up, az1, az1 + t, "Стена", WallC, b8);
-                Box("стена юг", ax0 - t, ax1 + t, B, up, az0 - t, az0, "Стена", WallC, b8);
-                Box("стена восток (дальше — круги, точка 4)", ax1, ax1 + t, B, up, az0, az1, "Стена", WallC, b8);
+                float fx1 = Pf02Layout.FinishX0 + Pf02Layout.FinishLen;
+                Box("стена север", ax0 - t, fx1 + t, B, up, az1, az1 + t, "Стена", WallC, b8);
+                Box("стена юг", ax0 - t, fx1 + t, B, up, az0 - t, az0, "Стена", WallC, b8);
+                Box("стена восток", fx1, fx1 + t, B, up, az0, az1, "Стена", WallC, b8);
                 Box("стена запад (над входом)", ax0 - t, ax0, B, up, zc + hw, az1, "Стена", WallC, b8);
                 Box("стена запад (под входом)", ax0 - t, ax0, B, up, az0, zc - hw, "Стена", WallC, b8);
                 Box("стена запад (под краем коридора)", ax0 - t, ax0, B, py, zc - hw, zc + hw, "Стена", WallC, b8);
@@ -184,6 +185,47 @@ namespace Fortress.EditorTools
                         mv.spin = 0f; mv.travel = 0f;
                     }
                 }
+                // БЛОК 9 — два вращающихся круга (диск — цилиндр с выпуклым MeshCollider, кинематика MoveRotation, как карусель
+                // первого уровня) и мостик-челнок между ними (PfMover: ход вдоль Z, пауза на концах — как на углах квадратов)
+                var b9 = new GameObject("9 Круги и мостик").transform; b9.SetParent(world, false);
+                foreach (var (cn, cp, dir) in new[] { ("верхний", Pf02Layout.CircleUp, 1f), ("нижний", Pf02Layout.CircleDown, -1f) })
+                {
+                    var car = GameObject.CreatePrimitive(PrimitiveType.Cylinder); car.name = "круг " + cn;
+                    Object.DestroyImmediate(car.GetComponent<Collider>());
+                    car.transform.SetParent(b9, false);
+                    float r = Pf02Layout.CircleR, ct = Pf02Layout.CircleT;
+                    car.transform.SetPositionAndRotation(cp + Vector3.down * (ct * 0.5f), Quaternion.identity);
+                    car.transform.localScale = new Vector3(2f * r, ct * 0.5f, 2f * r);                 // цилиндр Unity — высота 2
+                    car.GetComponent<MeshRenderer>().sharedMaterial = Mat("Платформа синяя", PlatC);
+                    var mc = car.AddComponent<MeshCollider>(); mc.sharedMesh = car.GetComponent<MeshFilter>().sharedMesh; mc.convex = true;
+                    car.AddComponent<Rigidbody>().isKinematic = true;
+                    var cm = car.AddComponent<PfMover>(); cm.travel = 0f; cm.spin = dir * Pf02Layout.CircleSpin;   // круги — в разные стороны
+                    // полоса по диаметру — видно вращение (рисунок, без коллайдера)
+                    var st = GameObject.CreatePrimitive(PrimitiveType.Cube); st.name = "полоса"; Object.DestroyImmediate(st.GetComponent<Collider>());
+                    st.transform.SetParent(car.transform, false);
+                    st.transform.localPosition = new Vector3(0f, 1f + 0.003f / (ct * 0.5f), 0f);
+                    st.transform.localScale = new Vector3(0.08f / (2f * r), 0.005f / (ct * 0.5f), 0.95f);
+                    st.GetComponent<MeshRenderer>().sharedMaterial = Mat("Полоса круга", new Color(0.95f, 0.75f, 0.20f));
+                }
+                {
+                    Vector3 c = Pf02Layout.BridgeLow + Vector3.down * (Pf02Layout.PlatT * 0.5f);
+                    var br = Solid("мостик между кругами", c, new Vector3(Pf02Layout.Plat, Pf02Layout.PlatT, Pf02Layout.Plat), Quaternion.identity, "Платформа синяя", PlatC, b9);
+                    br.gameObject.isStatic = false; br.gameObject.AddComponent<Rigidbody>().isKinematic = true;
+                    var bm = br.gameObject.AddComponent<PfMover>();
+                    bm.axis = Vector3.forward; bm.travel = Pf02Layout.BridgeTravel; bm.speed = Pf02Layout.BridgeSpeed; bm.dwell = Pf02Layout.CornerPause;
+                }
+                // ФИНИШ — площадка за кругами, плита-триггер (PfFinish)
+                {
+                    Box("финиш: площадка", Pf02Layout.FinishX0, fx1, B, 0f, az0, az1, "Пол", FloorC, b9);
+                    var fin = new GameObject("финиш (плита)"); fin.transform.SetParent(b9, false); fin.transform.position = Pf02Layout.FinishAt;
+                    var pf = fin.AddComponent<PfFinish>(); pf.size = new Vector2(0.8f, 0.8f);
+                    var plate = GameObject.CreatePrimitive(PrimitiveType.Cube); plate.name = "плита"; Object.DestroyImmediate(plate.GetComponent<Collider>());
+                    plate.transform.SetParent(fin.transform, false); plate.transform.position = Pf02Layout.FinishAt + Vector3.up * 0.005f;
+                    plate.transform.localScale = new Vector3(0.8f, 0.01f, 0.8f);
+                    plate.GetComponent<MeshRenderer>().sharedMaterial = Mat("Финиш", new Color(0.95f, 0.80f, 0.25f));
+                    Hint("ФИНИШ", Pf02Layout.FinishAt + Vector3.right * 0.45f, Pf02Layout.StartYaw, b9);
+                }
+
                 var fz = new GameObject("провал: назад в начало зоны").AddComponent<PfFallZone>(); fz.transform.SetParent(b8, false);
                 fz.transform.position = new Vector3((ax0 + ax1) * 0.5f, (py + (-0.3f)) * 0.5f, (az0 + az1) * 0.5f);
                 fz.size = new Vector3(ax1 - ax0, -0.3f - py + 0.4f, az1 - az0);

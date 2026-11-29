@@ -122,9 +122,33 @@ namespace Fortress.Platformer
             return new[] { bl, bl + Vector3.forward * Side, bl + new Vector3(Side, 0f, Side), bl + Vector3.right * Side };
         }
         public static readonly string[] SquareNames = { "левый", "правый верхний", "правый нижний" };
+        // БЛОК 9 — ДВА ВРАЩАЮЩИХСЯ КРУГА И МОСТИК (Figma: Ellipse 38/39, ⌀ 409 px; подписи «2v» у круга, «3», «4v» у мостика).
+        // Автор: «замедляем всё вдвое» — край круга v, мостик 2v. Круг стоит справа от правого квадрата (Figma: 312 px от угла
+        // до центра); между кругами — 1 м («мостик закрывает расстояние в три человечка»). Мостик ездит туда-обратно,
+        // с кругами НЕ синхронно (автор: «придётся крутиться, чтобы дождаться панельки»).
+        public const float CircleR = 0.595f;
+        public const float CircleT = 0.1f;
+        public const float CircleDX = 0.907f;     // от правой колонки правых квадратов до центра круга
+        public const float CircleGap = 1.0f;      // между кругами (кромка — кромка)
+        public static float CircleSpin => V / CircleR * Mathf.Rad2Deg;   // °/с: скорость края — v
+        public static float BridgeSpeed => 2f * V;
+        static float CircleX => SquareBL(1).x + Side + CircleDX;
+        static float MidZ => Zc + Side * 0.5f;    // середина между правыми квадратами
+        public static Vector3 CircleUp => new Vector3(CircleX, 0f, MidZ + CircleGap * 0.5f + CircleR);
+        public static Vector3 CircleDown => new Vector3(CircleX, 0f, MidZ - CircleGap * 0.5f - CircleR);
+        /// <summary>Мостик: центр у нижнего круга (старт) и ход вдоль +Z до верхнего; зазор до кромки круга 0.03.</summary>
+        public static Vector3 BridgeLow => new Vector3(CircleX, 0f, CircleDown.z + CircleR + 0.03f + Plat * 0.5f);
+        public static float BridgeTravel => CircleGap - 0.06f - Plat;
+
+        // ФИНИШ — площадка за кругами (на схеме её нет: после кругов у автора разрушающиеся блоки; место выбрано мной,
+        // автор: «финиш — пока плита-триггер»). С кругов на неё — через зазор 0.1.
+        public static float FinishX0 => CircleX + CircleR + 0.1f;
+        public const float FinishLen = 1.2f;
+        public static Vector3 FinishAt => new Vector3(FinishX0 + FinishLen * 0.5f, 0f, MidZ);
+
         /// <summary>Провал с платформами: x, z границы внутри стен.</summary>
         public static float ArenaX0 => XEnd;
-        public static float ArenaX1 => SquareBL(1).x + Side + Plat * 0.5f + ArenaPad;
+        public static float ArenaX1 => FinishX0;
         public static float ArenaZ0 => SquareBL(2).z - Plat * 0.5f - ArenaPad;
         public static float ArenaZ1 => SquareBL(1).z + Side + Plat * 0.5f + ArenaPad;
 
