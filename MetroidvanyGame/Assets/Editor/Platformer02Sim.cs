@@ -21,8 +21,8 @@ namespace Fortress.EditorTools
             return new Pf01Layout.Zone { name = Pf02Layout.BlockNames[block], start = start, yaw = yaw, route = route };
         }
 
-        [MenuItem("Fortress/Platformer/Бот уровня 02: блоки 1–7 (в Play)")]
-        public static void BlocksMenu() { Debug.Log(Blocks(1, 7)); }
+        [MenuItem("Fortress/Platformer/Бот уровня 02: статичные блоки (в Play)")]
+        public static void BlocksMenu() { Debug.Log(Blocks(1, Pf02Layout.LastStaticBlock)); }
 
         public static string Blocks(int from, int to)
         {
