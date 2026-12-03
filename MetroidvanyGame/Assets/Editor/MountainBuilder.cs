@@ -200,6 +200,75 @@ namespace Fortress.EditorTools
             return $"[Mountain] камней-зацепов: {n} (z {RocksZ0}…{RocksZ1} м от старта, где склон круче {RocksMinSteep}°)";
         }
 
+        // ТРОПА ИЗ ДОСОК (автор 2026-12-03: «подвесная дорога — конечно, тропинки, доски»). Первая тропа: от верха поля камней
+        // наискось по крутому склону, набор высоты PlankGrade. Настил — готовая модель деревянного пола из набора, ужатая
+        // до щита 0.6 × 0.5 м; внутренний край уходит в склон, внешний висит над обрывом. Опор и канатов пока нет.
+        public const string PlanksRoot = "Гора: тропа из досок";
+        const string PlankPrefab = "Assets/Kits/Prefabs/Village/Floor_WoodDark.prefab";
+        const float PlankW = 0.6f, PlankL = 0.5f, PlankT = 0.04f, PlankGrade = 12f, PlankOut = 0.15f;
+        const int PlankCount = 16;
+        static readonly Vector2 PlankStart = new Vector2(0f, 25.3f);
+
+        [MenuItem("Fortress/Mountain/Lay Plank Walkway (первая тропа)")]
+        public static void LayPlanksMenu() { Debug.Log(LayPlanks()); }
+
+        public static string LayPlanks()
+        {
+            var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
+            var td = terrain.terrainData; Vector3 org = terrain.transform.position;
+            var pf = AssetDatabase.LoadAssetAtPath<GameObject>(PlankPrefab); if (!pf) return "[Mountain] нет модели " + PlankPrefab;
+            var old = GameObject.Find(PlanksRoot); if (old) Object.DestroyImmediate(old);
+            var root = new GameObject(PlanksRoot).transform;
+            Vector3 At(Vector2 q) => new Vector3(q.x, td.GetInterpolatedHeight((q.x - org.x) / Size, (q.y - org.z) / Size) + org.y, q.y);
+            // ось тропы — ровная линия: высота растёт строго по PlankGrade, а не по складкам рельефа. Точка на каждом шаге
+            // ищется на луче «от вершины наружу» там, где гребни рельефа (максимум в радиусе 0.4 м) выходят на нужную высоту:
+            // тропа идёт по гребням и висит над ложбинами. Потом линия сглаживается в плане.
+            var pts = new Vector3[PlankCount + 1]; var outs = new Vector3[PlankCount + 1];
+            Vector2 peakW = new Vector2(Peak.x + org.x, Peak.y + org.z);
+            // гребни — только ВДОЛЬ хода (поперёк склона): точки выше по склону не берём, иначе на крутизне тропа парит над горой
+            float Crest(Vector2 q)
+            {
+                Vector2 g = (peakW - q).normalized, c = new Vector2(-g.y, g.x);
+                float m = float.MinValue;
+                for (float k = -0.6f; k <= 0.61f; k += 0.2f) m = Mathf.Max(m, At(q + c * k).y);
+                return m;
+            }
+            var flat = new Vector2[PlankCount + 1];
+            Vector2 q0 = PlankStart; float y0 = Crest(q0), rise = PlankL * Mathf.Tan(PlankGrade * Mathf.Deg2Rad);
+            for (int i = 0; i <= PlankCount; i++)
+            {
+                Vector2 g = (peakW - q0).normalized, c = new Vector2(-g.y, g.x);        // в гору; вдоль склона (на запад от старта)
+                if (i > 0)
+                {
+                    Vector2 q = q0 + c * PlankL; g = (peakW - q).normalized;
+                    float lo = -2.5f, hi = 2.5f, want = y0 + rise * i;                   // вдоль g высота растёт
+                    for (int it = 0; it < 22; it++) { float mid = (lo + hi) * 0.5f; if (Crest(q + g * mid) < want) lo = mid; else hi = mid; }
+                    q0 = q + g * ((lo + hi) * 0.5f);
+                }
+                flat[i] = q0; outs[i] = new Vector3(-g.x, 0f, -g.y);
+            }
+            for (int pass = 0; pass < 3; pass++)
+            {
+                var sm = (Vector2[])flat.Clone();
+                for (int i = 1; i < PlankCount; i++) sm[i] = (flat[i - 1] + flat[i] * 2f + flat[i + 1]) * 0.25f;
+                flat = sm;
+            }
+            for (int i = 0; i <= PlankCount; i++) pts[i] = new Vector3(flat[i].x, y0 + rise * i, flat[i].y);
+            for (int i = 0; i < PlankCount; i++)
+            {
+                Vector3 a = pts[i], b = pts[i + 1], fwd = (b - a).normalized;
+                Vector3 side = Vector3.Cross(Vector3.up, fwd).normalized, up = Vector3.Cross(fwd, side);       // без крена
+                Vector3 ctr = (a + b) * 0.5f + (outs[i] + outs[i + 1]).normalized * PlankOut + Vector3.up * 0.03f;
+                var p = (GameObject)PrefabUtility.InstantiatePrefab(pf, root);
+                p.name = $"щит настила {i + 1}";
+                p.transform.SetPositionAndRotation(ctr, Quaternion.LookRotation(fwd, up));
+                // модель пола 2 × 0.02 × 2 → щит PlankW × PlankT × (длина пролёта с нахлёстом)
+                p.transform.localScale = new Vector3(PlankW / 2f, PlankT / 0.02f, ((b - a).magnitude + 0.04f) / 2f);
+            }
+            EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+            return $"[Mountain] тропа из досок: {PlankCount} щитов, от {pts[0]:F1} до {pts[PlankCount]:F1}, набор высоты {pts[PlankCount].y - pts[0].y:F2} м";
+        }
+
         [MenuItem("Fortress/Mountain/Build Mountain 01")]
         public static void Build()
         {
