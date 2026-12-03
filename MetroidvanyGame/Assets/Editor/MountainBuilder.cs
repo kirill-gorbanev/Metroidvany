@@ -139,6 +139,67 @@ namespace Fortress.EditorTools
             cp.idle = Mat("Отметка", MarkC); cp.visited = Mat("Отметка была", MarkSeenC); cp.active = Mat("Отметка горит", MarkOnC);
         }
 
+        // КАМНИ-ЗАЦЕПЫ на первом крутом участке прямой к вершине (автор 2026-12-03: «по такому склону уже интересно —
+        // накинуть сверху вспомогательные: камни для зацепиться»). Модель — готовый камень из набора (Kits/Prefabs/Extra/Stone*),
+        // зацеп для руки — маркер ProtoNub с коробкой-коллайдером без картинки (как камни склона уровня 01).
+        public const string RocksRoot = "Гора: камни-зацепы";
+        const float RocksZ0 = 11f, RocksZ1 = 25f, RocksStep = 0.3f, RocksMinSteep = 24f;
+        static readonly string[] StonePrefabs = { "Assets/Kits/Prefabs/Extra/Stone1.prefab", "Assets/Kits/Prefabs/Extra/Stone2.prefab", "Assets/Kits/Prefabs/Extra/Stone3.prefab" };
+
+        [MenuItem("Fortress/Mountain/Scatter Grab Rocks (первый склон)")]
+        public static void ScatterRocksMenu() { Debug.Log(ScatterRocks()); }
+
+        /// <summary>Расставить камни-зацепы в открытой сцене Mountain01. Свой корень пересоздаёт, остальное не трогает.</summary>
+        public static string ScatterRocks()
+        {
+            var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
+            var td = terrain.terrainData; Vector3 org = terrain.transform.position;
+            var old = GameObject.Find(RocksRoot); if (old) Object.DestroyImmediate(old);
+            var root = new GameObject(RocksRoot).transform;
+            var rnd = new System.Random(9); float R() => (float)rnd.NextDouble();
+            int n = 0;
+            for (float z = RocksZ0; z <= RocksZ1; z += RocksStep)
+            {
+                float mid = 0.6f * Mathf.Sin(z * 0.5f);                       // полоса камней слегка петляет
+                int row = Mathf.RoundToInt((z - RocksZ0) / RocksStep);
+                foreach (float col in new[] { -0.35f, 0.35f })
+                {
+                    float x = mid + col + (row % 2 == 0 ? 0.17f : -0.17f) + (R() - 0.5f) * 0.12f, zz = z + (R() - 0.5f) * 0.1f;
+                    float u = (x - org.x) / Size, v = (zz - org.z) / Size;
+                    if (td.GetSteepness(u, v) < RocksMinSteep) continue;
+                    Vector3 nrm = td.GetInterpolatedNormal(u, v);
+                    Vector3 p = new Vector3(x, td.GetInterpolatedHeight(u, v) + org.y, zz);
+                    Vector3 upSlope = Vector3.ProjectOnPlane(Vector3.forward, nrm).normalized;
+                    var rock = new GameObject($"камень-зацеп {n + 1}").transform; rock.SetParent(root, false);
+                    rock.SetPositionAndRotation(p, Quaternion.LookRotation(upSlope, nrm));
+                    // зацеп: коробка 0.16 × 0.05 × 0.07 поперёк склона, верх на 5 см над поверхностью
+                    var nub = new GameObject("зацеп"); nub.transform.SetParent(rock, false);
+                    nub.transform.localPosition = new Vector3(0f, 0.025f, 0f); nub.transform.localScale = new Vector3(0.16f, 0.05f, 0.07f);
+                    nub.AddComponent<BoxCollider>(); nub.AddComponent<Fortress.Hero.Proto.ProtoNub>();
+                    // картинка: камень из набора, утоплен в склон, без своих коллайдеров
+                    var pf = AssetDatabase.LoadAssetAtPath<GameObject>(StonePrefabs[rnd.Next(StonePrefabs.Length)]);
+                    if (pf)
+                    {
+                        var vis = (GameObject)PrefabUtility.InstantiatePrefab(pf, rock);
+                        foreach (var c in vis.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+                        vis.transform.localRotation = Quaternion.Euler(0f, R() * 360f, 0f); vis.transform.localPosition = Vector3.zero;
+                        var rs = vis.GetComponentsInChildren<Renderer>();
+                        if (rs.Length > 0)
+                        {
+                            var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                            float k = (0.2f + 0.08f * R()) / Mathf.Max(b.size.x, b.size.y, b.size.z);
+                            vis.transform.localScale *= k;
+                            b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                            vis.transform.position += (p - nrm * 0.03f) - b.center;
+                        }
+                    }
+                    n++;
+                }
+            }
+            EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+            return $"[Mountain] камней-зацепов: {n} (z {RocksZ0}…{RocksZ1} м от старта, где склон круче {RocksMinSteep}°)";
+        }
+
         [MenuItem("Fortress/Mountain/Build Mountain 01")]
         public static void Build()
         {
