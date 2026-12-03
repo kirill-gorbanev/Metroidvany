@@ -143,7 +143,7 @@ namespace Fortress.EditorTools
         // накинуть сверху вспомогательные: камни для зацепиться»). Модель — готовый камень из набора (Kits/Prefabs/Extra/Stone*),
         // зацеп для руки — маркер ProtoNub с коробкой-коллайдером без картинки (как камни склона уровня 01).
         public const string RocksRoot = "Гора: камни-зацепы";
-        const float RocksZ0 = 11f, RocksZ1 = 25f, RocksStep = 0.3f, RocksMinSteep = 24f;
+        const float RocksZ0 = 11f, RocksZ1 = 25f, RocksStep = 0.3f, RocksStepLow = 0.17f, RocksMinSteep = 20f;
         static readonly string[] StonePrefabs = { "Assets/Kits/Prefabs/Extra/Stone1.prefab", "Assets/Kits/Prefabs/Extra/Stone2.prefab", "Assets/Kits/Prefabs/Extra/Stone3.prefab" };
 
         [MenuItem("Fortress/Mountain/Scatter Grab Rocks (первый склон)")]
@@ -158,13 +158,18 @@ namespace Fortress.EditorTools
             var root = new GameObject(RocksRoot).transform;
             var rnd = new System.Random(9); float R() => (float)rnd.NextDouble();
             int n = 0;
-            for (float z = RocksZ0; z <= RocksZ1; z += RocksStep)
+            // плотность (автор 2026-12-03: «застрял — надо больше плотность камней, и к верху можно всё меньше»):
+            // внизу ряд через RocksStepLow и три камня в ряду (как на склоне уровня 01), к верху — до RocksStep и два камня
+            int row = 0;
+            for (float z = RocksZ0; z <= RocksZ1; row++)
             {
+                float k01 = Mathf.InverseLerp(RocksZ0, RocksZ1, z);
                 float mid = 0.6f * Mathf.Sin(z * 0.5f);                       // полоса камней слегка петляет
-                int row = Mathf.RoundToInt((z - RocksZ0) / RocksStep);
-                foreach (float col in new[] { -0.35f, 0.35f })
+                float[] cols = k01 < 0.6f ? new[] { -0.4f, 0f, 0.4f } : new[] { -0.3f, 0.3f };
+                z += Mathf.Lerp(RocksStepLow, RocksStep, k01);
+                foreach (float col in cols)
                 {
-                    float x = mid + col + (row % 2 == 0 ? 0.17f : -0.17f) + (R() - 0.5f) * 0.12f, zz = z + (R() - 0.5f) * 0.1f;
+                    float x = mid + col + (row % 2 == 0 ? 0.1f : -0.1f) + (R() - 0.5f) * 0.1f, zz = z + (R() - 0.5f) * 0.06f;
                     float u = (x - org.x) / Size, v = (zz - org.z) / Size;
                     if (td.GetSteepness(u, v) < RocksMinSteep) continue;
                     Vector3 nrm = td.GetInterpolatedNormal(u, v);
