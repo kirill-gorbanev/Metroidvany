@@ -122,11 +122,14 @@ namespace Fortress.EditorTools
         // Автор 2026-12-05: «всё остальное в префабы тоже». Каждая деталь локации — префаб в Assets/Location/Mountain/Prefabs;
         // в сцене у экземпляра только место, поворот, растяжение и свои числа (ход, линия, название). Префаб собирается
         // один раз; если он уже есть — берётся как есть (правки автора в префабе не затираются).
+        /// <summary>Имена префабов, которые сборщик должен пересобрать поверх существующих (когда автор просит переделать саму деталь).</summary>
+        public static readonly System.Collections.Generic.HashSet<string> RebuildPrefabs = new System.Collections.Generic.HashSet<string>();
+
         static GameObject Prefab(string name, System.Func<GameObject> build)
         {
             if (!AssetDatabase.IsValidFolder(PrefabDir)) AssetDatabase.CreateFolder(Dir, "Prefabs");
             string path = $"{PrefabDir}/{name}.prefab";
-            var have = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (have) return have;
+            var have = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (have && !RebuildPrefabs.Remove(name)) return have;
             var tmp = build(); tmp.name = name;
             var saved = PrefabUtility.SaveAsPrefabAsset(tmp, path);
             Object.DestroyImmediate(tmp);
@@ -145,11 +148,21 @@ namespace Fortress.EditorTools
             return g;
         }
 
-        /// <summary>Щит настила тропы 0.6 × 0.04 × 0.5 м; длина пролёта — растяжение экземпляра по Z.</summary>
+        /// <summary>Щит настила тропы 0.6 × 0.5 м: четыре доски на двух лагах (blender/mountain/build_walk_parts.py; автор 2026-12-05:
+        /// «нормального размера доски, а то они плоские»). Коллайдер — ровная коробка по верху досок (щели и перекос досок тело
+        /// не цепляют). Длина пролёта — растяжение экземпляра по Z.</summary>
         static GameObject ShieldPf() => Prefab("Plank_Shield", () =>
         {
             var root = new GameObject();
-            Kit(PlankPrefab, root.transform, true).transform.localScale = new Vector3(PlankW / 2f, PlankT / 0.02f, PlankL / 2f);
+            root.AddComponent<BoxCollider>().size = new Vector3(PlankW, PlankT, PlankL);
+            var m = Part("Plank_Walk.fbx", "доски", root.transform); m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity;
+            return AllStatic(root);
+        });
+        /// <summary>Деревянная стойка 1 м (ноль — верх); длина — растяжение экземпляра по Y. Стойки и подкосы тропы.</summary>
+        static GameObject WoodPostPf() => Prefab("Wood_Post", () =>
+        {
+            var root = new GameObject();
+            var m = Part("Wood_Post.fbx", "брус", root.transform); m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity;
             return AllStatic(root);
         });
         /// <summary>Деревянный настил 1 × 0.04 × 1 м; размер — растяжение экземпляра.</summary>
@@ -400,7 +413,7 @@ namespace Fortress.EditorTools
         // ТРОПА ИЗ ДОСОК (автор 2026-12-03: «подвесная дорога — конечно, тропинки, доски»). Первая тропа: от верха поля камней
         // наискось по крутому склону, набор высоты PlankGrade. Настил — готовая модель деревянного пола из набора, ужатая
         // до щита 0.6 × 0.5 м; внутренний край уходит в склон, внешний висит над обрывом. Опор и канатов пока нет.
-        public const string PlanksRoot = "Гора: тропа из досок";
+        public const string PlanksRoot = "Гора: тропа из досок", PlankSupportsRoot = "Гора: опоры тропы";
         const string PlankPrefab = "Assets/Kits/Prefabs/Village/Floor_WoodDark.prefab";
         const float PlankW = 0.6f, PlankL = 0.5f, PlankT = 0.04f, PlankGrade = 12f, PlankOut = 0.15f;
         const int PlankCount = 16;
@@ -460,8 +473,27 @@ namespace Fortress.EditorTools
                 p.transform.SetPositionAndRotation(ctr, Quaternion.LookRotation(fwd, up));
                 p.transform.localScale = new Vector3(1f, 1f, ((b - a).magnitude + 0.04f) / PlankL);   // щит 0.5 м → длина пролёта с нахлёстом
             }
+            // ОПОРЫ (автор 2026-12-05: «тут подпорки»): под каждым стыком щитов у внешнего края — стойка до склона (если не выше 2.5 м)
+            // и подкос от того же места вниз-внутрь к склону. Отдельный корень: последний ребёнок корня тропы — всегда последний щит.
+            var oldS = GameObject.Find(PlankSupportsRoot); if (oldS) Object.DestroyImmediate(oldS);
+            var sup = new GameObject(PlankSupportsRoot).transform; int posts = 0, braces = 0;
+            float Ground(Vector3 q) => terrain.SampleHeight(q) + org.y;
+            void Stick(string nm, Vector3 top, Vector3 dir, float length)
+            {
+                var g = Spawn(WoodPostPf(), nm, sup);
+                g.transform.SetPositionAndRotation(top, Quaternion.FromToRotation(Vector3.down, dir)); g.transform.localScale = new Vector3(1f, length, 1f);
+            }
+            for (int i = 0; i <= PlankCount; i++)
+            {
+                Vector3 outv = outs[i].normalized, o = pts[i] + outv * (PlankOut + PlankW * 0.5f - 0.1f) + Vector3.up * (0.03f - 0.07f);   // под внешней лагой
+                float drop = o.y - Ground(o);
+                if (drop > 0.05f && drop < 2.5f) { Stick($"стойка {i + 1}", o, Vector3.down, drop + 0.3f); posts++; }
+                Vector3 dir = (-outv + Vector3.down).normalized; float len = 0.05f;
+                for (; len < 3f; len += 0.03f) { Vector3 q = o + dir * len; if (q.y <= Ground(q)) break; }
+                if (len > 0.2f && len < 3f) { Stick($"подкос {i + 1}", o, dir, len + 0.15f); braces++; }
+            }
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
-            return $"[Mountain] тропа из досок: {PlankCount} щитов, от {pts[0]:F1} до {pts[PlankCount]:F1}, набор высоты {pts[PlankCount].y - pts[0].y:F2} м";
+            return $"[Mountain] опоры тропы: стоек {posts}, подкосов {braces}. тропа из досок: {PlankCount} щитов, от {pts[0]:F1} до {pts[PlankCount]:F1}, набор высоты {pts[PlankCount].y - pts[0].y:F2} м";
         }
 
         // ЗАБОР С КАЛИТКОЙ вокруг старта (автор 2026-12-05, рисунок: кольцо вокруг героя, калитка со стороны от горы).
