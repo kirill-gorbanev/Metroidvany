@@ -9904,27 +9904,27 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1367638802118422546, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.89
+      value: 1.1392523
       objectReference: {fileID: 0}
     - target: {fileID: 1367638802118422546, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -2.49
+      value: -2.443201
       objectReference: {fileID: 0}
     - target: {fileID: 1367638802118422546, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.9917832
+      value: 0.9848078
       objectReference: {fileID: 0}
     - target: {fileID: 1367638802118422546, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0.12793012
+      value: 0.1736482
       objectReference: {fileID: 0}
     - target: {fileID: 1367638802118422546, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 1367638802118422546, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 1367638802118422546, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -9936,15 +9936,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5463209641111604977, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: pitch
-      value: 14.7
+      value: 20
       objectReference: {fileID: 0}
     - target: {fileID: 5463209641111604977, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: distance
-      value: 2.57
+      value: 2.6
       objectReference: {fileID: 0}
     - target: {fileID: 5463209641111604977, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: lookHeight
-      value: 1.14
+      value: 0.15
       objectReference: {fileID: 0}
     - target: {fileID: 5608063584623806154, guid: 04f6b908c96856840b7941922a1e3af7, type: 3}
       propertyPath: m_HDR
