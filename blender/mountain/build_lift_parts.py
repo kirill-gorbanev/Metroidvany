@@ -1,4 +1,4 @@
-"""Детали подъёмника «Горы 01»: металлическая площадка с кронштейном под рычаг и сам рычаг.
+﻿"""Детали подъёмника «Горы 01»: металлическая площадка с кронштейном под рычаг и сам рычаг.
 
 Запуск (фоном):  D:/AddData/blender.exe -b --factory-startup -P D:/Metroidvany/blender/mountain/build_lift_parts.py
 Выход:  MetroidvanyGame/Assets/Location/Mountain/Lift_Platform.fbx, Lift_Lever.fbx, blender/mountain/renders/lift_parts.png
@@ -72,6 +72,16 @@ lever = obj("Lift_Lever", [
     (2, "ball", (0, 0, 0.20), 0.038),                            # набалдашник
 ])
 
+# плита фуникулёра зоны динамики: 1 × 1 × 0.04 м, растягивается в Unity под нужный размер (автор: «металлические»)
+plate = obj("Metal_Plate", [
+    (0, (0, 0, 0), (1.0, 1.0, 0.04)),
+    (1, (0, 0, -0.035), (0.9, 0.08, 0.03)),
+    (1, (0, 0, -0.035), (0.08, 0.9, 0.03)),
+    (1, (0.46, 0, 0.002), (0.08, 1.0, 0.044)),
+    (1, (-0.46, 0, 0.002), (0.08, 1.0, 0.044)),
+])
+plate.location = (3, 0, 0)
+
 # рендер-проверка
 world = bpy.data.worlds.new("Sky"); world.use_nodes = True
 bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
@@ -98,7 +108,8 @@ sc.render.filepath = os.path.join(HERE, "renders", "lift_parts.png")
 bpy.ops.render.render(write_still=True)
 lever.location = (0, 0, 0); lever.rotation_euler = (0, 0, 0)
 
-for ob in (plat, lever):
+plate.location = (0, 0, 0)
+for ob in (plat, lever, plate):
     bpy.ops.object.select_all(action='DESELECT')
     ob.select_set(True); bpy.context.view_layer.objects.active = ob
     bpy.ops.export_scene.fbx(filepath=OUT + ob.name + ".fbx", use_selection=True, apply_scale_options='FBX_SCALE_UNITS',
