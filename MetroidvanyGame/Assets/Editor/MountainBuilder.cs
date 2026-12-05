@@ -1,4 +1,4 @@
-using Fortress.Platformer;
+﻿using Fortress.Platformer;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -272,6 +272,82 @@ namespace Fortress.EditorTools
             }
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
             return $"[Mountain] тропа из досок: {PlankCount} щитов, от {pts[0]:F1} до {pts[PlankCount]:F1}, набор высоты {pts[PlankCount].y - pts[0].y:F2} м";
+        }
+
+        // ЗАБОР С КАЛИТКОЙ вокруг старта (автор 2026-12-05, рисунок: кольцо вокруг героя, калитка со стороны от горы).
+        // Кольцо с центром там, где автор поставил героя; в сторону камней — проход к горе, напротив — калитка PfClimberGate.
+        // Секции — готовая модель деревянного забора из набора; коллайдер секции — коробка до земли (под жердями не пролезть).
+        public const string FenceRoot = "Гора: забор старта";
+        const string FencePrefab = "Assets/Kits/Prefabs/Village/Prop_WoodenFence_Single.prefab", GatePrefab = "Assets/Kits/Prefabs/Village/Prop_MetalFence_Simple.prefab";   // калитка — металлическая решётка: отличается от забора
+        const float FenceR = 3.2f, FenceGapHalf = 18f, FenceModelLen = 2.06f, FenceModelH = 0.84f, FenceScaleY = 0.75f, GateW = 1.5f;
+
+        [MenuItem("Fortress/Mountain/Build Start Fence (забор с калиткой)")]
+        public static void BuildFenceMenu() { Debug.Log(BuildFence()); }
+
+        public static string BuildFence()
+        {
+            var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
+            var hero = GameObject.Find("HeroArm2"); if (!hero) return "[Mountain] в сцене нет героя";
+            var rocks = GameObject.Find(RocksRoot);
+            var fp = AssetDatabase.LoadAssetAtPath<GameObject>(FencePrefab); var gp = AssetDatabase.LoadAssetAtPath<GameObject>(GatePrefab);
+            if (!fp || !gp) return "[Mountain] нет моделей забора";
+            Vector3 C = hero.transform.position;
+            // к горе: на нижний камень-зацеп (нет камней — на север)
+            Vector3 toMtn = Vector3.forward;
+            if (rocks && rocks.transform.childCount > 0)
+            {
+                Transform lo = rocks.transform.GetChild(0);
+                foreach (Transform c in rocks.transform) if (c.position.z < lo.position.z) lo = c;
+                toMtn = lo.position - C; toMtn.y = 0f; toMtn.Normalize();
+            }
+            var old = GameObject.Find(FenceRoot); if (old) Object.DestroyImmediate(old);
+            var root = new GameObject(FenceRoot).transform;
+            Vector3 On(float deg)
+            {
+                Vector3 p = C + Quaternion.Euler(0f, deg, 0f) * toMtn * FenceR;
+                p.y = terrain.SampleHeight(p) + terrain.transform.position.y; return p;
+            }
+            float gateHalf = Mathf.Asin(GateW * 0.5f / FenceR) * Mathf.Rad2Deg;
+            int n = 0;
+            // секция между точками a и b кольца: модель растянута по длине хорды, высота 0.63 (не перешагнуть и не взяться)
+            Transform Section(GameObject pf, Vector3 a, Vector3 b, string name, Transform parent, bool pivotAtA, float mLen = FenceModelLen, float mH = FenceModelH, float sy = FenceScaleY)
+            {
+                Vector3 t = (b - a).normalized, fwd = Vector3.Cross(t, Vector3.up).normalized, up = Vector3.Cross(fwd, t);
+                var holder = new GameObject(name).transform; holder.SetParent(parent, false);
+                holder.SetPositionAndRotation(pivotAtA ? a : (a + b) * 0.5f, Quaternion.LookRotation(fwd, up));
+                var g = (GameObject)PrefabUtility.InstantiatePrefab(pf, holder);
+                foreach (var c in g.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+                float len = (b - a).magnitude, sx = (len + 0.04f) / mLen;
+                g.transform.localRotation = Quaternion.identity; g.transform.localScale = new Vector3(sx, sy, 1f);
+                g.transform.localPosition = new Vector3(pivotAtA ? len * 0.5f : 0f, -0.05f, 0f);
+                var box = g.AddComponent<BoxCollider>();                       // в осях модели: от 0.3 под землёй до верха жердей
+                box.center = new Vector3(0f, (mH - 0.4f / sy) * 0.5f, 0f); box.size = new Vector3(mLen, mH + 0.4f / sy, 0.16f);
+                return holder;
+            }
+            foreach (float side in new[] { 1f, -1f })
+            {
+                float a0 = FenceGapHalf, a1 = 180f - gateHalf; int cnt = Mathf.CeilToInt((a1 - a0) / 27f);
+                for (int i = 0; i < cnt; i++)
+                {
+                    float d0 = Mathf.Lerp(a0, a1, i / (float)cnt) * side, d1 = Mathf.Lerp(a0, a1, (i + 1) / (float)cnt) * side;
+                    Section(fp, On(d0), On(d1), $"секция забора {++n}", root, false);
+                }
+            }
+            // калитка: петля на одном столбе проёма, створка до другого; открывается наружу, только когда рядом альпинист
+            Vector3 hA = On(180f - gateHalf), hB = On(-(180f - gateHalf));
+            var gate = Section(gp, hA, hB, "калитка (только с альпинистом)", root, true, 1.95f, 2.87f, 0.85f / 2.87f);
+            gate.gameObject.AddComponent<Rigidbody>().isKinematic = true;
+            var cg = gate.gameObject.AddComponent<PfClimberGate>();
+            cg.doorway = new Vector3((hB - hA).magnitude * 0.5f, 0f, 0f);
+            // наружу: локальная ось «вперёд» секции смотрит от центра или к центру — знак угла по ней
+            bool fwdOut = Vector3.Dot(gate.forward, (hA + hB) * 0.5f - C) > 0f;
+            cg.openAngle = fwdOut ? -100f : 100f;
+
+            // отметка старта — там, где автор поставил героя
+            foreach (var cp in Object.FindObjectsByType<PfCheckpoint>(FindObjectsInactive.Exclude))
+                if (cp.title == "Старт") { cp.spawn = new Vector3(C.x, terrain.SampleHeight(C) + terrain.transform.position.y, C.z); cp.yaw = hero.transform.eulerAngles.y; EditorUtility.SetDirty(cp); }
+            EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+            return $"[Mountain] забор: {n} секций, радиус {FenceR} м вокруг {C:F1}, проход к горе ±{FenceGapHalf}°, калитка {(hB - hA).magnitude:F2} м напротив";
         }
 
         [MenuItem("Fortress/Mountain/Build Mountain 01")]
