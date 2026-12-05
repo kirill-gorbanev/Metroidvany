@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Fortress.Hero.Arm2
 {
@@ -238,6 +238,13 @@ namespace Fortress.Hero.Arm2
                             if ((q - S).magnitude <= far) { lo = mid; hp = q; } else hi = mid;
                         }
                     }
+                    // СЕКТОР РУКИ — И ДЛЯ ЗАЦЕПОВ (автор 05.12, запись 14:48: «рука за спиной — мы вроде писали, что нельзя»). Перила стояли
+                    // сзади-слева, курсор прошёл в 0.4 м от них — кисть легла на зацеп в 0.34 м позади тела. Зацеп вне сектора
+                    // −sectorLeft…+sectorRight от лица не берётся: кисть идёт по общему правилу (зеркало «за спиной»). Решение 3А
+                    // («на всей досягаемости, без сектора») этим отменено в части сектора; высота по-прежнему любая.
+                    Vector3 hs = hp - S; hs.y = 0f;
+                    float ha = hs.sqrMagnitude > 1e-4f ? Vector3.SignedAngle(face, hs, Vector3.up) : 0f;
+                    if (ha < -sectorLeft || ha > sectorRight) continue;
                     float score = dist / rad;
                     if (score < best) { best = score; bestP = hp; bestH = hd; }
                 }

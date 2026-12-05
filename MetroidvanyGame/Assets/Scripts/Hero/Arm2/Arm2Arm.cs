@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Fortress.Hero.Arm2
 {
@@ -112,6 +112,31 @@ namespace Fortress.Hero.Arm2
         public bool Pushing { get; private set; }
         /// <summary>Сейчас рука поднимает тело на ступень (для замеров).</summary>
         public bool Climbing { get; private set; }
+        [Tooltip("Подъём на ступень начинается, только если за кистью есть куда встать: на этой глубине (м) по ходу тяги свободно и есть опора.")]
+        public float climbDepth = 0.1f;
+        static readonly RaycastHit[] topHits = new RaycastHit[8];
+        /// <summary>За кистью есть опора для тела. Автор 05.12 (записи 14:34, 14:40): держась за перила, тело упиралось в их стойки,
+        /// подъём «на ступень» включался и поднимал тело над поручнем, где встать негде, — падало и лезло снова (57 шагов из 60).
+        /// Ступень — это поверхность, которая продолжается за кистью: в climbDepth по ходу тяги ничего не мешает и под этой точкой
+        /// есть опора на уровне кисти. Тонкая стенка, поручень, зацеп в воздухе — не ступень. Два луча, только в момент решения.</summary>
+        bool TopStandable(Vector3 hand, Vector3 t, Vector3 n)
+        {
+            Vector3 o = hand + n * 0.05f;
+            if (SolidHit(o, t, climbDepth, out _)) return false;
+            return SolidHit(o + t * climbDepth, -n, 0.05f + hero.intent.handRadius + 0.08f, out RaycastHit top) && Vector3.Dot(top.normal, n) > 0.5f;
+        }
+        bool SolidHit(Vector3 from, Vector3 dir, float dist, out RaycastHit best)
+        {
+            best = default; float bd = float.MaxValue;
+            int nh = Physics.RaycastNonAlloc(new Ray(from, dir), topHits, dist, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < nh; i++)
+            {
+                var rh = topHits[i];
+                if (rh.distance >= bd || rh.collider.transform.IsChildOf(hero.transform) || rh.collider.GetComponentInParent<Proto.ProtoHold>()) continue;
+                bd = rh.distance; best = rh;
+            }
+            return bd < float.MaxValue;
+        }
 
         [Header("Локоть — у него всегда определённое место")]
         [Arm2Tune("локоть: жёсткость привода", 0f, 6000f)]
@@ -313,7 +338,7 @@ namespace Fortress.Hero.Arm2
                     bool fromHang = st.hanging && st.hangPullUp && ahead;
                     // начинается только если кисть и правда выше опоры тела (без запаса над ребром): запись автора 00:33 — у угла уступа
                     // подъём включался на ровном полу, тяга падала до 150 Н, и тело застревало
-                    if (ahead && !st.gripWall && needRaw > 0.04f && need < maxClimb + 0.05f && (err > -0.01f || fromHang))
+                    if (ahead && !st.gripWall && needRaw > 0.04f && need < maxClimb + 0.05f && (err > -0.01f || fromHang) && TopStandable(hand, t, n))
                     {
                         Climbing = true;
                         if (fromHang) { st.pullLength = len; err = 0f; pull = 0f; st.hanging = false; hang = false; }
