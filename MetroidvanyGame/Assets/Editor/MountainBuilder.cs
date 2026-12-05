@@ -700,6 +700,122 @@ namespace Fortress.EditorTools
             return $"[Mountain] гора увеличена: террейн {BigSize} × {BigSize} м, вершина {top + org0.y:F0} м над стартом в {BigPeakW.y:F0} м от него{(spire ? "; шпиль убран" : "")}; защищено мест: {pts.Count}";
         }
 
+        // ---------------------------------------------------------------- ВИД ГОРЫ: текстуры камня и снега
+        // Автор 2026-12-05: «нормальную текстуру у самой горы — не зеркальной, и пиксели вблизи; взять текстуру горы + нормаль».
+        // Было: слои — одноцветные заглушки 4 × 4, гладкость бралась из альфы цвета (= 1 → зеркало), маска слоёв 12 см на точку
+        // (вблизи — ступеньки). Стало: бесшовные текстуры камня и снега 1024² с нормалями и масками (AO, высота, гладкость),
+        // смешивание слоёв по высоте (граница снег/камень идёт по трещинам, а не по сетке), маска слоёв 6 см на точку.
+        // Готовых текстур скалы в наборах нет — текстуры считаются здесь (шум), в стиле: спокойный рисованный камень, матовый снег.
+        const string TexDir = Dir + "/Textures";
+
+        static float Hash(int x, int y, int seed)
+        {
+            unchecked { uint h = (uint)(x * 374761393 + y * 668265263 + seed * 982451653); h = (h ^ (h >> 13)) * 1274126177u; return ((h ^ (h >> 16)) & 0xFFFFFF) / 16777215f; }
+        }
+        static float VNoise(float x, float y, int period, int seed)
+        {
+            int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y); float fx = x - x0, fy = y - y0;
+            fx = fx * fx * (3f - 2f * fx); fy = fy * fy * (3f - 2f * fy);
+            int xa = ((x0 % period) + period) % period, xb = (xa + 1) % period, ya = ((y0 % period) + period) % period, yb = (ya + 1) % period;
+            return Mathf.Lerp(Mathf.Lerp(Hash(xa, ya, seed), Hash(xb, ya, seed), fx), Mathf.Lerp(Hash(xa, yb, seed), Hash(xb, yb, seed), fx), fy);
+        }
+        /// <summary>Бесшовный шум на [0, 1)²: период удваивается с каждой октавой.</summary>
+        static float Fbm(float u, float v, int basePeriod, int oct, int seed, bool ridged)
+        {
+            float s = 0f, a = 0.5f, n = 0f; int p = basePeriod;
+            for (int o = 0; o < oct; o++)
+            {
+                float val = VNoise(u * p, v * p, p, seed + o * 17); if (ridged) val = 1f - Mathf.Abs(2f * val - 1f);
+                s += val * a; n += a; a *= 0.5f; p *= 2;
+            }
+            return s / n;
+        }
+
+        static Texture2D SaveTex(string name, Color[] px, int N, bool normal, bool linear)
+        {
+            if (!AssetDatabase.IsValidFolder(TexDir)) AssetDatabase.CreateFolder(Dir, "Textures");
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, false); t.SetPixels(px); t.Apply();
+            string path = $"{TexDir}/{name}.png";
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Application.dataPath), path), t.EncodeToPNG());
+            Object.DestroyImmediate(t);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+            imp.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            imp.sRGBTexture = !normal && !linear; imp.wrapMode = TextureWrapMode.Repeat; imp.mipmapEnabled = true; imp.anisoLevel = 8; imp.maxTextureSize = 1024;
+            imp.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>Набор «цвет, нормаль, маска» из карты высот рельефа материала.</summary>
+        static (Texture2D albedo, Texture2D normal, Texture2D mask) TexSet(string name, int N, System.Func<float, float, float> height,
+            System.Func<float, float, float, Color> color, float bump, System.Func<float, float> smoothness)
+        {
+            var h = new float[N * N];
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) h[y * N + x] = Mathf.Clamp01(height((x + 0.5f) / N, (y + 0.5f) / N));
+            var al = new Color[N * N]; var nr = new Color[N * N]; var mk = new Color[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    int i = y * N + x; float hh = h[i];
+                    float dx = (h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N]) * bump, dy = (h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x]) * bump;
+                    Vector3 n = new Vector3(-dx, -dy, 1f).normalized;
+                    Color c = color((x + 0.5f) / N, (y + 0.5f) / N, hh); c.a = smoothness(hh);       // альфа цвета = та же гладкость (на случай слоя без маски)
+                    al[i] = c; nr[i] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+                    mk[i] = new Color(0f, Mathf.Lerp(0.55f, 1f, hh), hh, smoothness(hh));                // металл 0, AO, высота, гладкость
+                }
+            return (SaveTex(name + "_Albedo", al, N, false, false), SaveTex(name + "_Normal", nr, N, true, true), SaveTex(name + "_Mask", mk, N, false, true));
+        }
+
+        [MenuItem("Fortress/Mountain/Terrain Look (текстуры горы)")]
+        public static void TerrainLookMenu() { Debug.Log(TerrainLook()); }
+
+        public static string TerrainLook()
+        {
+            var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
+            var td = terrain.terrainData; const int N = 1024;
+            // камень: гребни, слоистость (пласты слегка волнами), трещины темнее
+            var rock = TexSet("T_MtnRock", N,
+                (u, v) =>
+                {
+                    float ridge = Fbm(u, v, 4, 6, 1, true), fine = Fbm(u, v, 16, 4, 7, false);
+                    float strata = 0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * (v * 6f + 1.2f * Fbm(u, v, 3, 3, 3, false)));
+                    float crack = Mathf.Pow(Fbm(u, v, 6, 4, 11, true), 6f);
+                    return 0.50f * ridge + 0.22f * strata + 0.28f * fine - 0.35f * crack;
+                },
+                (u, v, h) =>
+                {
+                    Color c = Color.Lerp(new Color(0.15f, 0.15f, 0.18f), new Color(0.40f, 0.39f, 0.40f), h);
+                    float tint = Fbm(u, v, 2, 3, 21, false);
+                    c *= 0.82f + 0.36f * tint; c.r *= 1f + 0.06f * (tint - 0.5f); return c;
+                },
+                9f, h => 0.08f + 0.08f * h);
+            // снег: мягкие наддувы и мелкое зерно
+            var snow = TexSet("T_MtnSnow", N,
+                (u, v) => 0.72f * Fbm(u, v, 3, 5, 31, false) + 0.28f * Fbm(u, v, 24, 3, 37, false),
+                (u, v, h) => Color.Lerp(new Color(0.74f, 0.81f, 0.92f), new Color(0.96f, 0.97f, 0.98f), Mathf.SmoothStep(0.2f, 0.8f, h)),
+                3.5f, h => 0.26f - 0.10f * h);
+
+            var ls = AssetDatabase.LoadAssetAtPath<TerrainLayer>($"{Dir}/Layer_Snow.terrainlayer"); var lr = AssetDatabase.LoadAssetAtPath<TerrainLayer>($"{Dir}/Layer_Rock.terrainlayer");
+            if (!ls || !lr) return "[Mountain] нет слоёв террейна";
+            void Set(TerrainLayer l, (Texture2D albedo, Texture2D normal, Texture2D mask) t, float tile, float normalScale)
+            {
+                l.diffuseTexture = t.albedo; l.normalMapTexture = t.normal; l.maskMapTexture = t.mask;
+                l.tileSize = new Vector2(tile, tile); l.normalScale = normalScale; l.metallic = 0f; l.smoothness = 0.12f;
+                l.maskMapRemapMin = Vector4.zero; l.maskMapRemapMax = Vector4.one;
+                EditorUtility.SetDirty(l);
+            }
+            Set(ls, snow, 2.0f, 0.7f); Set(lr, rock, 2.5f, 1.2f);
+            td.terrainLayers = new[] { ls, lr };
+            var tm = terrain.materialTemplate;
+            if (tm)
+            {   // смешивание слоёв по высоте из маски: граница снег/камень — по рельефу текстуры, а не по сетке маски
+                tm.SetFloat("_EnableHeightBlend", 1f); tm.SetFloat("_HeightTransition", 0.12f); tm.EnableKeyword("_TERRAIN_BLEND_HEIGHT");
+                EditorUtility.SetDirty(tm);
+            }
+            AssetDatabase.SaveAssets();
+            return "[Mountain] текстуры горы: камень и снег 1024² (цвет, нормаль, маска), смешивание по высоте; " + RepaintSnow();
+        }
+
         /// <summary>Слои заново: снег на всём, что не круче порога; порог растёт с высотой (наверху снег держится и на крутом).</summary>
         [MenuItem("Fortress/Mountain/Repaint Snow (слои заново)")]
         public static void RepaintSnowMenu() { Debug.Log(RepaintSnow()); }
@@ -707,12 +823,15 @@ namespace Fortress.EditorTools
         public static string RepaintSnow()
         {
             var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
-            var td = terrain.terrainData; int AR = td.alphamapResolution; var am = new float[AR, AR, 2]; float rockShare = 0f;
+            var td = terrain.terrainData;
+            if (td.size.x > Size + 1f && td.alphamapResolution < 2048) td.alphamapResolution = 2048;
+            int AR = td.alphamapResolution; var am = new float[AR, AR, 2]; float rockShare = 0f;
             float peak = td.size.x > Size + 1f ? BigPeakH : PeakH;
             for (int j = 0; j < AR; j++)
                 for (int i = 0; i < AR; i++)
                 {
                     float u = i / (AR - 1f), v = j / (AR - 1f), steep = td.GetSteepness(u, v), hh = Mathf.Clamp01((td.GetInterpolatedHeight(u, v) - FootH) / peak);
+                    steep += (Fbm(u * 8f % 1f, v * 8f % 1f, 8, 4, 51, false) - 0.5f) * 14f;      // граница снега неровная, как наддувы
                     float rock = Mathf.InverseLerp(40f + 14f * hh, 52f + 14f * hh, steep);
                     am[j, i, 0] = 1f - rock; am[j, i, 1] = rock; rockShare += rock;
                 }

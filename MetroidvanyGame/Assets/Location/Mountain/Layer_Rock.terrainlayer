@@ -7,15 +7,15 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Layer_Rock
-  m_DiffuseTexture: {fileID: 2800000, guid: 7510942ff9116c9419678fc29039330c, type: 2}
-  m_NormalMapTexture: {fileID: 0}
-  m_MaskMapTexture: {fileID: 0}
-  m_TileSize: {x: 4, y: 4}
+  m_DiffuseTexture: {fileID: 2800000, guid: 29195594df8d26b448f00ac04613ff0f, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: f163882f38d12b342a7f94348fdef7d6, type: 3}
+  m_MaskMapTexture: {fileID: 2800000, guid: 26b8adca87871c74e8c7a321ce9cf1fd, type: 3}
+  m_TileSize: {x: 2.5, y: 2.5}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
-  m_Smoothness: 0.1
-  m_NormalScale: 1
+  m_Smoothness: 0.12
+  m_NormalScale: 1.2
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
   m_DiffuseRemapMax: {x: 1, y: 1, z: 1, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
