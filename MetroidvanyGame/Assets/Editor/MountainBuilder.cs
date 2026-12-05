@@ -143,7 +143,7 @@ namespace Fortress.EditorTools
         // накинуть сверху вспомогательные: камни для зацепиться»). Модель — готовый камень из набора (Kits/Prefabs/Extra/Stone*),
         // зацеп для руки — маркер ProtoNub с коробкой-коллайдером без картинки (как камни склона уровня 01).
         public const string RocksRoot = "Гора: камни-зацепы";
-        const float RocksZ0 = 11f, RocksZ1 = 25f, RocksStep = 0.3f, RocksStepLow = 0.17f, RocksMinSteep = 20f;
+        const float RocksZ0 = 11f, RocksZ1 = 25f, RocksStep = 0.22f, RocksStepLow = 0.17f, RocksMinSteep = 20f;   // верхний шаг 0.3 давал дыры: на склоне 37° следующий камень в 0.61 м от плеча (рука 0.62)
         static readonly string[] StonePrefabs = { "Assets/Kits/Prefabs/Extra/Stone1.prefab", "Assets/Kits/Prefabs/Extra/Stone2.prefab", "Assets/Kits/Prefabs/Extra/Stone3.prefab" };
 
         [MenuItem("Fortress/Mountain/Scatter Grab Rocks (первый склон)")]
