@@ -447,6 +447,175 @@ namespace Fortress.EditorTools
             return $"[Mountain] подъёмник: низ {A:F1}, верх {B:F1}, ход {lift.Length:F1} м, в среднем {angle:F0}°, подъём {rise:F1} м; нижняя станция в {shift:F2} м от линии настила; верхний настил над склоном: ближний край {near:+0.00;-0.00}, дальний {far:+0.00;-0.00} м";
         }
 
+        // СКАЛА ВЫШЕ (автор 2026-12-05: «увеличить скалу»). Всё, что выше верхнего настила подъёмника, вытягивается вверх
+        // в CliffK раз: над настилом встаёт стена. Ниже порога высоты не меняются ни на миллиметр — камни, тропа, подъёмник,
+        // забор и ручная лепка остаются на месте. Делается один раз (второй запуск ничего не меняет).
+        const float CliffK = 4f, CliffMaxH = 96f;
+
+        [MenuItem("Fortress/Mountain/Raise Cliff (скала выше настила, один раз)")]
+        public static void RaiseCliffMenu() { Debug.Log(RaiseCliff()); }
+
+        public static string RaiseCliff()
+        {
+            var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
+            var td = terrain.terrainData;
+            if (td.size.y > MaxH + 1f) return $"[Mountain] скала уже поднята (высота террейна {td.size.y} м) — не трогаю";
+            var deck = GameObject.Find(LiftRoot)?.transform.Find("верхний настил"); if (!deck) return "[Mountain] нет верхнего настила подъёмника — от него считается порог";
+            float h0 = deck.position.y - terrain.transform.position.y + 0.9f;       // порог: чуть выше настила (в метрах террейна)
+            int res = td.heightmapResolution; var hs = td.GetHeights(0, 0, res, res); float oldH = td.size.y, top = 0f;
+            for (int j = 0; j < res; j++)
+                for (int i = 0; i < res; i++)
+                {
+                    float h = hs[j, i] * oldH, d = h - h0;
+                    if (d > 0f) h += (CliffK - 1f) * d * d / (d + 1.5f);            // плавный перегиб у порога, выше — в CliffK раз круче
+                    top = Mathf.Max(top, h); hs[j, i] = h / CliffMaxH;
+                }
+            Undo.RegisterCompleteObjectUndo(td, "Raise Cliff");
+            td.size = new Vector3(td.size.x, CliffMaxH, td.size.z);
+            td.SetHeights(0, 0, hs);
+            // слои заново: камень на крутом (стена — голая скала), снег на пологом
+            int AR = td.alphamapResolution; var am = new float[AR, AR, 2];
+            for (int j = 0; j < AR; j++)
+                for (int i = 0; i < AR; i++)
+                {
+                    float u = i / (AR - 1f), v = j / (AR - 1f), steep = td.GetSteepness(u, v), hh = (td.GetInterpolatedHeight(u, v) - FootH) / PeakH;
+                    float rock = Mathf.InverseLerp(34f, 46f, steep - 14f * Mathf.Clamp01(hh - 0.45f) * (steep < 62f ? 1f : 0f));
+                    am[j, i, 0] = 1f - rock; am[j, i, 1] = rock;
+                }
+            td.SetAlphamaps(0, 0, am);
+            EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
+            return $"[Mountain] скала поднята: выше {h0 - (-terrain.transform.position.y):F1} м (над стартом) всё вытянуто ×{CliffK}; вершина теперь на {top + terrain.transform.position.y:F1} м над стартом (была ≈ {PeakH - 2f:F0})";
+        }
+
+        // ЗОНА БЫСТРОЙ ДИНАМИКИ (автор 2026-12-05: «двигающиеся сами собой, без управления, платформы — какая двигается,
+        // какая крутится, всё вперемешку; зона быстрой динамики из сломанных кусков подвесной дороги»). От верхнего настила
+        // подъёмника вдоль стены: кусок-челнок → кусок-вертушка → кусок-лифт → вертушка → челнок → конечный настил.
+        // Куски — тот же деревянный пол из набора, что у тропы (обломки настила, слегка перекошены). Механика — PfMover.
+        public const string ZoneRoot = "Гора: зона быстрой динамики";
+        const float ZoneGap = 0.1f, PieceL = 0.5f, PieceW = 0.45f, SpinL = 1.0f, SpinW = 0.36f, ZoneWallGap = 0.15f;
+
+        [MenuItem("Fortress/Mountain/Build Dynamic Zone (обломки дороги)")]
+        public static void BuildZoneMenu() { Debug.Log(BuildZone()); }
+
+        public static string BuildZone()
+        {
+            var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
+            Vector3 org = terrain.transform.position;
+            var deck = GameObject.Find(LiftRoot)?.transform.Find("верхний настил"); if (!deck) return "[Mountain] нет верхнего настила подъёмника — зона начинается от него";
+            var floor = AssetDatabase.LoadAssetAtPath<GameObject>(PlankPrefab); if (!floor) return "[Mountain] нет модели настила";
+            float Terr(Vector3 p) => terrain.SampleHeight(p) + org.y;
+            Vector3 g = deck.forward; g.y = 0f; g.Normalize();                       // в гору
+            Vector3 c = Vector3.Cross(Vector3.up, g);                                // вдоль стены
+            float y0 = deck.position.y + 0.02f;                                      // верх настила
+            Vector3 D = deck.position;
+            var old = GameObject.Find(ZoneRoot); if (old) Object.DestroyImmediate(old);
+            var root = new GameObject(ZoneRoot).transform;
+            var rnd = new System.Random(5); float R() => (float)rnd.NextDouble();
+
+            // Зона ОГИБАЕТ скалу: наверху гора — узкий конус, прямая вдоль стены уходит мимо неё. Каждый следующий кусок ставится
+            // шагом по касательной к скале (поперёк направления на вершину) и заново прижимается к стене.
+            Vector2 peakW = new Vector2(Peak.x + org.x, Peak.y + org.z);
+            Vector3 ToPeak(Vector3 p) => new Vector3(peakW.x - p.x, 0f, peakW.y - p.z).normalized;
+            Vector3 Tangent(Vector3 p) { Vector3 t = Vector3.Cross(Vector3.up, ToPeak(p)); return Vector3.Dot(t, c) >= 0f ? t : -t; }
+            // центр куска у стены: q — примерное место, top — высота верха, reach — радиус куска. Стена — где склон выше верха куска
+            // на рост тела; от неё отступ, потом наружу, пока весь круг под куском не свободен.
+            Vector3 Place(Vector3 q, float top, float reach)
+            {
+                Vector3 gl = ToPeak(q); float t = -6f;
+                for (; t < 6f; t += 0.03f) if (Terr(q + gl * t) >= top + 0.3f) break;
+                Vector3 p = q + gl * (t - reach - ZoneWallGap); p.y = top - 0.02f;
+                for (int n = 0; n < 80; n++)
+                {
+                    float worst = float.MaxValue;
+                    for (int a = 0; a < 8; a++) { Vector3 w = p + Quaternion.Euler(0f, a * 45f, 0f) * Vector3.forward * (reach + 0.05f); worst = Mathf.Min(worst, p.y - 0.03f - Terr(w)); }
+                    if (worst >= 0.04f) break;
+                    p -= gl * 0.05f;
+                }
+                return p;
+            }
+            // кусок настила: держатель с кинематическим телом и PfMover, внутри — модель пола нужного размера, чуть перекошена
+            PfMover Piece(string name, Vector3 at, float len, float wid, float skewYaw)
+            {
+                var holder = new GameObject(name); holder.transform.SetParent(root, false);
+                holder.transform.SetPositionAndRotation(at, Quaternion.LookRotation(ToPeak(at), Vector3.up));
+                holder.AddComponent<Rigidbody>().isKinematic = true;
+                var mv = holder.AddComponent<PfMover>(); mv.travel = 0f; mv.spin = 0f;
+                var m = (GameObject)PrefabUtility.InstantiatePrefab(floor, holder.transform); m.name = "обломок настила";
+                m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.Euler(0f, skewYaw, 0f);
+                m.transform.localScale = new Vector3(len / 2f, 2f, wid / 2f);          // модель 2 × 0.02 × 2: длина вдоль стены (локальная X)
+                return mv;
+            }
+            // весь ход куска свободен от скалы: если где-то по пути низ куска в склоне — весь кусок с его ходом отодвигается наружу
+            float Clearance(PfMover mv, float rad)
+            {
+                float worst = float.MaxValue; Vector3 p0 = mv.transform.position;
+                for (float k = 0f; k <= 1.001f; k += 0.125f)
+                    for (int a = 0; a < 8; a++)
+                    {
+                        Vector3 sp = p0 + mv.axis.normalized * (mv.travel * k) + Quaternion.Euler(0f, a * 45f, 0f) * Vector3.forward * rad;
+                        worst = Mathf.Min(worst, sp.y - 0.03f - Terr(sp));
+                    }
+                return worst;
+            }
+            void Free(PfMover mv, float rad)
+            {
+                for (int n = 0; n < 80 && Clearance(mv, rad) < 0.04f; n++) mv.transform.position -= ToPeak(mv.transform.position) * 0.05f;
+            }
+            float v = 0.66f, travel = 0.8f, path = 0f; var report = new System.Text.StringBuilder();
+            Vector3 q = D + c * (DeckW * 0.5f);                                       // боковой край настила
+            Vector3 Step(float dist) { q += Tangent(q) * dist; path += dist; return q; }
+            PfMover Shuttle(string name, float top, float phase)
+            {
+                Vector3 a = Place(Step(ZoneGap + PieceL * 0.5f), top, PieceW * 0.5f); q = a;
+                Vector3 b = Place(Step(travel), top, PieceW * 0.5f); q = b;
+                var mv = Piece(name, a, PieceL, PieceW, (R() - 0.5f) * 10f);
+                mv.axis = (b - a).normalized; mv.travel = (b - a).magnitude; mv.speed = 2f * v; mv.dwell = 0.4f; mv.phase = phase; Free(mv, PieceL * 0.5f);
+                Step(PieceL * 0.5f); return mv;
+            }
+            PfMover Spinner(string name, float top, float dir, float phase)
+            {
+                Vector3 p = Place(Step(ZoneGap + SpinL * 0.5f), top, SpinL * 0.5f); q = p;
+                var mv = Piece(name, p, SpinL, SpinW, 0f); mv.spin = dir * v / (SpinL * 0.5f) * Mathf.Rad2Deg; mv.phase = phase;
+                Step(SpinL * 0.5f); return mv;
+            }
+            Shuttle("1 челнок вдоль стены", y0 + 0.15f, 0f);
+            Spinner("2 вертушка", y0 + 0.3f, 1f, 0f);
+            {   // 3 кусок-лифт: вверх-вниз на 1 м; место — по верхней точке хода (там стена ближе)
+                float top = y0 + 0.4f;
+                Vector3 a = Place(Step(ZoneGap + PieceL * 0.5f), top + 1.0f, PieceW * 0.5f); a.y = top - 0.02f; q = a;
+                var mv = Piece("3 кусок-лифт", a, PieceL, PieceW, (R() - 0.5f) * 10f);
+                mv.axis = Vector3.up; mv.travel = 1.0f; mv.speed = v; mv.dwell = 0.6f; mv.phase = 1.3f; Free(mv, PieceL * 0.5f);
+                Step(PieceL * 0.5f);
+            }
+            Spinner("4 вертушка", y0 + 1.5f, -1f, 0.7f);
+            Shuttle("5 челнок вдоль стены", y0 + 1.65f, 0.9f);
+            // конечный настил — неподвижный, краем в стену
+            Vector3 e = Place(Step(ZoneGap + 0.5f), y0 + 1.8f, 0.1f);
+            var end = (GameObject)PrefabUtility.InstantiatePrefab(floor, root); end.name = "конечный настил";
+            end.transform.SetPositionAndRotation(e, Quaternion.LookRotation(ToPeak(e), Vector3.up)); end.transform.localScale = new Vector3(0.5f, 2f, 0.4f);
+            float s = path;
+            // флажок-сейв на верхнем настиле подъёмника: упал — R возвращает сюда
+            var marks = GameObject.Find("Гора: флажки"); var have = marks ? marks.transform.Find("Флажок: Перед зоной динамики") : null;
+            if (have) Object.DestroyImmediate(have.gameObject);
+            if (marks) Flag("Перед зоной динамики", new Vector3(D.x, y0, D.z) - g * 0.2f, Mathf.Atan2(c.x, c.z) * Mathf.Rad2Deg, marks.transform);
+
+            float WallDist(Vector3 p0) { Vector3 gl = ToPeak(p0); for (float t = 0f; t < 6f; t += 0.02f) if (Terr(p0 + gl * t) >= p0.y + 0.02f) return t; return 6f; }
+            // зазоры до скалы: низ каждого куска над склоном под ним
+            foreach (var mv in root.GetComponentsInChildren<PfMover>())
+            {
+                float worst = float.MaxValue; Vector3 p = mv.transform.position; float rad = mv.spin != 0f ? SpinL * 0.5f : PieceL * 0.5f;
+                for (float k = 0f; k <= 1.001f; k += 0.25f)
+                    for (int a = 0; a < 8; a++)
+                    {
+                        Vector3 sp = p + mv.axis.normalized * (mv.travel * k) + Quaternion.Euler(0f, a * 45f, 0f) * Vector3.forward * rad;
+                        worst = Mathf.Min(worst, sp.y - 0.02f - Terr(sp));
+                    }
+                report.Append($"\n  {mv.name}: над склоном не меньше {worst:+0.00;-0.00} м; до стены {WallDist(p):F2} м, верх {p.y + 0.02f - y0:+0.00} м над настилом");
+            }
+            EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+            return $"[Mountain] зона динамики: 5 кусков + конечный настил, по дуге вокруг скалы {s + 0.5f:F1} м, набор высоты 1.8 м (челноки 2v = {2f * v:F2} м/с, вертушки — край v, кусок-лифт v)" + report;
+        }
+
         [MenuItem("Fortress/Mountain/Build Mountain 01")]
         public static void Build()
         {
