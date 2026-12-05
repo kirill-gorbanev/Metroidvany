@@ -452,7 +452,7 @@ namespace Fortress.EditorTools
         public const string PlanksRoot = "Гора: тропа из досок", PlankSupportsRoot = "Гора: опоры тропы";
         const string PlankPrefab = "Assets/Kits/Prefabs/Village/Floor_WoodDark.prefab";
         const float PlankW = 0.6f, PlankL = 0.5f, PlankT = 0.04f, PlankGrade = 12f, PlankOut = 0.15f;
-        const int PlankCount = 16;
+        const int PlankCount = 16, RampCount = 0;     // настил-заезд не подошёл: земля у торца выше тропы, под щитами снова пустота — см. SculptTrailHead
         static readonly Vector2 PlankStart = new Vector2(0f, 25.3f);
 
         [MenuItem("Fortress/Mountain/Lay Plank Walkway (первая тропа)")]
@@ -513,10 +513,91 @@ namespace Fortress.EditorTools
                 var p = sec.Find("щит").gameObject;
                 p.transform.localScale = new Vector3(1f, 1f, ((b - a).magnitude + 0.04f) / PlankL);   // щит 0.5 м → длина пролёта с нахлёстом
             }
-            var oldS = GameObject.Find(PlankSupportsRoot); if (oldS) Object.DestroyImmediate(oldS);     // прежний общий корень опор
+            // ЗАЕЗД (запись автора 2026-12-05 13:50: по камням поднялся за 1:20, потом 2.5 минуты не мог забраться на тропу — торец
+            // висел в 0.25–0.5 м над землёй, вход на тропу был только «в прыжке»). От земли у верхних камней к торцу тропы — пологий
+            // настил из RampCount щитов; стоят первыми в корне (последний ребёнок корня — по-прежнему последняя секция тропы).
+            {
+                Vector3 endP = pts[0] + outs[0].normalized * PlankOut + Vector3.up * 0.03f;            // центр торца (как у щитов)
+                Vector3 back = pts[0] - pts[1]; back.y = 0f; back.Normalize();
+                Vector3 foot = endP + back * (RampCount * PlankL); foot.y = td.GetInterpolatedHeight((foot.x - org.x) / td.size.x, (foot.z - org.z) / td.size.z) + org.y + 0.035f;
+                for (int k = 0; k < RampCount; k++)
+                {
+                    Vector3 a = Vector3.Lerp(foot, endP, k / (float)RampCount), b = Vector3.Lerp(foot, endP, (k + 1) / (float)RampCount), fwd = (b - a).normalized;
+                    Vector3 side = Vector3.Cross(Vector3.up, fwd).normalized, up = Vector3.Cross(fwd, side);
+                    var sec = Spawn(SectionPf(), $"заезд на тропу {k + 1}", root).transform; sec.SetSiblingIndex(k);
+                    sec.SetPositionAndRotation((a + b) * 0.5f, Quaternion.LookRotation(fwd, up));
+                    sec.Find("щит").localScale = new Vector3(1f, 1f, ((b - a).magnitude + 0.04f) / PlankL);
+                }
+            }            var oldS = GameObject.Find(PlankSupportsRoot); if (oldS) Object.DestroyImmediate(oldS);     // прежний общий корень опор
             string sup = RefitSupports();
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
             return $"[Mountain] {sup}. Тропа из досок: {PlankCount} секций, от {pts[0]:F1} до {pts[PlankCount]:F1}, набор высоты {pts[PlankCount].y - pts[0].y:F2} м";
+        }
+
+        [MenuItem("Fortress/Mountain/Sculpt Trail Head (подсыпать начало тропы)")]
+        public static void SculptTrailHeadMenu() { Debug.Log(SculptTrailHead()); }
+
+        /// <summary>НАЧАЛО ТРОПЫ ЛЕЖИТ НА ЗЕМЛЕ (запись автора 2026-12-05 13:50: 2.5 минуты не мог забраться на тропу — доски первых секций
+        /// висели в 0.25–0.53 м над землёй, торец — в воздухе). Под первыми HeadLen метрами тропы рельеф подсыпается до низа досок,
+        /// с ВЕРХНЕЙ стороны тропы — полка HeadShelf вровень с досками (вход на тропу: от верхних камней чуть выше по склону и на доски
+        /// без ступеньки); с нижней — короткая крутая подсыпка (пологий откос снизу не сходится со склоном: склон круче откоса).
+        /// Только насыпь: выше досок рельеф не трогается. Дальше по тропе подсыпка плавно сходит на нет (там тропа висит на опорах).
+        /// Повторный запуск ничего не меняет.</summary>
+        const float HeadLen = 1.4f, HeadFade = 0.9f, HeadSkirt = 0.42f, HeadShelf = 0.5f, HeadDrop = 1.7f;     // сверху: полка 0.5 м и откос ≈ 23°; снизу: ≈ 60°
+        public static string SculptTrailHead()
+        {
+            var terrain = Terrain.activeTerrain; var root = GameObject.Find(PlanksRoot); if (!terrain || !root) return "[Mountain] нет террейна или тропы";
+            var td = terrain.terrainData; Vector3 org = terrain.transform.position;
+            // ось настила: начала и концы первых секций
+            var line = new System.Collections.Generic.List<Vector3>(); float total = 0f;
+            for (int i = 0; i < root.transform.childCount && total < HeadLen + HeadFade + 0.5f; i++)
+            {
+                Transform sec = root.transform.GetChild(i), sh = sec.Find("щит"); if (!sh) continue;
+                float half = PlankL * 0.5f * sh.localScale.z;
+                if (line.Count == 0) line.Add(sec.position - sec.forward * half);
+                line.Add(sec.position + sec.forward * half); total += 2f * half;
+            }
+            if (line.Count < 2) return "[Mountain] в тропе нет секций";
+            Vector3 lo = line[0], hi = line[0]; foreach (var q in line) { lo = Vector3.Min(lo, q); hi = Vector3.Max(hi, q); }
+            float pad = 3f; int res = td.heightmapResolution; float step = td.size.x / (res - 1);
+            int i0 = Mathf.Clamp(Mathf.FloorToInt((lo.x - pad - org.x) / step), 0, res - 1), i1 = Mathf.Clamp(Mathf.CeilToInt((hi.x + pad - org.x) / step), 0, res - 1);
+            int j0 = Mathf.Clamp(Mathf.FloorToInt((lo.z - pad - org.z) / step), 0, res - 1), j1 = Mathf.Clamp(Mathf.CeilToInt((hi.z + pad - org.z) / step), 0, res - 1);
+            var hs = td.GetHeights(i0, j0, i1 - i0 + 1, j1 - j0 + 1); float filled = 0f, area = 0f;
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                {
+                    Vector3 w = new Vector3(org.x + i * step, 0f, org.z + j * step);
+                    // ближайшая точка оси настила (в плане), её высота и путь вдоль тропы до неё; до начала тропы — её продолжение назад
+                    float best = float.MaxValue, yAt = 0f, sAt = 0f, run = 0f, sideSign = 0f;
+                    for (int k = 0; k + 1 < line.Count; k++)
+                    {
+                        Vector3 a = line[k], b = line[k + 1]; Vector2 ab = new Vector2(b.x - a.x, b.z - a.z), aw = new Vector2(w.x - a.x, w.z - a.z);
+                        float u = Vector2.Dot(aw, ab) / ab.sqrMagnitude; float uc = Mathf.Clamp01(u);
+                        float d = (aw - ab * uc).magnitude;
+                        if (d < best)
+                        {
+                            best = d; yAt = Mathf.Lerp(a.y, b.y, uc); sAt = run + ab.magnitude * uc;
+                            // с какой стороны от оси точка: + — выше по склону (к вершине), − — ниже
+                            Vector2 toPeak = new Vector2(OldPeakW.x - (a.x + ab.x * uc), OldPeakW.y - (a.z + ab.y * uc)); sideSign = Vector2.Dot(aw - ab * uc, toPeak) >= 0f ? 1f : -1f;
+                        }
+                        run += ab.magnitude;
+                    }
+                    float fade = 1f - Ramp(HeadLen, HeadLen + HeadFade, sAt); if (fade <= 0f) continue;
+                    float outside = Mathf.Max(0f, best - PlankW * 0.5f), target;
+                    if (outside <= 0f) target = yAt + 0.02f - PlankT - 0.01f;                                  // под настилом — до низа досок
+                    else if (sideSign > 0f) target = yAt + 0.02f - 0.01f - HeadSkirt * Mathf.Max(0f, outside - HeadShelf);   // сверху по склону — полка вровень с досками
+                    else target = yAt + 0.02f - PlankT - 0.01f - HeadDrop * outside;                          // снизу — короткая крутая подсыпка, без откоса-заезда
+                    target -= org.y;
+                    float h = hs[j - j0, i - i0] * td.size.y; if (target <= h) continue;
+                    float nh = Mathf.Lerp(h, target, fade);
+                    filled = Mathf.Max(filled, nh - h); area += step * step; hs[j - j0, i - i0] = nh / td.size.y;
+                }
+            if (filled > 1.0f) return $"[Mountain] подсыпка ОТМЕНЕНА: расчёт дал насыпь {filled:F2} м — это ошибка, рельеф не тронут";
+            if (area <= 0f) return "[Mountain] начало тропы уже лежит на земле — подсыпать нечего";
+            Undo.RegisterCompleteObjectUndo(td, "Sculpt Trail Head");
+            td.SetHeights(i0, j0, hs);
+            EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
+            return $"[Mountain] начало тропы подсыпано: первые {HeadLen} м лежат на земле, насыпь до {filled:F2} м на {area:F1} м², откос {Mathf.Atan(HeadSkirt) * Mathf.Rad2Deg:F0}°; " + RefitSupports();
         }
 
         [MenuItem("Fortress/Mountain/Refit Trail Supports (подогнать опоры под секции)")]
