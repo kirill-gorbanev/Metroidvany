@@ -118,25 +118,197 @@ namespace Fortress.EditorTools
             return new Vector3(-StartXZ.x, -y, -StartXZ.y);
         }
 
-        static void Flag(string title, Vector3 at, float yaw, Transform parent)
+        // ---------------------------------------------------------------- ПРЕФАБЫ ЛОКАЦИИ
+        // Автор 2026-12-05: «всё остальное в префабы тоже». Каждая деталь локации — префаб в Assets/Location/Mountain/Prefabs;
+        // в сцене у экземпляра только место, поворот, растяжение и свои числа (ход, линия, название). Префаб собирается
+        // один раз; если он уже есть — берётся как есть (правки автора в префабе не затираются).
+        static GameObject Prefab(string name, System.Func<GameObject> build)
         {
-            var root = new GameObject("Флажок: " + title); root.transform.SetParent(parent, false);
-            root.transform.position = at + Vector3.left * 0.4f;
+            if (!AssetDatabase.IsValidFolder(PrefabDir)) AssetDatabase.CreateFolder(Dir, "Prefabs");
+            string path = $"{PrefabDir}/{name}.prefab";
+            var have = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (have) return have;
+            var tmp = build(); tmp.name = name;
+            var saved = PrefabUtility.SaveAsPrefabAsset(tmp, path);
+            Object.DestroyImmediate(tmp);
+            return saved;
+        }
+        static GameObject Spawn(GameObject prefab, string name, Transform parent)
+        {
+            var g = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent); g.name = name; return g;
+        }
+        static GameObject AllStatic(GameObject g) { foreach (var t in g.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = true; return g; }
+        static GameObject Kit(string path, Transform parent, bool keepColliders)
+        {
+            var g = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path), parent);
+            if (!keepColliders) foreach (var c in g.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity;
+            return g;
+        }
+
+        /// <summary>Щит настила тропы 0.6 × 0.04 × 0.5 м; длина пролёта — растяжение экземпляра по Z.</summary>
+        static GameObject ShieldPf() => Prefab("Plank_Shield", () =>
+        {
+            var root = new GameObject();
+            Kit(PlankPrefab, root.transform, true).transform.localScale = new Vector3(PlankW / 2f, PlankT / 0.02f, PlankL / 2f);
+            return AllStatic(root);
+        });
+        /// <summary>Деревянный настил 1 × 0.04 × 1 м; размер — растяжение экземпляра.</summary>
+        static GameObject DeckPf() => Prefab("Plank_Deck", () =>
+        {
+            var root = new GameObject();
+            Kit(PlankPrefab, root.transform, true).transform.localScale = new Vector3(0.5f, 2f, 0.5f);
+            return AllStatic(root);
+        });
+        static void FenceModel(GameObject m, float mLen, float mH, float sx, float sy, float x)
+        {
+            m.transform.localScale = new Vector3(sx, sy, 1f); m.transform.localPosition = new Vector3(x, -0.05f, 0f);
+            var box = m.AddComponent<BoxCollider>();                       // в осях модели: от 0.3 под землёй до верха жердей
+            box.center = new Vector3(0f, (mH - 0.4f / sy) * 0.5f, 0f); box.size = new Vector3(mLen, mH + 0.4f / sy, 0.16f);
+        }
+        /// <summary>Секция забора 2.06 м, высота 0.63; длина — растяжение экземпляра по X.</summary>
+        static GameObject FencePf() => Prefab("Fence_Section", () =>
+        {
+            var root = new GameObject();
+            FenceModel(Kit(FencePrefab, root.transform, false), FenceModelLen, FenceModelH, 1f, FenceScaleY, 0f);
+            return AllStatic(root);
+        });
+        /// <summary>Калитка 1.5 м: корень — петля (кинематика + PfClimberGate), створка — металлическая решётка.</summary>
+        static GameObject GatePf() => Prefab("Fence_Gate", () =>
+        {
+            var root = new GameObject();
+            root.AddComponent<Rigidbody>().isKinematic = true;
+            root.AddComponent<PfClimberGate>().doorway = new Vector3(GateW * 0.5f, 0f, 0f);
+            FenceModel(Kit(GatePrefab, root.transform, false), 1.95f, 2.87f, (GateW + 0.04f) / 1.95f, 0.85f / 2.87f, GateW * 0.5f);
+            return root;
+        });
+        /// <summary>Площадка подъёмника 0.3 м: плита с кронштейном, рычаг, ручка, подвеска; PfLift.</summary>
+        static GameObject LiftCarPf() => Prefab("Lift_Car", () =>
+        {
+            var plat = new GameObject();
+            plat.AddComponent<Rigidbody>().isKinematic = true;
+            var lift = plat.AddComponent<PfLift>(); lift.speed = 0.66f;
+            plat.AddComponent<BoxCollider>().size = new Vector3(LiftW, LiftT, LiftW);
+            var bc = plat.AddComponent<BoxCollider>(); bc.center = new Vector3(LeverPivot.x, 0f, LeverPivot.z); bc.size = new Vector3(0.12f, LiftT, 0.12f);
+            var pm = Part("Lift_Platform.fbx", "модель", plat.transform);
+            pm.transform.localPosition = Vector3.zero; pm.transform.localRotation = Quaternion.identity;
+            if (Center(pm).x < 0f) pm.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);      // кронштейн — справа-спереди
+            var vis = new GameObject("рычаг").transform; vis.SetParent(plat.transform, false); vis.localPosition = LeverPivot;
+            var lm = Part("Lift_Lever.fbx", "модель", vis); lm.transform.localPosition = Vector3.zero; lm.transform.localRotation = Quaternion.identity;
+            var hd = new GameObject("ручка"); hd.transform.SetParent(plat.transform, false); hd.transform.localPosition = LeverPivot + new Vector3(0f, 0.19f, 0f);
+            var hb = hd.AddComponent<BoxCollider>(); hb.size = new Vector3(0.12f, 0.1f, 0.14f);
+            lift.handle = hb; lift.leverVisual = vis;
+            Hanger(plat.transform, 0.3f);
+            return plat;
+        });
+        static GameObject CarBody(float len, float wid)
+        {
+            var holder = new GameObject();
+            holder.AddComponent<Rigidbody>().isKinematic = true;
+            var mv = holder.AddComponent<PfMover>(); mv.travel = 0f; mv.spin = 0f;
+            holder.AddComponent<BoxCollider>().size = new Vector3(len, 0.04f, wid);
+            var m = Part("Metal_Plate.fbx", "плита", holder.transform);
+            m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity; m.transform.localScale = new Vector3(len, 1f, wid);
+            return holder;
+        }
+        /// <summary>Вагонетка фуникулёра 0.5 × 0.45 м с подвеской; PfMover.</summary>
+        static GameObject CarPf() => Prefab("Funi_Car", () => { var g = CarBody(PieceL, PieceW); Hanger(g.transform, PieceW); return g; });
+        /// <summary>Вертушка 1.0 × 0.36 м; PfMover (spin).</summary>
+        static GameObject SpinnerPf() => Prefab("Funi_Spinner", () => CarBody(SpinL, SpinW));
+        /// <summary>Неподвижный металлический мостик 0.6 × 1 м; длина — растяжение экземпляра по Z.</summary>
+        static GameObject BridgePf() => Prefab("Funi_Bridge", () =>
+        {
+            var br = new GameObject();
+            br.AddComponent<BoxCollider>().size = new Vector3(0.6f, 0.04f, 1f);
+            var bm = Part("Metal_Plate.fbx", "плита", br.transform); bm.transform.localPosition = Vector3.zero; bm.transform.localRotation = Quaternion.identity; bm.transform.localScale = new Vector3(0.6f, 1f, 1f);
+            return AllStatic(br);
+        });
+        /// <summary>Столб 1 м (ноль — верх); высота — растяжение экземпляра по Y.</summary>
+        static GameObject PostPf() => Prefab("Funi_Post", () =>
+        {
+            var root = new GameObject();
+            var p = Part("Funi_Pole.fbx", "столб", root.transform); p.transform.localPosition = Vector3.zero; p.transform.localRotation = Quaternion.identity;
+            return AllStatic(root);
+        });
+        /// <summary>Опора троса: ноль — оголовок столба, плечо с седлом — вдоль +Z; высота столба — растяжение дочернего «столб» по Y.</summary>
+        static GameObject PylonPf() => Prefab("Funi_Pylon", () =>
+        {
+            var root = new GameObject();
+            var p = Part("Funi_Pole.fbx", "столб", root.transform); p.transform.localPosition = Vector3.zero; p.transform.localRotation = Quaternion.identity;
+            var arm = Part("Funi_Arm.fbx", "кронштейн", root.transform); arm.transform.localPosition = Vector3.zero; arm.transform.localRotation = Quaternion.identity;
+            if (Center(arm).z < 0f) arm.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            return AllStatic(root);
+        });
+        /// <summary>Трос: LineRenderer с витой текстурой; точки — у экземпляра.</summary>
+        static GameObject CablePf() => Prefab("Funi_Cable", () =>
+        {
+            var go = new GameObject();
+            var lr = go.AddComponent<LineRenderer>();
+            lr.useWorldSpace = true; lr.widthMultiplier = 0.035f; lr.numCapVertices = 2; lr.numCornerVertices = 2; lr.textureMode = LineTextureMode.Tile;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            string tp = FuniDir + "T_Cable.asset", mp = $"{MatDir}/Трос.mat";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
+            if (!tex)
+            {   // витой стальной трос: косые пряди, блик по середине
+                const int W = 32, H = 16; tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "T_Cable", wrapMode = TextureWrapMode.Repeat };
+                for (int y = 0; y < H; y++)
+                    for (int x = 0; x < W; x++)
+                    {
+                        float strand = Mathf.Repeat((x + y * 1.5f) / 8f, 1f), edge = Mathf.Abs(y - (H - 1) * 0.5f) / (H * 0.5f);
+                        float v = Mathf.Lerp(0.62f, 0.22f, Mathf.SmoothStep(0.55f, 0.95f, strand)) * Mathf.Lerp(1.15f, 0.55f, edge * edge);
+                        tex.SetPixel(x, y, new Color(v, v * 1.02f, v * 1.08f, 1f));
+                    }
+                tex.Apply(); AssetDatabase.CreateAsset(tex, tp);
+            }
+            var m = AssetDatabase.LoadAssetAtPath<Material>(mp);
+            if (!m) { m = new Material(Shader.Find("HDRP/Unlit")); AssetDatabase.CreateAsset(m, mp); }
+            m.SetColor("_UnlitColor", Color.white); m.SetTexture("_UnlitColorMap", tex); m.SetTextureScale("_UnlitColorMap", new Vector2(2.5f, 1f)); m.mainTexture = tex;
+            EditorUtility.SetDirty(m);
+            lr.sharedMaterial = m;
+            return go;
+        });
+        /// <summary>Флажок-сейв: древко, полотнище (флажки — единственные примитивы локации, по слову автора), PfCheckpoint.</summary>
+        static GameObject FlagPf() => Prefab("Flag_Save", () =>
+        {
+            var root = new GameObject();
             root.AddComponent<SphereCollider>().center = Vector3.up * 0.2f;
             var cp = root.AddComponent<PfCheckpoint>();
-            cp.title = title; cp.spawn = at; cp.yaw = yaw;
             var post = GameObject.CreatePrimitive(PrimitiveType.Cylinder); post.name = "древко";
             Object.DestroyImmediate(post.GetComponent<Collider>());
             post.transform.SetParent(root.transform, false);
-            post.transform.position = root.transform.position + Vector3.up * 0.3f; post.transform.localScale = new Vector3(0.03f, 0.3f, 0.03f);
+            post.transform.localPosition = Vector3.up * 0.3f; post.transform.localScale = new Vector3(0.03f, 0.3f, 0.03f);
             post.GetComponent<MeshRenderer>().sharedMaterial = Mat("Отметка была", MarkSeenC);
             var cloth = GameObject.CreatePrimitive(PrimitiveType.Cube); cloth.name = "полотнище";
             Object.DestroyImmediate(cloth.GetComponent<Collider>());
             cloth.transform.SetParent(root.transform, false);
-            cloth.transform.position = root.transform.position + new Vector3(0.11f, 0.5f, 0f); cloth.transform.localScale = new Vector3(0.2f, 0.14f, 0.01f);
+            cloth.transform.localPosition = new Vector3(0.11f, 0.5f, 0f); cloth.transform.localScale = new Vector3(0.2f, 0.14f, 0.01f);
             cloth.GetComponent<MeshRenderer>().sharedMaterial = Mat("Отметка", MarkC);
             cp.post = cloth.GetComponent<Renderer>();
             cp.idle = Mat("Отметка", MarkC); cp.visited = Mat("Отметка была", MarkSeenC); cp.active = Mat("Отметка горит", MarkOnC);
+            return root;
+        });
+
+        static void Flag(string title, Vector3 at, float yaw, Transform parent) => FlagAt(title, at + Vector3.left * 0.4f, at, yaw, parent);
+        static void FlagAt(string title, Vector3 pos, Vector3 spawn, float yaw, Transform parent)
+        {
+            var root = Spawn(FlagPf(), "Флажок: " + title, parent); root.transform.position = pos;
+            var cp = root.GetComponent<PfCheckpoint>(); cp.title = title; cp.spawn = spawn; cp.yaw = yaw;
+        }
+
+        /// <summary>Флажки, собранные поштучно, заменить экземплярами префаба на тех же местах с теми же названием, точкой возврата и курсом.</summary>
+        public static string ConvertFlags()
+        {
+            var marks = GameObject.Find("Гора: флажки"); if (!marks) return "флажков нет";
+            var list = new System.Collections.Generic.List<(string title, Vector3 pos, Vector3 spawn, float yaw)>();
+            var olds = new System.Collections.Generic.List<GameObject>();
+            foreach (Transform c in marks.transform)
+            {
+                var cp = c.GetComponent<PfCheckpoint>(); if (!cp || PrefabUtility.IsOutermostPrefabInstanceRoot(c.gameObject)) continue;
+                list.Add((cp.title, c.position, cp.spawn, cp.yaw)); olds.Add(c.gameObject);
+            }
+            foreach (var o in olds) Object.DestroyImmediate(o);
+            foreach (var f in list) FlagAt(f.title, f.pos, f.spawn, f.yaw, marks.transform);
+            EditorSceneManager.MarkSceneDirty(marks.scene);
+            return $"флажков заменено префабом: {list.Count}";
         }
 
         // КАМНИ-ЗАЦЕПЫ на первом крутом участке прямой к вершине (автор 2026-12-03: «по такому склону уже интересно —
@@ -284,11 +456,9 @@ namespace Fortress.EditorTools
                 Vector3 a = pts[i], b = pts[i + 1], fwd = (b - a).normalized;
                 Vector3 side = Vector3.Cross(Vector3.up, fwd).normalized, up = Vector3.Cross(fwd, side);       // без крена
                 Vector3 ctr = (a + b) * 0.5f + (outs[i] + outs[i + 1]).normalized * PlankOut + Vector3.up * 0.03f;
-                var p = (GameObject)PrefabUtility.InstantiatePrefab(pf, root);
-                p.name = $"щит настила {i + 1}";
+                var p = Spawn(ShieldPf(), $"щит настила {i + 1}", root);
                 p.transform.SetPositionAndRotation(ctr, Quaternion.LookRotation(fwd, up));
-                // модель пола 2 × 0.02 × 2 → щит PlankW × PlankT × (длина пролёта с нахлёстом)
-                p.transform.localScale = new Vector3(PlankW / 2f, PlankT / 0.02f, ((b - a).magnitude + 0.04f) / 2f);
+                p.transform.localScale = new Vector3(1f, 1f, ((b - a).magnitude + 0.04f) / PlankL);   // щит 0.5 м → длина пролёта с нахлёстом
             }
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
             return $"[Mountain] тропа из досок: {PlankCount} щитов, от {pts[0]:F1} до {pts[PlankCount]:F1}, набор высоты {pts[PlankCount].y - pts[0].y:F2} м";
@@ -330,19 +500,13 @@ namespace Fortress.EditorTools
             float gateHalf = Mathf.Asin(GateW * 0.5f / FenceR) * Mathf.Rad2Deg;
             int n = 0;
             // секция между точками a и b кольца: модель растянута по длине хорды, высота 0.63 (не перешагнуть и не взяться)
-            Transform Section(GameObject pf, Vector3 a, Vector3 b, string name, Transform parent, bool pivotAtA, float mLen = FenceModelLen, float mH = FenceModelH, float sy = FenceScaleY)
+            Transform Section(bool isGate, Vector3 a, Vector3 b, string name)
             {
                 Vector3 t = (b - a).normalized, fwd = Vector3.Cross(t, Vector3.up).normalized, up = Vector3.Cross(fwd, t);
-                var holder = new GameObject(name).transform; holder.SetParent(parent, false);
-                holder.SetPositionAndRotation(pivotAtA ? a : (a + b) * 0.5f, Quaternion.LookRotation(fwd, up));
-                var g = (GameObject)PrefabUtility.InstantiatePrefab(pf, holder);
-                foreach (var c in g.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
-                float len = (b - a).magnitude, sx = (len + 0.04f) / mLen;
-                g.transform.localRotation = Quaternion.identity; g.transform.localScale = new Vector3(sx, sy, 1f);
-                g.transform.localPosition = new Vector3(pivotAtA ? len * 0.5f : 0f, -0.05f, 0f);
-                var box = g.AddComponent<BoxCollider>();                       // в осях модели: от 0.3 под землёй до верха жердей
-                box.center = new Vector3(0f, (mH - 0.4f / sy) * 0.5f, 0f); box.size = new Vector3(mLen, mH + 0.4f / sy, 0.16f);
-                return holder;
+                var g = Spawn(isGate ? GatePf() : FencePf(), name, root).transform;
+                g.SetPositionAndRotation(isGate ? a : (a + b) * 0.5f, Quaternion.LookRotation(fwd, up));
+                if (!isGate) g.localScale = new Vector3(((b - a).magnitude + 0.04f) / FenceModelLen, 1f, 1f);
+                return g;
             }
             foreach (float side in new[] { 1f, -1f })
             {
@@ -350,15 +514,13 @@ namespace Fortress.EditorTools
                 for (int i = 0; i < cnt; i++)
                 {
                     float d0 = Mathf.Lerp(a0, a1, i / (float)cnt) * side, d1 = Mathf.Lerp(a0, a1, (i + 1) / (float)cnt) * side;
-                    Section(fp, On(d0), On(d1), $"секция забора {++n}", root, false);
+                    Section(false, On(d0), On(d1), $"секция забора {++n}");
                 }
             }
             // калитка: петля на одном столбе проёма, створка до другого; открывается наружу, только когда рядом альпинист
             Vector3 hA = On(180f - gateHalf), hB = On(-(180f - gateHalf));
-            var gate = Section(gp, hA, hB, "калитка (только с альпинистом)", root, true, 1.95f, 2.87f, 0.85f / 2.87f);
-            gate.gameObject.AddComponent<Rigidbody>().isKinematic = true;
-            var cg = gate.gameObject.AddComponent<PfClimberGate>();
-            cg.doorway = new Vector3((hB - hA).magnitude * 0.5f, 0f, 0f);
+            var gate = Section(true, hA, hB, "калитка (только с альпинистом)");
+            var cg = gate.GetComponent<PfClimberGate>();
             // наружу: локальная ось «вперёд» секции смотрит от центра или к центру — знак угла по ней
             bool fwdOut = Vector3.Dot(gate.forward, (hA + hB) * 0.5f - C) > 0f;
             cg.openAngle = fwdOut ? -100f : 100f;
@@ -394,7 +556,7 @@ namespace Fortress.EditorTools
             float Terr(Vector3 p) => terrain.SampleHeight(p) + org.y;
 
             var last = planks.transform.GetChild(planks.transform.childCount - 1);
-            Vector3 end = last.position + last.forward * last.localScale.z;            // конец последнего щита (модель 2 м × scale.z)
+            Vector3 end = last.position + last.forward * (PlankL * 0.5f * last.localScale.z);   // конец последнего щита (префаб 0.5 м × scale.z)
             Vector3 along = last.forward; along.y = 0f; along.Normalize();
             float top = end.y + PlankT * 0.5f;                                         // верх площадки — вровень с настилом
             Vector3 A = end + along * (LiftW * 0.5f + 0.02f); A.y = top - LiftT * 0.5f;
@@ -436,32 +598,14 @@ namespace Fortress.EditorTools
 
             var old = GameObject.Find(LiftRoot); if (old) Object.DestroyImmediate(old);
             var root = new GameObject(LiftRoot).transform;
-            // площадка: коллайдеры — коробки плиты и кронштейна
-            var plat = new GameObject("площадка подъёмника"); plat.transform.SetParent(root, false);
+            var plat = Spawn(LiftCarPf(), "площадка подъёмника", root);
             plat.transform.SetPositionAndRotation(A, Quaternion.LookRotation(g, Vector3.up));
-            plat.AddComponent<Rigidbody>().isKinematic = true;
-            var lift = plat.AddComponent<PfLift>(); lift.a = A; lift.b = B; lift.path = pathPts; lift.speed = 0.66f;
-
-            plat.AddComponent<BoxCollider>().size = new Vector3(LiftW, LiftT, LiftW);
-            var bc = plat.AddComponent<BoxCollider>(); bc.center = new Vector3(LeverPivot.x, 0f, LeverPivot.z); bc.size = new Vector3(0.12f, LiftT, 0.12f);
-            var pm = (GameObject)PrefabUtility.InstantiatePrefab(platFbx, plat.transform); pm.name = "модель";
-            pm.transform.localPosition = Vector3.zero; pm.transform.localRotation = Quaternion.identity;
-            {   // кронштейн модели должен быть справа-спереди: если импорт FBX развернул модель — повернуть на 180°
-                var rs = pm.GetComponentsInChildren<Renderer>(); var bb = rs[0].bounds; foreach (var r in rs) bb.Encapsulate(r.bounds);
-                if (Vector3.Dot(bb.center - A, plat.transform.right) < 0f) pm.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            }
-            // рычаг: модель качается вокруг оси (PfLift.leverVisual), ручка — коробка на набалдашнике
-            var vis = new GameObject("рычаг").transform; vis.SetParent(plat.transform, false); vis.localPosition = LeverPivot;
-            var lm = (GameObject)PrefabUtility.InstantiatePrefab(leverFbx, vis); lm.name = "модель";
-            lm.transform.localPosition = Vector3.zero; lm.transform.localRotation = Quaternion.identity;
-            var hd = new GameObject("ручка"); hd.transform.SetParent(plat.transform, false); hd.transform.localPosition = LeverPivot + new Vector3(0f, 0.19f, 0f);
-            var hb = hd.AddComponent<BoxCollider>(); hb.size = new Vector3(0.12f, 0.1f, 0.14f);
-            lift.handle = hb; lift.leverVisual = vis;
+            var lift = plat.GetComponent<PfLift>(); lift.a = A; lift.b = B; lift.path = pathPts; lift.speed = 0.66f;
             // верхняя площадка: настил за верхней точкой хода, вровень с площадкой, дальним краем в склон
             Vector3 topC = B + g * (LiftW * 0.5f + 0.02f + DeckLen * 0.5f); topC.y = B.y + LiftT * 0.5f - 0.02f;
-            var land = (GameObject)PrefabUtility.InstantiatePrefab(floor, root);
-            land.name = "верхний настил"; land.transform.SetPositionAndRotation(topC, Quaternion.LookRotation(g, Vector3.up));
-            land.transform.localScale = new Vector3(DeckW / 2f, 2f, DeckLen / 2f);
+            var land = Spawn(DeckPf(), "верхний настил", root);
+            land.transform.SetPositionAndRotation(topC, Quaternion.LookRotation(g, Vector3.up));
+            land.transform.localScale = new Vector3(DeckW, 1f, DeckLen);
 
             RigLift();
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
@@ -595,53 +739,30 @@ namespace Fortress.EditorTools
             var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds); return b.center;
         }
 
-        /// <summary>Трос с витой текстурой между точками (мир).</summary>
+        /// <summary>Трос между точками (мир) — экземпляр префаба Funi_Cable.</summary>
         static void Cable(string name, Vector3[] pts, bool loop, Transform parent)
         {
-            var go = new GameObject(name); go.transform.SetParent(parent, false);
-            var lr = go.AddComponent<LineRenderer>();
-            lr.useWorldSpace = true; lr.loop = loop; lr.positionCount = pts.Length; lr.SetPositions(pts);
-            lr.widthMultiplier = 0.035f; lr.numCapVertices = 2; lr.numCornerVertices = 2; lr.textureMode = LineTextureMode.Tile;
-            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            string tp = FuniDir + "T_Cable.asset", mp = $"{MatDir}/Трос.mat";
-            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
-            if (!tex)
-            {   // витой стальной трос: косые пряди, блик по середине
-                const int W = 32, H = 16; tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "T_Cable", wrapMode = TextureWrapMode.Repeat };
-                for (int y = 0; y < H; y++)
-                    for (int x = 0; x < W; x++)
-                    {
-                        float strand = Mathf.Repeat((x + y * 1.5f) / 8f, 1f), edge = Mathf.Abs(y - (H - 1) * 0.5f) / (H * 0.5f);
-                        float v = Mathf.Lerp(0.62f, 0.22f, Mathf.SmoothStep(0.55f, 0.95f, strand)) * Mathf.Lerp(1.15f, 0.55f, edge * edge);
-                        tex.SetPixel(x, y, new Color(v, v * 1.02f, v * 1.08f, 1f));
-                    }
-                tex.Apply(); AssetDatabase.CreateAsset(tex, tp);
-            }
-            var m = AssetDatabase.LoadAssetAtPath<Material>(mp);
-            if (!m) { m = new Material(Shader.Find("HDRP/Unlit")); AssetDatabase.CreateAsset(m, mp); }
-            m.SetColor("_UnlitColor", Color.white); m.SetTexture("_UnlitColorMap", tex); m.SetTextureScale("_UnlitColorMap", new Vector2(2.5f, 1f)); m.mainTexture = tex;
-            EditorUtility.SetDirty(m);
-            lr.sharedMaterial = m;
+            var lr = Spawn(CablePf(), name, parent).GetComponent<LineRenderer>();
+            lr.loop = loop; lr.positionCount = pts.Length; lr.SetPositions(pts);
         }
 
-        /// <summary>Столб от точки top вниз до склона (и на 0.3 в него).</summary>
+        /// <summary>Столб от точки top вниз до склона (и на 0.3 в него) — экземпляр Funi_Post.</summary>
         static void Pole(string name, Vector3 top, Terrain terrain, Transform parent)
         {
             float ground = terrain.SampleHeight(top) + terrain.transform.position.y;
-            var g = Part("Funi_Pole.fbx", name, parent);
+            var g = Spawn(PostPf(), name, parent);
             g.transform.SetPositionAndRotation(top, Quaternion.identity);
             g.transform.localScale = new Vector3(1f, Mathf.Max(0.15f, top.y - ground + 0.3f), 1f);
         }
 
-        /// <summary>Опора троса: столб сбоку от троса (side — куда от троса стоит столб, по горизонтали) и кронштейн с седлом под трос в точке at.</summary>
+        /// <summary>Опора троса — экземпляр Funi_Pylon: столб сбоку от троса (side — куда от троса стоит столб), седло кронштейна в точке at.</summary>
         static void Pylon(string name, Vector3 at, Vector3 side, Terrain terrain, Transform parent)
         {
             side.y = 0f; side.Normalize();
-            Vector3 head = at + side * FuniArm;
-            Pole(name + ": столб", head, terrain, parent);
-            var arm = Part("Funi_Arm.fbx", name + ": кронштейн", parent);
-            arm.transform.SetPositionAndRotation(head, Quaternion.LookRotation(-side, Vector3.up));
-            if (Vector3.Dot(Center(arm) - head, -side) < 0f) arm.transform.rotation = Quaternion.LookRotation(side, Vector3.up);   // плечо — к тросу
+            Vector3 head = at + side * FuniArm; float ground = terrain.SampleHeight(head) + terrain.transform.position.y;
+            var g = Spawn(PylonPf(), name, parent);
+            g.transform.SetPositionAndRotation(head, Quaternion.LookRotation(-side, Vector3.up));
+            g.transform.Find("столб").localScale = new Vector3(1f, Mathf.Max(0.15f, head.y - ground + 0.3f), 1f);
         }
 
         /// <summary>Подвеска вагонетки: едет вместе с ней (дочерняя), стойка — со стороны wallSide (локальная ось вагонетки +Z или −Z).</summary>
@@ -663,8 +784,6 @@ namespace Fortress.EditorTools
             var terrain = Terrain.activeTerrain; var root = GameObject.Find(LiftRoot); if (!root || !terrain) return "нет подъёмника";
             var lift = root.GetComponentInChildren<PfLift>(); if (!lift || lift.path == null) return "у подъёмника нет линии хода";
             foreach (string n in new[] { "трос подъёмника", "оснастка подъёмника" }) { var o = root.transform.Find(n); if (o) Object.DestroyImmediate(o.gameObject); }
-            foreach (Transform c in lift.transform) if (c.name == "подвеска" || c.name == "стойка (коллайдер)") Object.DestroyImmediate(c.gameObject);
-            var old2 = lift.transform.Find("стойка (коллайдер)"); if (old2) Object.DestroyImmediate(old2.gameObject);
             var rig = new GameObject("оснастка подъёмника").transform; rig.SetParent(root.transform, false);
             int n2 = lift.path.Length; var pts = new Vector3[n2 + 2];
             Vector3 d0 = (lift.path[1] - lift.path[0]).normalized, d1 = (lift.path[n2 - 1] - lift.path[n2 - 2]).normalized;
@@ -673,9 +792,8 @@ namespace Fortress.EditorTools
             Cable("трос подъёмника", pts, false, rig);
             Vector3 side = lift.transform.right; int k = 0;
             for (int i = 0; i < pts.Length; i += 5) { Pylon($"опора {++k}", pts[i], side, terrain, rig); if (i + 5 >= pts.Length && i != pts.Length - 1) Pylon($"опора {++k}", pts[pts.Length - 1], side, terrain, rig); }
-            Hanger(lift.transform, 0.3f);
             EditorSceneManager.MarkSceneDirty(root.scene);
-            return $"подъёмник: трос над ходом на {FuniHang} м, опор {k}, подвеска на площадке";
+            return $"подъёмник: трос над ходом на {FuniHang} м, опор {k}";
         }
 
         // ЗОНА БЫСТРОЙ ДИНАМИКИ (автор 2026-12-05: «двигающиеся сами собой, без управления, платформы — какая двигается,
@@ -724,13 +842,9 @@ namespace Fortress.EditorTools
                 Vector3 Place(Vector3 q0, float top) { Vector3 p = Wall(q0) - ToPeak(q0) * (SpinL * 0.5f + ZoneWallGap + extra); p.y = top - 0.02f; return p; }
                 PfMover Car(string name, Vector3 at, float len, float wid)
                 {
-                    var holder = new GameObject(name); holder.transform.SetParent(root, false);
+                    var holder = Spawn(len > 0.9f ? SpinnerPf() : CarPf(), name, root);
                     holder.transform.SetPositionAndRotation(at, Quaternion.LookRotation(ToPeak(at), Vector3.up));
-                    holder.AddComponent<Rigidbody>().isKinematic = true;
-                    var mv = holder.AddComponent<PfMover>(); mv.travel = 0f; mv.spin = 0f;
-                    holder.AddComponent<BoxCollider>().size = new Vector3(len, 0.04f, wid);
-                    var m = Part("Metal_Plate.fbx", "плита", holder.transform);
-                    m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity; m.transform.localScale = new Vector3(len, 1f, wid);
+                    var mv = holder.GetComponent<PfMover>(); mv.travel = 0f; mv.spin = 0f; mv.axis = Vector3.forward; mv.phase = 0f;
                     return mv;
                 }
                 float Clear(PfMover mv, float rad)
@@ -809,13 +923,11 @@ namespace Fortress.EditorTools
                     Vector3 ax = (b - a).normalized, ca = a - ax * 0.35f + Vector3.up * FuniHang, cb = b + ax * 0.35f + Vector3.up * FuniHang;
                     Cable($"трос {nm}", new[] { ca, cb }, false, rig);
                     Pylon($"опора {nm}а", ca, ToPeak(ca), terrain, rig); Pylon($"опора {nm}б", cb, ToPeak(cb), terrain, rig);
-                    Hanger(mv.transform, PieceW);
                 }
                 {   // 3: мачта со стороны горы, наверху кронштейн, трос вниз к вагонетке
                     Vector3 head = a3 + Vector3.up * (1.0f + FuniHang + 0.15f);
                     Pylon("мачта 3", head, ToPeak(a3), terrain, rig);
                     Cable("трос 3", new[] { head, a3 + Vector3.up * FuniHang }, false, rig);
-                    Hanger(m3.transform, PieceW);
                 }
                 foreach (var (mv, nm) in new[] { (m2, "2"), (m4, "4") })
                 {   // вертушка стоит на столбе; под плитой — втулка
@@ -823,15 +935,14 @@ namespace Fortress.EditorTools
                     Pole($"столб вертушки {nm}", topP, terrain, rig);
                 }
                 {
-                    var br = new GameObject("мостик от настила"); br.transform.SetParent(root, false);
+                    var br = Spawn(BridgePf(), "мостик от настила", root);
                     br.transform.SetPositionAndRotation(bridgeC, Quaternion.LookRotation(gl0, Vector3.up));
-                    br.AddComponent<BoxCollider>().size = new Vector3(0.6f, 0.04f, bridgeLen);
-                    var bm = Part("Metal_Plate.fbx", "плита", br.transform); bm.transform.localPosition = Vector3.zero; bm.transform.localRotation = Quaternion.identity; bm.transform.localScale = new Vector3(0.6f, 1f, bridgeLen);
+                    br.transform.localScale = new Vector3(1f, 1f, bridgeLen);
                     Pole("столб мостика", bridgeC + gl0 * (off0 * 0.4f) + Vector3.down * 0.02f, terrain, rig);
                     rep.Append($"\n  мостик от настила: 0.6 × {bridgeLen:F2} м, над склоном {bridgeC.y - 0.02f - Terr(bridgeC):+0.00;-0.00} м в середине");
                 }
-                var end = (GameObject)PrefabUtility.InstantiatePrefab(floor, root); end.name = "конечный настил";
-                end.transform.SetPositionAndRotation(e, Quaternion.LookRotation(ToPeak(e), Vector3.up)); end.transform.localScale = new Vector3(0.5f, 2f, 0.4f);
+                var end = Spawn(DeckPf(), "конечный настил", root);
+                end.transform.SetPositionAndRotation(e, Quaternion.LookRotation(ToPeak(e), Vector3.up)); end.transform.localScale = new Vector3(1.0f, 1f, 0.8f);
                 Pole("столб конечного настила", e + Vector3.down * 0.02f, terrain, rig);
                 report = rep.ToString(); pathLen = path; break;
             }
