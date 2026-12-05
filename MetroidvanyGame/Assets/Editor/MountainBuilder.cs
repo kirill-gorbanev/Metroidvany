@@ -168,6 +168,25 @@ namespace Fortress.EditorTools
             var post = Spawn(WoodPostPf(), "стойка", root.transform); post.transform.localPosition = o; post.transform.localRotation = Quaternion.identity;
             var br = Spawn(WoodPostPf(), "подкос", root.transform); br.transform.localPosition = o;
             br.transform.localRotation = Quaternion.FromToRotation(Vector3.down, new Vector3(-1f, -1f, 0f).normalized);
+            // ПЕРИЛА по внешнему краю (автор 2026-12-05: «поставь перила» — бот срывался с висящей части тропы шириной 0.6 м):
+            // поручень на RailH над досками на двух стойках, из того же бруса. Твёрдые: коробка от досок до поручня — тело за край
+            // не съезжает. Стоят со стороны +X; с какой стороны обрыв у конкретной секции — ставит RefitSupports.
+            var rail = new GameObject("перила").transform; rail.SetParent(root.transform, false); rail.localPosition = new Vector3(RailX, 0f, 0f);
+            // Твёрдое — по форме, не сплошной стенкой (сплошная коробка 26 см заслоняла курсор: рука бралась за неё, бот не проходил
+            // и первой секции): отбойная доска 9 см у настила (тело за край не съезжает), две стойки и поручень.
+            float RL = PlankL + 0.04f;
+            void RailBox(Vector3 c, Vector3 size) { var b = rail.gameObject.AddComponent<BoxCollider>(); b.center = c; b.size = size; }
+            RailBox(new Vector3(0f, 0.02f + 0.045f, 0f), new Vector3(0.03f, 0.09f, RL));
+            RailBox(new Vector3(0f, 0.02f + RailH - 0.02f, 0f), new Vector3(0.042f, 0.042f, RL));
+            foreach (float z in new[] { -0.2f, 0.2f }) RailBox(new Vector3(0f, 0.02f + RailH * 0.5f, z), new Vector3(0.042f, RailH, 0.042f));
+            var toe = Spawn(WoodPostPf(), "отбойная доска", rail); toe.transform.localPosition = new Vector3(0f, 0.02f + 0.045f, -RL * 0.5f);
+            toe.transform.localRotation = Quaternion.FromToRotation(Vector3.down, Vector3.forward); toe.transform.localScale = new Vector3(0.4f, RL, 1.3f);            foreach (float z in new[] { -0.2f, 0.2f })
+            {
+                var st = Spawn(WoodPostPf(), "стойка перил", rail); st.transform.localPosition = new Vector3(0f, 0.02f + RailH, z);
+                st.transform.localRotation = Quaternion.identity; st.transform.localScale = new Vector3(0.6f, RailH + 0.06f, 0.6f);
+            }
+            var bar = Spawn(WoodPostPf(), "поручень", rail); bar.transform.localPosition = new Vector3(0f, 0.02f + RailH - 0.02f, -(PlankL + 0.04f) * 0.5f);
+            bar.transform.localRotation = Quaternion.FromToRotation(Vector3.down, Vector3.forward); bar.transform.localScale = new Vector3(0.6f, PlankL + 0.04f, 0.6f);
             return root;
         });
         /// <summary>Деревянная стойка 1 м (ноль — верх); длина — растяжение экземпляра по Y. Стойки и подкосы тропы.</summary>
@@ -451,15 +470,35 @@ namespace Fortress.EditorTools
         // до щита 0.6 × 0.5 м; внутренний край уходит в склон, внешний висит над обрывом. Опор и канатов пока нет.
         public const string PlanksRoot = "Гора: тропа из досок", PlankSupportsRoot = "Гора: опоры тропы";
         const string PlankPrefab = "Assets/Kits/Prefabs/Village/Floor_WoodDark.prefab";
-        const float PlankW = 0.6f, PlankL = 0.5f, PlankT = 0.04f, PlankGrade = 12f, PlankOut = 0.15f;
+        const float PlankW = 0.6f, PlankL = 0.5f, PlankT = 0.04f, PlankGrade = 12f, PlankOut = 0.15f, RailH = 0.26f, RailX = 0.275f;
         const int PlankCount = 16, RampCount = 0;     // настил-заезд не подошёл: земля у торца выше тропы, под щитами снова пустота — см. SculptTrailHead
         static readonly Vector2 PlankStart = new Vector2(0f, 25.3f);
 
         [MenuItem("Fortress/Mountain/Lay Plank Walkway (первая тропа)")]
         public static void LayPlanksMenu() { Debug.Log(LayPlanks()); }
+        [MenuItem("Fortress/Mountain/Lay Plank Walkway ЗАНОВО по рельефу (сдвинет тропу!)")]
+        public static void LayPlanksAnewMenu() { Debug.Log(LayPlanks(true)); }
 
-        public static string LayPlanks()
+        /// <summary>Секции уже стоящей тропы пересобрать из префаба НА ТЕХ ЖЕ МЕСТАХ (место, поворот, длина щита — прежние).
+        /// Тропу нельзя пересчитывать от рельефа всякий раз: рельеф под её началом подсыпан под саму тропу, и пересчёт
+        /// поднимает её (замер: +0.17 м, стык с подъёмником расходится).</summary>
+        static string RelaySections(Transform root)
         {
+            var keep = new System.Collections.Generic.List<(string name, Vector3 pos, Quaternion rot, float len)>();
+            foreach (Transform sec in root) { var sh = sec.Find("щит"); if (sh) keep.Add((sec.name, sec.position, sec.rotation, sh.localScale.z)); }
+            for (int k = root.childCount - 1; k >= 0; k--) Object.DestroyImmediate(root.GetChild(k).gameObject);
+            foreach (var s in keep)
+            {
+                var sec = Spawn(SectionPf(), s.name, root).transform; sec.SetPositionAndRotation(s.pos, s.rot);
+                sec.Find("щит").localScale = new Vector3(1f, 1f, s.len);
+            }
+            EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+            return $"[Mountain] тропа пересобрана на месте: {keep.Count} секций; " + RefitSupports();
+        }
+
+        public static string LayPlanks(bool anew = false)
+        {
+            { var have = GameObject.Find(PlanksRoot); if (have && have.transform.childCount > 0 && !anew) return RelaySections(have.transform); }
             var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
             var td = terrain.terrainData; Vector3 org = terrain.transform.position;
             var pf = AssetDatabase.LoadAssetAtPath<GameObject>(PlankPrefab); if (!pf) return "[Mountain] нет модели " + PlankPrefab;
@@ -615,13 +654,15 @@ namespace Fortress.EditorTools
             for (int i = 0; i < n; i++)
             {
                 Transform sec = root.transform.GetChild(i), shield = sec.Find("щит"); if (!shield) continue;
-                Transform post = sec.Find("стойка"), brace = sec.Find("подкос");
+                Transform post = sec.Find("стойка"), brace = sec.Find("подкос"), rail = sec.Find("перила");
                 // добавленное сверх префаба (опоры конца тропы) — убрать, поставится заново
-                for (int k = sec.childCount - 1; k >= 0; k--) { var c = sec.GetChild(k); if (c != shield && c != post && c != brace) Object.DestroyImmediate(c.gameObject); }
+                for (int k = sec.childCount - 1; k >= 0; k--) { var c = sec.GetChild(k); if (c != shield && c != post && c != brace && c != rail) Object.DestroyImmediate(c.gameObject); }
                 float half = PlankL * 0.5f * shield.localScale.z;
                 Vector3 nrm = td.GetInterpolatedNormal((sec.position.x - org.x) / td.size.x, (sec.position.z - org.z) / td.size.z);
-                Vector3 down = new Vector3(nrm.x, 0f, nrm.z), side = sec.right; side.y = 0f; side.Normalize();
+                // «вниз по склону» — от вершины (не по местной нормали: у подсыпанного начала тропы она смотрит куда попало)
+                Vector3 down = new Vector3(sec.position.x - OldPeakW.x, 0f, sec.position.z - OldPeakW.y).normalized, side = sec.right; side.y = 0f; side.Normalize();
                 if (Vector3.Dot(side, down) < 0f) side = -side;                                  // внешний край — тот, что ниже по склону
+                if (rail) rail.localPosition = new Vector3(Vector3.Dot(side, sec.right) >= 0f ? RailX : -RailX, 0f, 0f);   // перила — со стороны обрыва
                 // брус из префаба секции ставится на место; не нужен — выключается; сверх префаба — добавляется
                 void Stick(Transform tr, string nm, bool need, Vector3 top, Vector3 dir, float length)
                 {
