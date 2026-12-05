@@ -19,6 +19,8 @@ namespace Fortress.Platformer
         public Collider handle;                    // ручка рычага (едет с площадкой)
         public Transform leverVisual;              // модель рычага: наклонена в сторону хода
         public float leverTilt = 28f, pullToSwitch = 0.05f;
+        [Tooltip("Радиосигнал робота (автор 2026-12-05: «пускай он радиосигналом управляет»): E — вверх, Q — вниз, если герой ближе этого, м.")]
+        public float radioRange = 25f;
 
         /// <summary>+1 — едет / стоит наверху, −1 — едет / стоит внизу.</summary>
         public int Dir { get; private set; } = -1;
@@ -64,6 +66,39 @@ namespace Fortress.Platformer
             return path[path.Length - 1];
         }
 
+        /// <summary>Герой в зоне радиосигнала этого подъёмника.</summary>
+        public bool InRadio
+        {
+            get { var h = Arm2Hero.Live; return h && h.body && h.body.Rb && Vector3.Distance(h.body.Rb.position, rb.position) < radioRange; }
+        }
+
+        /// <summary>Радиосигнал с направлением (автор 2026-12-05: «просто дай удалённый радиосигнал — с направлением, через кнопки»):
+        /// up — ехать вверх, иначе вниз. Работает издалека: вызвать уехавшую площадку или поехать, стоя на ней.</summary>
+        public bool Radio(bool up)
+        {
+            if (!InRadio) return false;
+            int want = up ? 1 : -1;
+            if (Dir != want) { Dir = want; Switches++; }
+            PfRun.Say(up ? "Радио: подъёмник — вверх" : "Радио: подъёмник — вниз");
+            return true;
+        }
+
+        void Update()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb == null || Arm2Hero.Manual || Time.timeScale <= 0f) return;
+            if (kb.eKey.wasPressedThisFrame) Radio(true);
+            else if (kb.qKey.wasPressedThisFrame) Radio(false);
+        }
+
+        void OnGUI()
+        {
+            if (Arm2Hero.Manual || !InRadio) return;
+            var st = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.LowerCenter };
+            st.normal.textColor = new Color(1f, 0.82f, 0.45f);
+            string where = S < 0.02f ? "внизу" : S > 0.98f ? "наверху" : (Dir > 0 ? "едет вверх" : "едет вниз");
+            GUI.Label(new Rect(0, Screen.height - 64, Screen.width, 34), $"Радио подъёмнику:  E — вверх,  Q — вниз   ({where})", st);
+        }
         void FixedUpdate() { if (!Arm2Hero.Manual) FixedStep(Time.fixedDeltaTime); }
 
         public void FixedStep(float dt)
