@@ -1,4 +1,4 @@
-﻿using Fortress.Platformer;
+using Fortress.Platformer;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -337,23 +337,23 @@ namespace Fortress.EditorTools
             FenceModel(Kit(GatePrefab, root.transform, false), 1.95f, 2.87f, (GateW + 0.04f) / 1.95f, 0.85f / 2.87f, GateW * 0.5f);
             return root;
         });
-        /// <summary>Площадка подъёмника 0.3 м: плита с кронштейном, рычаг, ручка, подвеска; PfLift.</summary>
+        /// <summary>Площадка подъёмника LiftW м (0.6; была 0.3 — автор 05.12: «я просил увеличить всё вдвое»): плита с кронштейном, рычаг, ручка, подвеска; PfLift.</summary>
         static GameObject LiftCarPf() => Prefab("Lift_Car", () =>
         {
             var plat = new GameObject();
             plat.AddComponent<Rigidbody>().isKinematic = true;
             var lift = plat.AddComponent<PfLift>(); lift.speed = 0.66f;
             plat.AddComponent<BoxCollider>().size = new Vector3(LiftW, LiftT, LiftW);
-            var bc = plat.AddComponent<BoxCollider>(); bc.center = new Vector3(LeverPivot.x, 0f, LeverPivot.z); bc.size = new Vector3(0.12f, LiftT, 0.12f);
+            var bc = plat.AddComponent<BoxCollider>(); bc.center = new Vector3(LeverPivot.x, 0f, LeverPivot.z); bc.size = new Vector3(0.12f * LiftK, LiftT, 0.12f * LiftK);
             var pm = Part("Lift_Platform.fbx", "модель", plat.transform);
-            pm.transform.localPosition = Vector3.zero; pm.transform.localRotation = Quaternion.identity;
+            pm.transform.localPosition = Vector3.zero; pm.transform.localRotation = Quaternion.identity; pm.transform.localScale = new Vector3(LiftK, 1f, LiftK);
             if (Center(pm).x < 0f) pm.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);      // кронштейн — справа-спереди
             var vis = new GameObject("рычаг").transform; vis.SetParent(plat.transform, false); vis.localPosition = LeverPivot;
             var lm = Part("Lift_Lever.fbx", "модель", vis); lm.transform.localPosition = Vector3.zero; lm.transform.localRotation = Quaternion.identity;
             var hd = new GameObject("ручка"); hd.transform.SetParent(plat.transform, false); hd.transform.localPosition = LeverPivot + new Vector3(0f, 0.19f, 0f);
             var hb = hd.AddComponent<BoxCollider>(); hb.size = new Vector3(0.12f, 0.1f, 0.14f);
             lift.handle = hb; lift.leverVisual = vis;
-            Hanger(plat.transform, 0.3f);
+            Hanger(plat.transform, LiftW, 0.5f * LiftK);
             return plat;
         });
         static GameObject CarBody(float len, float wid)
@@ -1005,8 +1005,9 @@ namespace Fortress.EditorTools
         // Линия хода повторяет профиль склона с зазором.
         public const string LiftRoot = "Гора: подъёмник";
         const string LiftPlatformFbx = Dir + "/Lift_Platform.fbx", LiftLeverFbx = Dir + "/Lift_Lever.fbx";
-        const float LiftW = 0.3f, LiftT = 0.04f, LiftRun = 5f, DeckLen = 1.0f, DeckW = 1.2f, LiftClear = 0.45f, LiftGap = 0.15f;
-        static readonly Vector3 LeverPivot = new Vector3(0.21f, 0.05f, 0.09f);     // ось рычага в осях площадки (как в модели)
+        const float LiftW = 0.6f, LiftT = 0.04f, LiftRun = 5f, DeckLen = 1.0f, DeckW = 1.2f, LiftClear = 0.45f, LiftGap = 0.15f;
+        const float LiftK = LiftW / 0.3f;                                             // модель площадки сделана под плиту 0.3 м
+        static readonly Vector3 LeverPivot = new Vector3(0.21f * LiftK, 0.05f, 0.09f * LiftK);     // ось рычага в осях площадки (как в модели, с её растяжением)
 
         [MenuItem("Fortress/Mountain/Build Lift (подъёмник с рычагом)")]
         public static void BuildLiftMenu() { Debug.Log(BuildLift()); }
@@ -1362,6 +1363,62 @@ namespace Fortress.EditorTools
             var post = new GameObject("стойка (коллайдер)"); post.transform.SetParent(car, false);
             post.transform.localPosition = new Vector3(0f, FuniHang * 0.5f, 0.2f * width / 0.45f);
             post.AddComponent<BoxCollider>().size = new Vector3(0.03f, FuniHang, 0.03f);
+        }
+
+        /// <summary>Площадка уже стоящего подъёмника — под новый размер LiftW, БЕЗ пересборки подъёмника: тропа, верхний настил и всё,
+        /// что от него построено (зона, уступ альпиниста), остаются на местах. Концы хода сдвигаются на половину прироста: внизу —
+        /// от конца тропы, вверху — от настила (кромки площадки у стыков там же, где были). Над склоном линия хода поднимается
+        /// там, где более широкой площадке его не хватает; высота концов не меняется.</summary>
+        [MenuItem("Fortress/Mountain/Resize Lift Car (площадка под LiftW)")]
+        public static void ResizeLiftMenu() { Debug.Log(ResizeLift()); }
+        public static string ResizeLift()
+        {
+            var terrain = Terrain.activeTerrain; var root = GameObject.Find(LiftRoot); if (!root || !terrain) return "[Mountain] нет подъёмника";
+            var lift = root.GetComponentInChildren<PfLift>(); if (!lift || lift.path == null || lift.path.Length < 3) return "[Mountain] у подъёмника нет линии хода";
+            var planks = GameObject.Find(PlanksRoot); if (!planks) return "[Mountain] нет тропы";
+            float oldW = lift.GetComponent<BoxCollider>().size.x, d = (LiftW - oldW) * 0.5f;
+            if (Mathf.Abs(d) < 0.005f) return $"[Mountain] площадка подъёмника уже {oldW:F2} м";
+            Vector3 org = terrain.transform.position; float Terr(Vector3 p) => terrain.SampleHeight(p) + org.y;
+            int n = lift.path.Length; var p0 = (Vector3[])lift.path.Clone();
+            Vector3 g = p0[n - 1] - p0[0]; g.y = 0f; g.Normalize(); Vector3 across = Vector3.Cross(Vector3.up, g);
+            Transform lastSec = null; foreach (Transform c in planks.transform) if (c.Find("щит")) lastSec = c;
+            Vector3 along = (lastSec ? lastSec.forward : g); along.y = 0f; along.Normalize();
+            float clear = LiftClear + d;
+            float TerrMaxAt(Vector3 c)
+            {
+                float m = float.MinValue;
+                foreach (float u in new[] { -1f, 0f, 1f }) foreach (float w in new[] { -1f, 0f, 1f }) m = Mathf.Max(m, Terr(c + g * (u * clear) + across * (w * clear)));
+                return m;
+            }
+            var pts = new Vector3[n]; var ys = new float[n]; var req = new float[n]; float worstBefore = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                float k = i / (n - 1f); pts[i] = p0[i] + Vector3.Lerp(along * d, -g * d, k); ys[i] = p0[i].y;
+                req[i] = TerrMaxAt(pts[i]) + LiftT * 0.5f + LiftGap;
+                if (i > 0 && i < n - 1) worstBefore = Mathf.Min(worstBefore, ys[i] - req[i]);
+            }
+            float endLow = ys[0] - LiftT * 0.5f - TerrMaxAt(pts[0]), endTop = ys[n - 1] - LiftT * 0.5f - Terr(pts[n - 1]);
+            // поднять над склоном и сгладить; концы закреплены (первые и последние две точки подходят к станциям как раньше)
+            for (int it = 0; it < 60; it++)
+            {
+                var sm = (float[])ys.Clone();
+                for (int i = 1; i < n - 1; i++) sm[i] = (ys[i - 1] + ys[i] * 2f + ys[i + 1]) * 0.25f;
+                for (int i = 2; i < n - 2; i++) ys[i] = Mathf.Max(sm[i], req[i], p0[i].y);
+            }
+            float raised = 0f; for (int i = 0; i < n; i++) { raised = Mathf.Max(raised, ys[i] - p0[i].y); pts[i].y = ys[i]; }
+            float speed = lift.speed; string name = lift.name; int sib = lift.transform.GetSiblingIndex();
+            Object.DestroyImmediate(lift.gameObject);
+            RebuildPrefabs.Add("Lift_Car");
+            var plat = Spawn(LiftCarPf(), name, root.transform); plat.transform.SetSiblingIndex(sib);
+            plat.transform.SetPositionAndRotation(pts[0], Quaternion.LookRotation(g, Vector3.up));
+            var nl = plat.GetComponent<PfLift>(); nl.a = pts[0]; nl.b = pts[n - 1]; nl.path = pts; nl.speed = speed;
+            string rig = RigLift();
+            EditorSceneManager.MarkSceneDirty(root.scene);
+            var deck = root.transform.Find("верхний настил");
+            float topGap = deck ? Vector3.Dot(deck.position - pts[n - 1], g) - deck.localScale.z * DeckBaseL * 0.5f - LiftW * 0.5f : float.NaN;
+            float lowGap = lastSec ? Vector3.Dot(pts[0] - (lastSec.position + lastSec.forward * (PlankL * 0.5f * lastSec.Find("щит").localScale.z)), along) - LiftW * 0.5f : float.NaN;
+            return $"[Mountain] площадка подъёмника {oldW:F2} → {LiftW:F2} м; концы хода сдвинуты на {d:F2} м (низ — от тропы, верх — от настила); зазор у тропы {lowGap:+0.00;-0.00} м, у верхнего настила {topGap:+0.00;-0.00} м; " +
+                   $"запас над склоном по ходу был не меньше {worstBefore:+0.00;-0.00} м (нужно ≥ 0) — линия поднята не больше чем на {raised:F2} м; на нижней станции склон ниже низа площадки на {endLow:+0.00;-0.00} м, на верхней {endTop:+0.00;-0.00} м; {rig}";
         }
 
         /// <summary>Оснастка уже стоящего подъёмника: трос над линией хода, опоры, подвеска площадки (сам подъёмник не пересобирается).</summary>
