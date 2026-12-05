@@ -165,9 +165,14 @@ namespace Fortress.EditorTools
         {
             float RL = PlankL + 0.04f, barY = 0.02f + RailH - 0.02f;
             void RailBox(Vector3 c, Vector3 size) { var b = rail.gameObject.AddComponent<BoxCollider>(); b.center = c; b.size = size; }
-            // преграда для тела: отбойная доска и стойки (на объекте перил, БЕЗ зацепа)
-            RailBox(new Vector3(0f, 0.02f + 0.045f, 0f), new Vector3(0.03f, 0.09f, RL));
-            foreach (float z in new[] { -0.2f, 0.2f }) RailBox(new Vector3(0f, 0.02f + RailH * 0.5f, z), new Vector3(0.042f, RailH, 0.042f));
+            // Преграда для тела (отбойная доска и стойки) — только у перил тропы. У отдельного поручня её НЕТ, как у камней-зацепов:
+            // тело, подтянутое к поручню, упиралось в стойки, контроллер принимал это за ступень и поднимал тело «на уступ» над
+            // поручнем, а опоры там нет — падало и лезло снова (запись автора 05.12 14:34: за 6 с хвата тело мотало на ±0.4 м, круг 360°).
+            if (!handhold)
+            {
+                RailBox(new Vector3(0f, 0.02f + 0.045f, 0f), new Vector3(0.03f, 0.09f, RL));
+                foreach (float z in new[] { -0.2f, 0.2f }) RailBox(new Vector3(0f, 0.02f + RailH * 0.5f, z), new Vector3(0.042f, RailH, 0.042f));
+            }
             // Поручень: у ОТДЕЛЬНЫХ перил (ставит автор — на склоне, как поручни) — зацеп для руки; у перил секций тропы — просто
             // твёрдая перекладина. С зацепом на тропе кисть сама липла к перилам, тянула тело вбок через отбойную доску, и герой
             // срывался на первом метре (замер), без зацепа — проходит тропу по оси до конца.
@@ -201,7 +206,7 @@ namespace Fortress.EditorTools
             var hb = rail.Find("зацеп поручня");
             if (handhold)
             {
-                if (bar) { Object.DestroyImmediate(bar); changed = true; }
+                foreach (var b in rail.GetComponents<BoxCollider>()) { Object.DestroyImmediate(b); changed = true; }     // у поручня-зацепа преграды для тела нет
                 if (!hb) { HoldBar(rail); changed = true; }
             }
             else
