@@ -158,6 +158,18 @@ namespace Fortress.EditorTools
             var m = Part("Plank_Walk.fbx", "доски", root.transform); m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity;
             return AllStatic(root);
         });
+        /// <summary>Секция тропы: щит и его опоры одной единицей — стойка и подкос под началом щита (их длину и наклон под склон ставит
+        /// RefitSupports у каждого экземпляра).</summary>
+        static GameObject SectionPf() => Prefab("Plank_Section", () =>
+        {
+            var root = new GameObject();
+            var sh = Spawn(ShieldPf(), "щит", root.transform); sh.transform.localPosition = Vector3.zero; sh.transform.localRotation = Quaternion.identity;
+            Vector3 o = new Vector3(PlankW * 0.5f - 0.1f, -0.07f, -PlankL * 0.5f);
+            var post = Spawn(WoodPostPf(), "стойка", root.transform); post.transform.localPosition = o; post.transform.localRotation = Quaternion.identity;
+            var br = Spawn(WoodPostPf(), "подкос", root.transform); br.transform.localPosition = o;
+            br.transform.localRotation = Quaternion.FromToRotation(Vector3.down, new Vector3(-1f, -1f, 0f).normalized);
+            return root;
+        });
         /// <summary>Деревянная стойка 1 м (ноль — верх); длина — растяжение экземпляра по Y. Стойки и подкосы тропы.</summary>
         static GameObject WoodPostPf() => Prefab("Wood_Post", () =>
         {
@@ -165,13 +177,37 @@ namespace Fortress.EditorTools
             var m = Part("Wood_Post.fbx", "брус", root.transform); m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity;
             return AllStatic(root);
         });
-        /// <summary>Деревянный настил 1 × 0.04 × 1 м; размер — растяжение экземпляра.</summary>
+        /// <summary>Деревянный настил DeckBaseW × DeckBaseL м из тех же досок, что тропа: четыре щита 0.6 × 0.5 (автор 2026-12-05 о двух
+        /// плоских настилах: «эти два места почему остались??»). Коллайдер — ровная коробка. Другой размер — растяжение экземпляра.</summary>
+        const float DeckBaseW = 1.2f, DeckBaseL = 1.0f;
         static GameObject DeckPf() => Prefab("Plank_Deck", () =>
         {
             var root = new GameObject();
-            Kit(PlankPrefab, root.transform, true).transform.localScale = new Vector3(0.5f, 2f, 0.5f);
+            root.AddComponent<BoxCollider>().size = new Vector3(DeckBaseW, PlankT, DeckBaseL);
+            int k = 0;
+            foreach (float x in new[] { -0.3f, 0.3f }) foreach (float z in new[] { -0.25f, 0.25f })
+            {
+                var m = Part("Plank_Walk.fbx", "доски " + (++k), root.transform);
+                m.transform.localPosition = new Vector3(x, 0f, z); m.transform.localRotation = Quaternion.Euler(0f, k % 2 == 0 ? 180f : 0f, 0f);
+            }
             return AllStatic(root);
         });
+        /// <summary>Настилы, собранные из старого плоского префаба, заменить на месте настилом из досок (место, поворот, размер прежние).</summary>
+        public static string RedoDecks()
+        {
+            RebuildPrefabs.Add("Plank_Deck"); var pf = DeckPf(); int n = 0; string log = "";
+            foreach (var (rootName, name, w, l) in new[] { (LiftRoot, "верхний настил", DeckW, DeckLen), (ZoneRoot, "конечный настил", 1.0f, 0.8f) })
+            {
+                var r = GameObject.Find(rootName); var old = r ? r.transform.Find(name) : null; if (!old) { log += name + ": нет; "; continue; }
+                Vector3 pos = old.position; Quaternion rot = old.rotation; int idx = old.GetSiblingIndex(); Transform parent = old.parent;
+                Object.DestroyImmediate(old.gameObject);
+                var g = Spawn(pf, name, parent); g.transform.SetSiblingIndex(idx);
+                g.transform.SetPositionAndRotation(pos, rot); g.transform.localScale = new Vector3(w / DeckBaseW, 1f, l / DeckBaseL);
+                n++; log += $"{name} {w} × {l} м; ";
+            }
+            if (n > 0) EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+            return $"настилов из досок: {n} ({log})";
+        }
         static void FenceModel(GameObject m, float mLen, float mH, float sx, float sy, float x)
         {
             m.transform.localScale = new Vector3(sx, sy, 1f); m.transform.localPosition = new Vector3(x, -0.05f, 0f);
@@ -469,31 +505,153 @@ namespace Fortress.EditorTools
                 Vector3 a = pts[i], b = pts[i + 1], fwd = (b - a).normalized;
                 Vector3 side = Vector3.Cross(Vector3.up, fwd).normalized, up = Vector3.Cross(fwd, side);       // без крена
                 Vector3 ctr = (a + b) * 0.5f + (outs[i] + outs[i + 1]).normalized * PlankOut + Vector3.up * 0.03f;
-                var p = Spawn(ShieldPf(), $"щит настила {i + 1}", root);
-                p.transform.SetPositionAndRotation(ctr, Quaternion.LookRotation(fwd, up));
+                // секция — одна группа в иерархии: щит и его опоры внутри (автор 2026-12-05: «в иерархии объединим нормально, чтоб я мог
+                // удобно переместить»). Двигается секция — едет всё вместе; опоры под новое место подгоняет RefitSupports.
+                // Секция — ПРЕФАБ Plank_Section (автор: «да теперь их в префаб»): щит, стойка и подкос внутри.
+                var sec = Spawn(SectionPf(), $"секция тропы {i + 1}", root).transform;
+                sec.SetPositionAndRotation(ctr, Quaternion.LookRotation(fwd, up));
+                var p = sec.Find("щит").gameObject;
                 p.transform.localScale = new Vector3(1f, 1f, ((b - a).magnitude + 0.04f) / PlankL);   // щит 0.5 м → длина пролёта с нахлёстом
             }
-            // ОПОРЫ (автор 2026-12-05: «тут подпорки»): под каждым стыком щитов у внешнего края — стойка до склона (если не выше 2.5 м)
-            // и подкос от того же места вниз-внутрь к склону. Отдельный корень: последний ребёнок корня тропы — всегда последний щит.
-            var oldS = GameObject.Find(PlankSupportsRoot); if (oldS) Object.DestroyImmediate(oldS);
-            var sup = new GameObject(PlankSupportsRoot).transform; int posts = 0, braces = 0;
-            float Ground(Vector3 q) => terrain.SampleHeight(q) + org.y;
-            void Stick(string nm, Vector3 top, Vector3 dir, float length)
-            {
-                var g = Spawn(WoodPostPf(), nm, sup);
-                g.transform.SetPositionAndRotation(top, Quaternion.FromToRotation(Vector3.down, dir)); g.transform.localScale = new Vector3(1f, length, 1f);
-            }
-            for (int i = 0; i <= PlankCount; i++)
-            {
-                Vector3 outv = outs[i].normalized, o = pts[i] + outv * (PlankOut + PlankW * 0.5f - 0.1f) + Vector3.up * (0.03f - 0.07f);   // под внешней лагой
-                float drop = o.y - Ground(o);
-                if (drop > 0.05f && drop < 2.5f) { Stick($"стойка {i + 1}", o, Vector3.down, drop + 0.3f); posts++; }
-                Vector3 dir = (-outv + Vector3.down).normalized; float len = 0.05f;
-                for (; len < 3f; len += 0.03f) { Vector3 q = o + dir * len; if (q.y <= Ground(q)) break; }
-                if (len > 0.2f && len < 3f) { Stick($"подкос {i + 1}", o, dir, len + 0.15f); braces++; }
-            }
+            var oldS = GameObject.Find(PlankSupportsRoot); if (oldS) Object.DestroyImmediate(oldS);     // прежний общий корень опор
+            string sup = RefitSupports();
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
-            return $"[Mountain] опоры тропы: стоек {posts}, подкосов {braces}. тропа из досок: {PlankCount} щитов, от {pts[0]:F1} до {pts[PlankCount]:F1}, набор высоты {pts[PlankCount].y - pts[0].y:F2} м";
+            return $"[Mountain] {sup}. Тропа из досок: {PlankCount} секций, от {pts[0]:F1} до {pts[PlankCount]:F1}, набор высоты {pts[PlankCount].y - pts[0].y:F2} м";
+        }
+
+        [MenuItem("Fortress/Mountain/Refit Trail Supports (подогнать опоры под секции)")]
+        public static void RefitSupportsMenu() { Debug.Log(RefitSupports()); }
+
+        /// <summary>ОПОРЫ тропы (автор 2026-12-05: «тут подпорки»): у каждой секции, под началом её щита у внешнего (нижнего по склону)
+        /// края — стойка до склона (если не выше 2.5 м) и подкос вниз-внутрь к склону; у последней секции — ещё и под концом.
+        /// Считается от того, где секция стоит СЕЙЧАС: передвинул секции руками — запусти ещё раз, опоры встанут заново.</summary>
+        public static string RefitSupports()
+        {
+            var terrain = Terrain.activeTerrain; var root = GameObject.Find(PlanksRoot);
+            if (!terrain || !root) return "нет террейна или тропы";
+            var td = terrain.terrainData; Vector3 org = terrain.transform.position; int posts = 0, braces = 0, n = root.transform.childCount;
+            float Ground(Vector3 q) => terrain.SampleHeight(q) + org.y;
+            for (int i = 0; i < n; i++)
+            {
+                Transform sec = root.transform.GetChild(i), shield = sec.Find("щит"); if (!shield) continue;
+                Transform post = sec.Find("стойка"), brace = sec.Find("подкос");
+                // добавленное сверх префаба (опоры конца тропы) — убрать, поставится заново
+                for (int k = sec.childCount - 1; k >= 0; k--) { var c = sec.GetChild(k); if (c != shield && c != post && c != brace) Object.DestroyImmediate(c.gameObject); }
+                float half = PlankL * 0.5f * shield.localScale.z;
+                Vector3 nrm = td.GetInterpolatedNormal((sec.position.x - org.x) / td.size.x, (sec.position.z - org.z) / td.size.z);
+                Vector3 down = new Vector3(nrm.x, 0f, nrm.z), side = sec.right; side.y = 0f; side.Normalize();
+                if (Vector3.Dot(side, down) < 0f) side = -side;                                  // внешний край — тот, что ниже по склону
+                // брус из префаба секции ставится на место; не нужен — выключается; сверх префаба — добавляется
+                void Stick(Transform tr, string nm, bool need, Vector3 top, Vector3 dir, float length)
+                {
+                    if (!need) { if (tr) tr.gameObject.SetActive(false); return; }
+                    if (!tr) tr = Spawn(WoodPostPf(), nm, sec).transform;
+                    tr.gameObject.SetActive(true);
+                    tr.SetPositionAndRotation(top, Quaternion.FromToRotation(Vector3.down, dir)); tr.localScale = new Vector3(1f, length, 1f);
+                }
+                void Bent(string tag, Vector3 at, Transform p, Transform b)
+                {
+                    Vector3 o = at + side * (PlankW * 0.5f - 0.1f) + Vector3.down * 0.07f;      // под внешней лагой
+                    float drop = o.y - Ground(o); bool needPost = drop > 0.05f && drop < 2.5f;
+                    Stick(p, "стойка" + tag, needPost, o, Vector3.down, drop + 0.3f); if (needPost) posts++;
+                    Vector3 dir = (-side + Vector3.down).normalized; float len = 0.05f;
+                    for (; len < 3f; len += 0.03f) { Vector3 q = o + dir * len; if (q.y <= Ground(q)) break; }
+                    bool needBrace = len > 0.2f && len < 3f;
+                    Stick(b, "подкос" + tag, needBrace, o, dir, len + 0.15f); if (needBrace) braces++;
+                }
+                Bent("", sec.position - sec.forward * half, post, brace);
+                if (i == n - 1) Bent(" (конец)", sec.position + sec.forward * half, null, null);
+            }
+            EditorSceneManager.MarkSceneDirty(root.scene);
+            return $"опоры тропы: стоек {posts}, подкосов {braces}, по секциям";
+        }
+
+        // УСТУП АЛЬПИНИСТА (автор 2026-12-05: конечный настил зоны «не прилегает к горе — давай сделаем прямо на ней такой склон
+        // естественный, и на него положим человека»; «хватит обычной плоской возвышенности, по которой можно свободно ходить»).
+        // В конце зоны из горы выступает ровный уступ: рельеф под ним насыпан, сзади — подрезан в склон (ниша). Конечный
+        // настил ложится краем на уступ, столб из-под него убирается. Делается один раз (метка — пустой объект уступа).
+        public const string LedgeRoot = "Гора: уступ альпиниста", ClimberName = "Альпинист";
+        const string ClimberPrefab = "Assets/Characters/Assembled/Ranger_Male.prefab", ClimberPose = "Assets/Characters/Mixamo/Anim/Sleep_Laying.fbx";
+        const float LedgeAlong = 1.7f, LedgeDeep = 1.9f, LedgeEdge = 0.55f, LedgeSkirt = 1.25f, ClimberHeight = 0.85f;   // откос ≈ 51°
+
+        [MenuItem("Fortress/Mountain/Sculpt Climber Ledge (уступ альпиниста, один раз)")]
+        public static void SculptLedgeMenu() { Debug.Log(SculptLedge()); }
+
+        public static string SculptLedge()
+        {
+            var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
+            if (GameObject.Find(LedgeRoot)) return "[Mountain] уступ уже сделан — не трогаю";
+            var zone = GameObject.Find(ZoneRoot); var end = zone ? zone.transform.Find("конечный настил") : null; if (!end) return "[Mountain] нет конечного настила зоны";
+            var td = terrain.terrainData; Vector3 org = terrain.transform.position;
+            Vector3 e = end.position, gl = end.forward; gl.y = 0f; gl.Normalize();        // gl — к горе
+            // вдоль склона — прочь от зоны (от последней вагонетки)
+            Vector3 tl = Vector3.Cross(Vector3.up, gl); PfMover lastCar = null;
+            foreach (var m in zone.GetComponentsInChildren<PfMover>()) lastCar = m;
+            if (lastCar && Vector3.Dot(tl, e - lastCar.transform.position) < 0f) tl = -tl;
+            float H = e.y - 0.02f - org.y;                                             // верх уступа = низ настила (в метрах террейна)
+            Vector3 C = e + tl * (LedgeAlong - 0.1f) + gl * 0.3f;                      // ровная часть начинается под серединой настила
+            int res = td.heightmapResolution; float step = td.size.x / (res - 1), reach = Mathf.Max(LedgeAlong, LedgeDeep) + 7f;      // откос от насыпи до 5–6 м расходится далеко
+            int i0 = Mathf.Clamp(Mathf.FloorToInt((C.x - org.x - reach) / step), 0, res - 1), i1 = Mathf.Clamp(Mathf.CeilToInt((C.x - org.x + reach) / step), 0, res - 1);
+            int j0 = Mathf.Clamp(Mathf.FloorToInt((C.z - org.z - reach) / step), 0, res - 1), j1 = Mathf.Clamp(Mathf.CeilToInt((C.z - org.z + reach) / step), 0, res - 1);
+            var hs = td.GetHeights(i0, j0, i1 - i0 + 1, j1 - j0 + 1); float filled = 0f, cut = 0f;
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                {
+                    Vector3 w = new Vector3(org.x + i * step, 0f, org.z + j * step) - new Vector3(C.x, 0f, C.z);
+                    float a = Vector3.Dot(w, tl) / LedgeAlong, b = Vector3.Dot(w, gl) / LedgeDeep, r = Mathf.Sqrt(a * a + b * b);
+                    // край неровный: камень, а не циркуль
+                    float wob = 1f + 0.16f * (Mathf.PerlinNoise(w.x * 1.3f + 11f, w.z * 1.3f + 5f) - 0.5f) + 0.06f * (Mathf.PerlinNoise(w.x * 4.1f, w.z * 4.1f) - 0.5f);
+                    // Форма — отрог, а не столб (первая версия насыпала цилиндр с отвесными стенками 5 м): сверху ровная площадка,
+                    // от её края вниз — скальный откос LedgeSkirt, пока не встретит гору; сзади площадка врезана в склон.
+                    float h = hs[j - j0, i - i0] * td.size.y, top = H + 0.03f * (Mathf.PerlinNoise(w.x * 2.2f + 3f, w.z * 2.2f + 8f) - 0.5f);   // пол слегка неровный
+                    float outside = Mathf.Max(0f, r - wob) * Mathf.Min(LedgeAlong, LedgeDeep);       // метров за краем площадки
+                    float rough = 0.35f * (Mathf.PerlinNoise(w.x * 0.9f + 20f, w.z * 0.9f + 30f) - 0.5f) + 0.12f * (Mathf.PerlinNoise(w.x * 3.3f, w.z * 3.3f + 9f) - 0.5f);
+                    float skirt = top - LedgeSkirt * outside * (1f + rough) - (outside > 0f ? 0.05f : 0f);
+                    float nh = outside <= 0f ? top                                                  // площадка: насыпать или срезать до ровного
+                             : Mathf.Max(h, skirt);                                                 // откос: только насыпь, гору выше не трогает
+                    if (nh > h) filled = Mathf.Max(filled, nh - h); else cut = Mathf.Max(cut, h - nh);
+                    hs[j - j0, i - i0] = nh / td.size.y;
+                }
+            Undo.RegisterCompleteObjectUndo(td, "Sculpt Climber Ledge");
+            td.SetHeights(i0, j0, hs);
+            // настил теперь лежит на уступе — столб под ним не нужен
+            var rig = zone.transform.Find("оснастка"); var pole = rig ? rig.Find("столб конечного настила") : null; if (pole) Object.DestroyImmediate(pole.gameObject);
+            var mark = new GameObject(LedgeRoot); mark.transform.position = new Vector3(C.x, H + org.y, C.z); mark.transform.rotation = Quaternion.LookRotation(gl, Vector3.up);
+            EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(mark.scene);
+            return $"[Mountain] уступ альпиниста: ровная часть ≈ {2f * LedgeAlong:F1} × {2f * LedgeDeep:F1} м у {mark.transform.position:F1}, насыпано до {filled:F1} м, подрезано в склон до {cut:F1} м; " + RepaintSnow() + "; " + PlaceClimber();
+        }
+
+        /// <summary>Альпинист лежит на уступе (пока неподвижный: крючок и ношение — отдельный кусок). Имя объекта — «Альпинист»: по нему его находит калитка.</summary>
+        public static string PlaceClimber()
+        {
+            var terrain = Terrain.activeTerrain; var mark = GameObject.Find(LedgeRoot); if (!terrain || !mark) return "нет уступа";
+            var old = GameObject.Find(ClimberName); if (old) Object.DestroyImmediate(old);
+            var pf = AssetDatabase.LoadAssetAtPath<GameObject>(ClimberPrefab); if (!pf) return "нет модели человека " + ClimberPrefab;
+            var holder = new GameObject(ClimberName).transform; holder.SetParent(mark.transform, false);
+            Vector3 at = mark.transform.position + mark.transform.right * 0.6f + mark.transform.forward * 0.5f;
+            at.y = terrain.SampleHeight(at) + terrain.transform.position.y;
+            holder.SetPositionAndRotation(at, Quaternion.Euler(0f, mark.transform.eulerAngles.y + 70f, 0f));
+            var body = (GameObject)PrefabUtility.InstantiatePrefab(pf, holder); body.name = "тело";
+            foreach (var c in body.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            foreach (var mb in body.GetComponentsInChildren<MonoBehaviour>()) mb.enabled = false;
+            // рост под героя и поза «лежит»: кадр анимации сна, если она ложится на этот скелет; иначе — просто на спину
+            Bounds B() { var rs = body.GetComponentsInChildren<Renderer>(); var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds); return b; }
+            body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity;
+            body.transform.localScale *= ClimberHeight / Mathf.Max(0.1f, B().size.y);
+            string pose = "на спине";
+            var anim = body.GetComponentInChildren<Animator>();
+            AnimationClip clip = null; foreach (var o in AssetDatabase.LoadAllAssetsAtPath(ClimberPose)) if (o is AnimationClip ac && !ac.name.StartsWith("__preview")) clip = ac;
+            if (anim && clip) { clip.SampleAnimation(anim.gameObject, 0f); if (B().size.y < ClimberHeight * 0.6f) pose = "поза сна из анимации"; }
+            if (anim) anim.enabled = false;
+            if (B().size.y > ClimberHeight * 0.6f) body.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);     // всё ещё стоит — уложить на спину
+            var bb = B(); body.transform.position += new Vector3(at.x - bb.center.x, at.y - bb.min.y + 0.01f, at.z - bb.center.z);
+            // твёрдый: сквозь лежащего не проползти
+            bb = B(); var cc = holder.gameObject.AddComponent<BoxCollider>();
+            cc.center = holder.InverseTransformPoint(bb.center); cc.size = new Vector3(Mathf.Abs(Vector3.Dot(holder.right, bb.size)), bb.size.y, Mathf.Abs(Vector3.Dot(holder.forward, bb.size)));
+            cc.size = new Vector3(Mathf.Max(0.15f, Mathf.Min(cc.size.x, bb.size.x)), bb.size.y, Mathf.Max(0.15f, Mathf.Min(cc.size.z, bb.size.z)));
+            EditorSceneManager.MarkSceneDirty(holder.gameObject.scene);
+            return $"альпинист на уступе у {at:F1}: длина {Mathf.Max(bb.size.x, bb.size.z):F2} м, высота лёжа {bb.size.y:F2} м, {pose}";
         }
 
         // ЗАБОР С КАЛИТКОЙ вокруг старта (автор 2026-12-05, рисунок: кольцо вокруг героя, калитка со стороны от горы).
@@ -587,7 +745,8 @@ namespace Fortress.EditorTools
             if (!floor || !platFbx || !leverFbx) return "[Mountain] нет моделей подъёмника (blender/mountain/build_lift_parts.py)";
             float Terr(Vector3 p) => terrain.SampleHeight(p) + org.y;
 
-            var last = planks.transform.GetChild(planks.transform.childCount - 1);
+            var lastSec = planks.transform.GetChild(planks.transform.childCount - 1);
+            var last = lastSec.Find("щит") ?? lastSec;                                 // секция тропы → её щит
             Vector3 end = last.position + last.forward * (PlankL * 0.5f * last.localScale.z);   // конец последнего щита (префаб 0.5 м × scale.z)
             Vector3 along = last.forward; along.y = 0f; along.Normalize();
             float top = end.y + PlankT * 0.5f;                                         // верх площадки — вровень с настилом
@@ -637,7 +796,7 @@ namespace Fortress.EditorTools
             Vector3 topC = B + g * (LiftW * 0.5f + 0.02f + DeckLen * 0.5f); topC.y = B.y + LiftT * 0.5f - 0.02f;
             var land = Spawn(DeckPf(), "верхний настил", root);
             land.transform.SetPositionAndRotation(topC, Quaternion.LookRotation(g, Vector3.up));
-            land.transform.localScale = new Vector3(DeckW, 1f, DeckLen);
+            land.transform.localScale = new Vector3(DeckW / DeckBaseW, 1f, DeckLen / DeckBaseL);
 
             RigLift();
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
@@ -1093,7 +1252,7 @@ namespace Fortress.EditorTools
                     rep.Append($"\n  мостик от настила: 0.6 × {bridgeLen:F2} м, над склоном {bridgeC.y - 0.02f - Terr(bridgeC):+0.00;-0.00} м в середине");
                 }
                 var end = Spawn(DeckPf(), "конечный настил", root);
-                end.transform.SetPositionAndRotation(e, Quaternion.LookRotation(ToPeak(e), Vector3.up)); end.transform.localScale = new Vector3(1.0f, 1f, 0.8f);
+                end.transform.SetPositionAndRotation(e, Quaternion.LookRotation(ToPeak(e), Vector3.up)); end.transform.localScale = new Vector3(1.0f / DeckBaseW, 1f, 0.8f / DeckBaseL);
                 Pole("столб конечного настила", e + Vector3.down * 0.02f, terrain, rig);
                 report = rep.ToString(); pathLen = path; break;
             }
