@@ -82,6 +82,30 @@ plate = obj("Metal_Plate", [
 ])
 plate.location = (3, 0, 0)
 
+# ДЕТАЛИ ФУНИКУЛЁРА (автор 2026-12-05: «на фуникулёр модели не похожи», «линии висят в воздухе — где подпорки и крепления»).
+# Подвеска вагонетки: стойка у края плиты со стороны горы, наверху плечо к тросу и зажим на тросе. Ноль — центр плиты,
+# трос проходит на высоте HANG над ним. В Unity стойка должна быть со стороны +Z (к горе): Blender y = −0.2.
+HANG = 0.80
+hanger = obj("Funi_Hanger", [
+    (1, (0, -0.20, HANG / 2 + 0.01), (0.03, 0.03, HANG - 0.02)),     # стойка
+    (1, (0, -0.10, HANG - 0.02), (0.03, 0.23, 0.03)),                # плечо к тросу
+    (0, (0, 0, HANG), (0.12, 0.06, 0.07)),                           # зажим на тросе
+    (2, (0.045, 0, HANG + 0.045), (0.04, 0.03, 0.04)),               # ролики
+    (2, (-0.045, 0, HANG + 0.045), (0.04, 0.03, 0.04)),
+    (0, (0, -0.20, 0.035), (0.08, 0.06, 0.03)),                      # башмак стойки на плите
+])
+# Столб: 1 м, ноль — верх, тянется по высоте в Unity (опоры троса, мачта, столб вертушки)
+pole = obj("Funi_Pole", [
+    (1, (0, 0, -0.5), (0.06, 0.06, 1.0)),
+])
+# Кронштейн опоры: от верха столба (ноль) плечо 0.45 м к тросу, на конце седло троса. В Unity плечо — вдоль +Z.
+arm = obj("Funi_Arm", [
+    (0, (0, 0, 0.0), (0.10, 0.10, 0.06)),                            # оголовок столба
+    (1, (0, -0.225, 0.0), (0.035, 0.45, 0.035)),                     # плечо
+    (1, (0, -0.11, -0.10), (0.025, 0.22, 0.025)),                    # подкос (ниже плеча)
+    (0, (0, -0.45, 0.0), (0.09, 0.07, 0.07)),                        # седло троса
+])
+hanger.location = (0, 0, 0.02)
 # рендер-проверка
 world = bpy.data.worlds.new("Sky"); world.use_nodes = True
 bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
@@ -102,14 +126,15 @@ for eng in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE", "CYCLES"):
 sc.render.resolution_x, sc.render.resolution_y = 1000, 700
 lever.location = (BX, BY, T / 2 + 0.03)
 lever.rotation_euler = (math.radians(-25), 0, 0)
-loc, tgt = Vector((-0.75, -0.75, 0.55)), Vector((-0.05, -0.02, 0.05))
+pole.location = (5, 0, 0); arm.location = (5, 0, 0)
+loc, tgt = Vector((-1.3, -1.5, 1.1)), Vector((-0.05, -0.05, 0.4))
 cam.location = loc; cam.rotation_euler = (tgt - loc).to_track_quat('-Z', 'Y').to_euler()
 sc.render.filepath = os.path.join(HERE, "renders", "lift_parts.png")
 bpy.ops.render.render(write_still=True)
 lever.location = (0, 0, 0); lever.rotation_euler = (0, 0, 0)
 
-plate.location = (0, 0, 0)
-for ob in (plat, lever, plate):
+plate.location = (0, 0, 0); hanger.location = (0, 0, 0); pole.location = (0, 0, 0); arm.location = (0, 0, 0)
+for ob in (plat, lever, plate, hanger, pole, arm):
     bpy.ops.object.select_all(action='DESELECT')
     ob.select_set(True); bpy.context.view_layer.objects.active = ob
     bpy.ops.export_scene.fbx(filepath=OUT + ob.name + ".fbx", use_selection=True, apply_scale_options='FBX_SCALE_UNITS',

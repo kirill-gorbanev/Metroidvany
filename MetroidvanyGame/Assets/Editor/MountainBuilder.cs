@@ -421,7 +421,7 @@ namespace Fortress.EditorTools
             plat.transform.SetPositionAndRotation(A, Quaternion.LookRotation(g, Vector3.up));
             plat.AddComponent<Rigidbody>().isKinematic = true;
             var lift = plat.AddComponent<PfLift>(); lift.a = A; lift.b = B; lift.path = pathPts; lift.speed = 0.66f;
-            Cable("трос подъёмника", pathPts, false, root);
+
             plat.AddComponent<BoxCollider>().size = new Vector3(LiftW, LiftT, LiftW);
             var bc = plat.AddComponent<BoxCollider>(); bc.center = new Vector3(LeverPivot.x, 0f, LeverPivot.z); bc.size = new Vector3(0.12f, LiftT, 0.12f);
             var pm = (GameObject)PrefabUtility.InstantiatePrefab(platFbx, plat.transform); pm.name = "модель";
@@ -443,6 +443,7 @@ namespace Fortress.EditorTools
             land.name = "верхний настил"; land.transform.SetPositionAndRotation(topC, Quaternion.LookRotation(g, Vector3.up));
             land.transform.localScale = new Vector3(DeckW / 2f, 2f, DeckLen / 2f);
 
+            RigLift();
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
             float angle = Mathf.Atan2(rise, LiftRun) * Mathf.Rad2Deg, far = topC.y + 0.02f - Terr(topC + g * (DeckLen * 0.5f)), near = topC.y + 0.02f - Terr(topC - g * (DeckLen * 0.5f));
             return $"[Mountain] подъёмник: низ {A:F1}, верх {B:F1}, ход {lift.Length:F1} м, в среднем {angle:F0}°, подъём {rise:F1} м; нижняя станция в {shift:F2} м от линии настила; верхний настил над склоном: ближний край {near:+0.00;-0.00}, дальний {far:+0.00;-0.00} м";
@@ -554,42 +555,118 @@ namespace Fortress.EditorTools
             td.SetAlphamaps(0, 0, am); EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
             return $"[Mountain] слои перекрашены: камня {rockShare / (AR * AR) * 100f:F0} %";
         }
-        /// <summary>Трос / рельс — линия хода механизма (автор 2026-12-05: «рисуй линии через line render везде — это фуникулёры»).</summary>
+        // ---------------------------------------------------------------- ФУНИКУЛЁРЫ: трос, опоры, подвеска
+        // Автор 2026-12-05: «на фуникулёр модели не похожи; линии просто висят в воздухе — где подпорки и крепления; сами линии
+        // без текстуры». Трос идёт НАД вагонеткой на FuniHang; вагонетка висит на подвеске (стойка со стороны горы, зажим
+        // с роликами на тросе); трос лежит в сёдлах кронштейнов, кронштейны — на столбах, столбы — в склоне. Вертушка стоит
+        // на столбе. Модели — blender/mountain/build_lift_parts.py.
+        const float FuniHang = 0.80f, FuniArm = 0.45f;
+        const string FuniDir = Dir + "/";
+
+        static GameObject Part(string file, string name, Transform parent)
+        {
+            var pf = AssetDatabase.LoadAssetAtPath<GameObject>(FuniDir + file);
+            if (!pf) { Debug.LogError("[Mountain] нет модели " + file + " (blender/mountain/build_lift_parts.py)"); return new GameObject(name + " (нет модели)"); }
+            var g = (GameObject)PrefabUtility.InstantiatePrefab(pf, parent); g.name = name; return g;
+        }
+        static Vector3 Center(GameObject g)
+        {
+            var rs = g.GetComponentsInChildren<Renderer>(); if (rs.Length == 0) return g.transform.position;
+            var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds); return b.center;
+        }
+
+        /// <summary>Трос с витой текстурой между точками (мир).</summary>
         static void Cable(string name, Vector3[] pts, bool loop, Transform parent)
         {
             var go = new GameObject(name); go.transform.SetParent(parent, false);
             var lr = go.AddComponent<LineRenderer>();
             lr.useWorldSpace = true; lr.loop = loop; lr.positionCount = pts.Length; lr.SetPositions(pts);
-            lr.widthMultiplier = 0.025f; lr.numCapVertices = 2; lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            string mp = $"{MatDir}/Трос.mat";
-            var m = AssetDatabase.LoadAssetAtPath<Material>(mp);
-            if (!m)
-            {
-                m = new Material(Shader.Find("HDRP/Unlit")); m.SetColor("_UnlitColor", new Color(0.95f, 0.45f, 0.10f));
-                AssetDatabase.CreateAsset(m, mp);
+            lr.widthMultiplier = 0.035f; lr.numCapVertices = 2; lr.numCornerVertices = 2; lr.textureMode = LineTextureMode.Tile;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            string tp = FuniDir + "T_Cable.asset", mp = $"{MatDir}/Трос.mat";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
+            if (!tex)
+            {   // витой стальной трос: косые пряди, блик по середине
+                const int W = 32, H = 16; tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "T_Cable", wrapMode = TextureWrapMode.Repeat };
+                for (int y = 0; y < H; y++)
+                    for (int x = 0; x < W; x++)
+                    {
+                        float strand = Mathf.Repeat((x + y * 1.5f) / 8f, 1f), edge = Mathf.Abs(y - (H - 1) * 0.5f) / (H * 0.5f);
+                        float v = Mathf.Lerp(0.62f, 0.22f, Mathf.SmoothStep(0.55f, 0.95f, strand)) * Mathf.Lerp(1.15f, 0.55f, edge * edge);
+                        tex.SetPixel(x, y, new Color(v, v * 1.02f, v * 1.08f, 1f));
+                    }
+                tex.Apply(); AssetDatabase.CreateAsset(tex, tp);
             }
+            var m = AssetDatabase.LoadAssetAtPath<Material>(mp);
+            if (!m) { m = new Material(Shader.Find("HDRP/Unlit")); AssetDatabase.CreateAsset(m, mp); }
+            m.SetColor("_UnlitColor", Color.white); m.SetTexture("_UnlitColorMap", tex); m.SetTextureScale("_UnlitColorMap", new Vector2(2.5f, 1f)); m.mainTexture = tex;
+            EditorUtility.SetDirty(m);
             lr.sharedMaterial = m;
         }
 
-        /// <summary>Трос уже стоящему подъёмнику (без пересборки самого подъёмника).</summary>
-        public static string EnsureLiftCable()
+        /// <summary>Столб от точки top вниз до склона (и на 0.3 в него).</summary>
+        static void Pole(string name, Vector3 top, Terrain terrain, Transform parent)
         {
-            var root = GameObject.Find(LiftRoot); if (!root) return "нет подъёмника";
+            float ground = terrain.SampleHeight(top) + terrain.transform.position.y;
+            var g = Part("Funi_Pole.fbx", name, parent);
+            g.transform.SetPositionAndRotation(top, Quaternion.identity);
+            g.transform.localScale = new Vector3(1f, Mathf.Max(0.15f, top.y - ground + 0.3f), 1f);
+        }
+
+        /// <summary>Опора троса: столб сбоку от троса (side — куда от троса стоит столб, по горизонтали) и кронштейн с седлом под трос в точке at.</summary>
+        static void Pylon(string name, Vector3 at, Vector3 side, Terrain terrain, Transform parent)
+        {
+            side.y = 0f; side.Normalize();
+            Vector3 head = at + side * FuniArm;
+            Pole(name + ": столб", head, terrain, parent);
+            var arm = Part("Funi_Arm.fbx", name + ": кронштейн", parent);
+            arm.transform.SetPositionAndRotation(head, Quaternion.LookRotation(-side, Vector3.up));
+            if (Vector3.Dot(Center(arm) - head, -side) < 0f) arm.transform.rotation = Quaternion.LookRotation(side, Vector3.up);   // плечо — к тросу
+        }
+
+        /// <summary>Подвеска вагонетки: едет вместе с ней (дочерняя), стойка — со стороны wallSide (локальная ось вагонетки +Z или −Z).</summary>
+        static void Hanger(Transform car, float width, Transform parent = null)
+        {
+            var h = Part("Funi_Hanger.fbx", "подвеска", car);
+            h.transform.localPosition = Vector3.zero; h.transform.localRotation = Quaternion.identity;
+            h.transform.localScale = new Vector3(1f, 1f, width / 0.45f);                 // стойка — у края плиты
+            if (Vector3.Dot(Center(h) - car.position, car.forward) < 0f) h.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            // стойка твёрдая: рука и тело сквозь неё не проходят
+            var post = new GameObject("стойка (коллайдер)"); post.transform.SetParent(car, false);
+            post.transform.localPosition = new Vector3(0f, FuniHang * 0.5f, 0.2f * width / 0.45f);
+            post.AddComponent<BoxCollider>().size = new Vector3(0.03f, FuniHang, 0.03f);
+        }
+
+        /// <summary>Оснастка уже стоящего подъёмника: трос над линией хода, опоры, подвеска площадки (сам подъёмник не пересобирается).</summary>
+        public static string RigLift()
+        {
+            var terrain = Terrain.activeTerrain; var root = GameObject.Find(LiftRoot); if (!root || !terrain) return "нет подъёмника";
             var lift = root.GetComponentInChildren<PfLift>(); if (!lift || lift.path == null) return "у подъёмника нет линии хода";
-            var old = root.transform.Find("трос подъёмника"); if (old) Object.DestroyImmediate(old.gameObject);
-            Cable("трос подъёмника", lift.path, false, root.transform);
+            foreach (string n in new[] { "трос подъёмника", "оснастка подъёмника" }) { var o = root.transform.Find(n); if (o) Object.DestroyImmediate(o.gameObject); }
+            foreach (Transform c in lift.transform) if (c.name == "подвеска" || c.name == "стойка (коллайдер)") Object.DestroyImmediate(c.gameObject);
+            var old2 = lift.transform.Find("стойка (коллайдер)"); if (old2) Object.DestroyImmediate(old2.gameObject);
+            var rig = new GameObject("оснастка подъёмника").transform; rig.SetParent(root.transform, false);
+            int n2 = lift.path.Length; var pts = new Vector3[n2 + 2];
+            Vector3 d0 = (lift.path[1] - lift.path[0]).normalized, d1 = (lift.path[n2 - 1] - lift.path[n2 - 2]).normalized;
+            pts[0] = lift.path[0] - d0 * 0.5f + Vector3.up * FuniHang; pts[n2 + 1] = lift.path[n2 - 1] + d1 * 0.5f + Vector3.up * FuniHang;
+            for (int i = 0; i < n2; i++) pts[i + 1] = lift.path[i] + Vector3.up * FuniHang;
+            Cable("трос подъёмника", pts, false, rig);
+            Vector3 side = lift.transform.right; int k = 0;
+            for (int i = 0; i < pts.Length; i += 5) { Pylon($"опора {++k}", pts[i], side, terrain, rig); if (i + 5 >= pts.Length && i != pts.Length - 1) Pylon($"опора {++k}", pts[pts.Length - 1], side, terrain, rig); }
+            Hanger(lift.transform, 0.3f);
             EditorSceneManager.MarkSceneDirty(root.scene);
-            return "трос подъёмника: " + lift.path.Length + " точек";
+            return $"подъёмник: трос над ходом на {FuniHang} м, опор {k}, подвеска на площадке";
         }
 
         // ЗОНА БЫСТРОЙ ДИНАМИКИ (автор 2026-12-05: «двигающиеся сами собой, без управления, платформы — какая двигается,
-        // какая крутится, всё вперемешку; зона быстрой динамики из сломанных кусков подвесной дороги»). От верхнего настила
-        // подъёмника вдоль стены: кусок-челнок → кусок-вертушка → кусок-лифт → вертушка → челнок → конечный настил.
-        // Куски — тот же деревянный пол из набора, что у тропы (обломки настила, слегка перекошены). Механика — PfMover.
+        // какая крутится, всё вперемешку»; «металлические», «это фуникулёры»). От верхнего настила подъёмника вдоль склона:
+        // вагонетка-челнок → вертушка на столбе → вагонетка вверх-вниз по мачте → вертушка → челнок → конечный настил.
+        // ВСЕ стоят на ОДНОЙ линии — на общем расстоянии от склона (первая версия прижимала каждую к склону отдельно, и соседи
+        // разъезжались: автор — «здесь не перебраться»). Зазор на каждом переходе считается и печатается. Механика — PfMover.
         public const string ZoneRoot = "Гора: зона быстрой динамики";
-        const float ZoneGap = 0.1f, PieceL = 0.5f, PieceW = 0.45f, SpinL = 1.0f, SpinW = 0.36f, ZoneWallGap = 0.15f;
+        const float ZoneGap = 0.08f, PieceL = 0.5f, PieceW = 0.45f, SpinL = 1.0f, SpinW = 0.36f, ZoneWallGap = 0.15f;
 
-        [MenuItem("Fortress/Mountain/Build Dynamic Zone (обломки дороги)")]
+        [MenuItem("Fortress/Mountain/Build Dynamic Zone (фуникулёры)")]
         public static void BuildZoneMenu() { Debug.Log(BuildZone()); }
 
         public static string BuildZone()
@@ -597,123 +674,153 @@ namespace Fortress.EditorTools
             var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
             Vector3 org = terrain.transform.position;
             var deck = GameObject.Find(LiftRoot)?.transform.Find("верхний настил"); if (!deck) return "[Mountain] нет верхнего настила подъёмника — зона начинается от него";
-            var floor = AssetDatabase.LoadAssetAtPath<GameObject>(PlankPrefab); var plate = AssetDatabase.LoadAssetAtPath<GameObject>(Dir + "/Metal_Plate.fbx");
-            if (!floor || !plate) return "[Mountain] нет моделей настила / металлической плиты (blender/mountain/build_lift_parts.py)";
+            var floor = AssetDatabase.LoadAssetAtPath<GameObject>(PlankPrefab); if (!floor) return "[Mountain] нет модели настила";
             float Terr(Vector3 p) => terrain.SampleHeight(p) + org.y;
-            Vector3 g = deck.forward; g.y = 0f; g.Normalize();                       // в гору
-            Vector3 c = Vector3.Cross(Vector3.up, g);                                // вдоль стены
-            float y0 = deck.position.y + 0.02f;                                      // верх настила
+            Vector3 g = deck.forward; g.y = 0f; g.Normalize();
+            Vector3 c = Vector3.Cross(Vector3.up, g);
+            float y0 = deck.position.y + 0.02f, lowTop = y0 + 0.15f, v = 0.66f, travel = 0.8f;
             Vector3 D = deck.position;
-            var old = GameObject.Find(ZoneRoot); if (old) Object.DestroyImmediate(old);
-            var root = new GameObject(ZoneRoot).transform;
-            var rnd = new System.Random(5); float R() => (float)rnd.NextDouble();
-
-            // Зона ОГИБАЕТ скалу: наверху гора — узкий конус, прямая вдоль стены уходит мимо неё. Каждый следующий кусок ставится
-            // шагом по касательной к скале (поперёк направления на вершину) и заново прижимается к стене.
-            Vector2 peakW = BigPeakW;
-            Vector3 ToPeak(Vector3 p) => new Vector3(peakW.x - p.x, 0f, peakW.y - p.z).normalized;
+            Vector3 ToPeak(Vector3 p) => new Vector3(BigPeakW.x - p.x, 0f, BigPeakW.y - p.z).normalized;
             Vector3 Tangent(Vector3 p) { Vector3 t = Vector3.Cross(Vector3.up, ToPeak(p)); return Vector3.Dot(t, c) >= 0f ? t : -t; }
-            // центр куска у стены: q — примерное место, top — высота верха, reach — радиус куска. Стена — где склон выше верха куска
-            // на рост тела; от неё отступ, потом наружу, пока весь круг под куском не свободен.
-            Vector3 Place(Vector3 q, float top, float reach)
+            // склон на высоте нижней площадки, сглаженный вдоль хода (складки ±0.3 м не должны дёргать линию)
+            Vector3 Wall(Vector3 q)
             {
-                Vector3 gl = ToPeak(q); float t = -6f;
-                for (; t < 6f; t += 0.03f) if (Terr(q + gl * t) >= top + 0.3f) break;
-                Vector3 p = q + gl * (t - reach - ZoneWallGap); p.y = top - 0.02f;
-                for (int n = 0; n < 80; n++)
+                Vector3 gl = ToPeak(q), tl = Tangent(q); float sum = 0f; int n = 0;
+                for (float k = -0.75f; k <= 0.76f; k += 0.25f)
                 {
-                    float worst = float.MaxValue;
-                    for (int a = 0; a < 8; a++) { Vector3 w = p + Quaternion.Euler(0f, a * 45f, 0f) * Vector3.forward * (reach + 0.05f); worst = Mathf.Min(worst, p.y - 0.03f - Terr(w)); }
-                    if (worst >= 0.04f) break;
-                    p -= gl * 0.05f;
+                    Vector3 qq = q + tl * k; float t = -6f;
+                    for (; t < 6f; t += 0.03f) if (Terr(qq + gl * t) >= lowTop + 0.3f) break;
+                    sum += t; n++;
                 }
-                return p;
+                return q + gl * (sum / n);
             }
-            // кусок настила: держатель с кинематическим телом и PfMover, внутри — модель пола нужного размера, чуть перекошена
-            PfMover Piece(string name, Vector3 at, float len, float wid, float skewYaw)
+            var old = GameObject.Find(ZoneRoot); if (old) Object.DestroyImmediate(old);
+            Transform root = null; string report = ""; float extra = 0f, pathLen = 0f;
+            for (; extra < 3.01f; extra += 0.1f)
             {
-                var holder = new GameObject(name); holder.transform.SetParent(root, false);
-                holder.transform.SetPositionAndRotation(at, Quaternion.LookRotation(ToPeak(at), Vector3.up));
-                holder.AddComponent<Rigidbody>().isKinematic = true;
-                var mv = holder.AddComponent<PfMover>(); mv.travel = 0f; mv.spin = 0f;
-                holder.AddComponent<BoxCollider>().size = new Vector3(len, 0.04f, wid);
-                var m = (GameObject)PrefabUtility.InstantiatePrefab(plate, holder.transform); m.name = "плита";   // металл (автор: «металлические»)
-                m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity;
-                m.transform.localScale = new Vector3(len, 1f, wid);                    // модель 1 × 0.04 × 1: длина вдоль стены (локальная X)
-                return mv;
-            }
-            // весь ход куска свободен от скалы: если где-то по пути низ куска в склоне — весь кусок с его ходом отодвигается наружу
-            float Clearance(PfMover mv, float rad)
-            {
-                float worst = float.MaxValue; Vector3 p0 = mv.transform.position;
-                for (float k = 0f; k <= 1.001f; k += 0.125f)
-                    for (int a = 0; a < 8; a++)
+                if (root) Object.DestroyImmediate(root.gameObject);
+                root = new GameObject(ZoneRoot).transform;
+                var rep = new System.Text.StringBuilder(); float path = 0f, worstClear = float.MaxValue;
+                Vector3 Place(Vector3 q0, float top) { Vector3 p = Wall(q0) - ToPeak(q0) * (SpinL * 0.5f + ZoneWallGap + extra); p.y = top - 0.02f; return p; }
+                PfMover Car(string name, Vector3 at, float len, float wid)
+                {
+                    var holder = new GameObject(name); holder.transform.SetParent(root, false);
+                    holder.transform.SetPositionAndRotation(at, Quaternion.LookRotation(ToPeak(at), Vector3.up));
+                    holder.AddComponent<Rigidbody>().isKinematic = true;
+                    var mv = holder.AddComponent<PfMover>(); mv.travel = 0f; mv.spin = 0f;
+                    holder.AddComponent<BoxCollider>().size = new Vector3(len, 0.04f, wid);
+                    var m = Part("Metal_Plate.fbx", "плита", holder.transform);
+                    m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity; m.transform.localScale = new Vector3(len, 1f, wid);
+                    return mv;
+                }
+                float Clear(PfMover mv, float rad)
+                {
+                    float worst = float.MaxValue; Vector3 p0 = mv.transform.position;
+                    for (float k = 0f; k <= 1.001f; k += 0.125f)
+                        for (int a = 0; a < 8; a++)
+                        {
+                            Vector3 sp = p0 + mv.axis.normalized * (mv.travel * k) + Quaternion.Euler(0f, a * 45f, 0f) * Vector3.forward * rad;
+                            worst = Mathf.Min(worst, sp.y - 0.03f - Terr(sp));
+                        }
+                    return worst;
+                }
+                // переход: горизонтальный зазор между кромками и ступенька по высоте (с какой на какую)
+                void Cross(string from, Vector3 a, float ra, string to, Vector3 b, float rb)
+                {
+                    Vector3 d = b - a; d.y = 0f;
+                    rep.Append($"\n  {from} → {to}: зазор {d.magnitude - ra - rb:+0.00;-0.00} м, ступенька {b.y - a.y:+0.00;-0.00} м");
+                }
+                Vector3 q = D + c * (DeckW * 0.5f);
+                Vector3 Step(float dist) { q += Tangent(q) * dist; path += dist; return q; }
+                // следующее место РОВНО в want метрах (по горизонтали) от prev: шаг вдоль склона, прижать к линии, поправить шаг
+                Vector3 Next(Vector3 prev, float want, float top)
+                {
+                    q = prev; Step(want); Vector3 p = Place(q, top);
+                    for (int it = 0; it < 6; it++)
                     {
-                        Vector3 sp = p0 + mv.axis.normalized * (mv.travel * k) + Quaternion.Euler(0f, a * 45f, 0f) * Vector3.forward * rad;
-                        worst = Mathf.Min(worst, sp.y - 0.03f - Terr(sp));
+                        Vector3 d = p - prev; d.y = 0f; float err = Mathf.Clamp(want - d.magnitude, -0.3f, 0.3f); if (Mathf.Abs(err) < 0.004f) break;
+                        q += Tangent(q) * err; p = Place(q, top);
                     }
-                return worst;
-            }
-            void Free(PfMover mv, float rad)
-            {
-                for (int n = 0; n < 80 && Clearance(mv, rad) < 0.04f; n++) mv.transform.position -= ToPeak(mv.transform.position) * 0.05f;
-            }
-            float v = 0.66f, travel = 0.8f, path = 0f; var report = new System.Text.StringBuilder();
-            Vector3 q = D + c * (DeckW * 0.5f);                                       // боковой край настила
-            Vector3 Step(float dist) { q += Tangent(q) * dist; path += dist; return q; }
-            PfMover Shuttle(string name, float top, float phase)
-            {
-                Vector3 a = Place(Step(ZoneGap + PieceL * 0.5f), top, PieceW * 0.5f); q = a;
-                Vector3 b = Place(Step(travel), top, PieceW * 0.5f); q = b;
-                var mv = Piece(name, a, PieceL, PieceW, (R() - 0.5f) * 10f);
-                mv.axis = (b - a).normalized; mv.travel = (b - a).magnitude; mv.speed = 2f * v; mv.dwell = 0.4f; mv.phase = phase; Free(mv, PieceL * 0.5f);
-                { Vector3 o = mv.transform.position, ax = mv.axis.normalized; Cable("трос: " + name, new[] { o - ax * 0.3f, o + ax * (mv.travel + 0.3f) }, false, root); }
-                Step(PieceL * 0.5f); return mv;
-            }
-            PfMover Spinner(string name, float top, float dir, float phase)
-            {
-                Vector3 p = Place(Step(ZoneGap + SpinL * 0.5f), top, SpinL * 0.5f); q = p;
-                var mv = Piece(name, p, SpinL, SpinW, 0f); mv.spin = dir * v / (SpinL * 0.5f) * Mathf.Rad2Deg; mv.phase = phase;
-                { var ring = new Vector3[32]; for (int a = 0; a < 32; a++) ring[a] = p + Quaternion.Euler(0f, a * 11.25f, 0f) * Vector3.forward * (SpinL * 0.5f); Cable("круг: " + name, ring, true, root); }
-                Step(SpinL * 0.5f); return mv;
-            }
-            Shuttle("1 челнок вдоль стены", y0 + 0.15f, 0f);
-            Spinner("2 вертушка", y0 + 0.3f, 1f, 0f);
-            {   // 3 кусок-лифт: вверх-вниз на 1 м; место — по верхней точке хода (там стена ближе)
-                float top = y0 + 0.4f;
-                Vector3 a = Place(Step(ZoneGap + PieceL * 0.5f), top + 1.0f, PieceW * 0.5f); a.y = top - 0.02f; q = a;
-                var mv = Piece("3 кусок-лифт", a, PieceL, PieceW, (R() - 0.5f) * 10f);
-                mv.axis = Vector3.up; mv.travel = 1.0f; mv.speed = v; mv.dwell = 0.6f; mv.phase = 1.3f; Free(mv, PieceL * 0.5f);
-                { Vector3 o = mv.transform.position; Cable("трос: 3 кусок-лифт", new[] { o + Vector3.down * 0.3f, o + Vector3.up * 1.3f }, false, root); }
+                    q = p; return p;
+                }
+                // 0 → 1: край настила; площадка 1 стартует вплотную к нему
+                Vector3 deckEdge = Place(q, y0); deckEdge.y = y0 - 0.02f;
+                // 1 челнок
+                // мостик: настил подъёмника сидит в склоне, а линия площадок идёт на расстоянии от склона — между ними неподвижная плита
+                Vector3 e0 = D + c * (DeckW * 0.5f); e0.y = y0 - 0.02f; Vector3 gl0 = ToPeak(e0);
+                float off0 = Vector3.Dot(deckEdge - e0, gl0);
+                Vector3 bridgeC = e0 + c * 0.3f + gl0 * (off0 * 0.5f), bridgeEnd = deckEdge + c * 0.6f; bridgeEnd.y = y0 - 0.02f;
+                float bridgeLen = Mathf.Abs(off0) + 0.6f;
+                Vector3 a1 = Next(bridgeEnd, ZoneGap + PieceL * 0.5f, y0 + 0.15f), b1 = Next(a1, travel, y0 + 0.15f);
+                var m1 = Car("1 вагонетка-челнок", a1, PieceL, PieceW); m1.axis = (b1 - a1).normalized; m1.travel = (b1 - a1).magnitude; m1.speed = 2f * v; m1.dwell = 0.4f;
                 Step(PieceL * 0.5f);
+                // 2 вертушка
+                Vector3 p2 = Next(b1, PieceL * 0.5f + ZoneGap + SpinL * 0.5f, y0 + 0.3f);
+                var m2 = Car("2 вертушка", p2, SpinL, SpinW); m2.spin = v / (SpinL * 0.5f) * Mathf.Rad2Deg; Step(SpinL * 0.5f);
+                // 3 вагонетка вверх-вниз
+                Vector3 a3 = Next(p2, SpinL * 0.5f + ZoneGap + PieceL * 0.5f, y0 + 0.4f);
+                var m3 = Car("3 вагонетка вверх-вниз", a3, PieceL, PieceW); m3.axis = Vector3.up; m3.travel = 1.0f; m3.speed = v; m3.dwell = 0.6f; m3.phase = 1.3f;
+                Step(PieceL * 0.5f);
+                // 4 вертушка
+                Vector3 p4 = Next(a3, PieceL * 0.5f + ZoneGap + SpinL * 0.5f, y0 + 1.5f);
+                var m4 = Car("4 вертушка", p4, SpinL, SpinW); m4.spin = -v / (SpinL * 0.5f) * Mathf.Rad2Deg; m4.phase = 0.7f; Step(SpinL * 0.5f);
+                // 5 челнок
+                Vector3 a5 = Next(p4, SpinL * 0.5f + ZoneGap + PieceL * 0.5f, y0 + 1.65f), b5 = Next(a5, travel, y0 + 1.65f);
+                var m5 = Car("5 вагонетка-челнок", a5, PieceL, PieceW); m5.axis = (b5 - a5).normalized; m5.travel = (b5 - a5).magnitude; m5.speed = 2f * v; m5.dwell = 0.4f; m5.phase = 0.9f;
+                Step(PieceL * 0.5f);
+                // конечный настил
+                Vector3 e = Next(b5, PieceL * 0.5f + ZoneGap + 0.5f, y0 + 1.8f);
+                foreach (var (mv, rad) in new[] { (m1, PieceL * 0.5f), (m2, SpinL * 0.5f), (m3, PieceL * 0.5f), (m4, SpinL * 0.5f), (m5, PieceL * 0.5f) }) worstClear = Mathf.Min(worstClear, Clear(mv, rad));
+                if (worstClear < 0.05f && extra < 2.95f) continue;          // где-то в склоне — всю линию дальше от склона
+
+                // переходы
+                Cross("мостик", bridgeEnd, 0f, "1", a1, PieceL * 0.5f);
+                Cross("1", b1, PieceL * 0.5f, "2", p2, SpinL * 0.5f);
+                Cross("2", p2, SpinL * 0.5f, "3 (внизу)", a3, PieceL * 0.5f);
+                Cross("3 (вверху)", a3 + Vector3.up * 1.0f, PieceL * 0.5f, "4", p4, SpinL * 0.5f);
+                Cross("4", p4, SpinL * 0.5f, "5", a5, PieceL * 0.5f);
+                Cross("5", b5, PieceL * 0.5f, "конечный настил", e, 0.5f);
+                rep.Append($"\n  линия в {SpinL * 0.5f + ZoneWallGap + extra:F2} м от склона; ни одна площадка не ниже {worstClear:+0.00;-0.00} м над склоном; настил подъёмника от линии: {Vector3.Dot(deckEdge - (D + c * (DeckW * 0.5f)), ToPeak(D)):+0.00;-0.00} м");
+
+                // ОСНАСТКА
+                var rig = new GameObject("оснастка").transform; rig.SetParent(root, false);
+                foreach (var (mv, a, b, nm) in new[] { (m1, a1, b1, "1"), (m5, a5, b5, "5") })
+                {
+                    Vector3 ax = (b - a).normalized, ca = a - ax * 0.35f + Vector3.up * FuniHang, cb = b + ax * 0.35f + Vector3.up * FuniHang;
+                    Cable($"трос {nm}", new[] { ca, cb }, false, rig);
+                    Pylon($"опора {nm}а", ca, ToPeak(ca), terrain, rig); Pylon($"опора {nm}б", cb, ToPeak(cb), terrain, rig);
+                    Hanger(mv.transform, PieceW);
+                }
+                {   // 3: мачта со стороны горы, наверху кронштейн, трос вниз к вагонетке
+                    Vector3 head = a3 + Vector3.up * (1.0f + FuniHang + 0.15f);
+                    Pylon("мачта 3", head, ToPeak(a3), terrain, rig);
+                    Cable("трос 3", new[] { head, a3 + Vector3.up * FuniHang }, false, rig);
+                    Hanger(m3.transform, PieceW);
+                }
+                foreach (var (mv, nm) in new[] { (m2, "2"), (m4, "4") })
+                {   // вертушка стоит на столбе; под плитой — втулка
+                    Vector3 topP = mv.transform.position + Vector3.down * 0.02f;
+                    Pole($"столб вертушки {nm}", topP, terrain, rig);
+                }
+                {
+                    var br = new GameObject("мостик от настила"); br.transform.SetParent(root, false);
+                    br.transform.SetPositionAndRotation(bridgeC, Quaternion.LookRotation(gl0, Vector3.up));
+                    br.AddComponent<BoxCollider>().size = new Vector3(0.6f, 0.04f, bridgeLen);
+                    var bm = Part("Metal_Plate.fbx", "плита", br.transform); bm.transform.localPosition = Vector3.zero; bm.transform.localRotation = Quaternion.identity; bm.transform.localScale = new Vector3(0.6f, 1f, bridgeLen);
+                    Pole("столб мостика", bridgeC + gl0 * (off0 * 0.4f) + Vector3.down * 0.02f, terrain, rig);
+                    rep.Append($"\n  мостик от настила: 0.6 × {bridgeLen:F2} м, над склоном {bridgeC.y - 0.02f - Terr(bridgeC):+0.00;-0.00} м в середине");
+                }
+                var end = (GameObject)PrefabUtility.InstantiatePrefab(floor, root); end.name = "конечный настил";
+                end.transform.SetPositionAndRotation(e, Quaternion.LookRotation(ToPeak(e), Vector3.up)); end.transform.localScale = new Vector3(0.5f, 2f, 0.4f);
+                Pole("столб конечного настила", e + Vector3.down * 0.02f, terrain, rig);
+                report = rep.ToString(); pathLen = path; break;
             }
-            Spinner("4 вертушка", y0 + 1.5f, -1f, 0.7f);
-            Shuttle("5 челнок вдоль стены", y0 + 1.65f, 0.9f);
-            // конечный настил — неподвижный, краем в стену
-            Vector3 e = Place(Step(ZoneGap + 0.5f), y0 + 1.8f, 0.1f);
-            var end = (GameObject)PrefabUtility.InstantiatePrefab(floor, root); end.name = "конечный настил";
-            end.transform.SetPositionAndRotation(e, Quaternion.LookRotation(ToPeak(e), Vector3.up)); end.transform.localScale = new Vector3(0.5f, 2f, 0.4f);
-            float s = path;
             // флажок-сейв на верхнем настиле подъёмника: упал — R возвращает сюда
             var marks = GameObject.Find("Гора: флажки"); var have = marks ? marks.transform.Find("Флажок: Перед зоной динамики") : null;
             if (have) Object.DestroyImmediate(have.gameObject);
             if (marks) Flag("Перед зоной динамики", new Vector3(D.x, y0, D.z) - g * 0.2f, Mathf.Atan2(c.x, c.z) * Mathf.Rad2Deg, marks.transform);
-
-            float WallDist(Vector3 p0) { Vector3 gl = ToPeak(p0); for (float t = 0f; t < 6f; t += 0.02f) if (Terr(p0 + gl * t) >= p0.y + 0.02f) return t; return 6f; }
-            // зазоры до скалы: низ каждого куска над склоном под ним
-            foreach (var mv in root.GetComponentsInChildren<PfMover>())
-            {
-                float worst = float.MaxValue; Vector3 p = mv.transform.position; float rad = mv.spin != 0f ? SpinL * 0.5f : PieceL * 0.5f;
-                for (float k = 0f; k <= 1.001f; k += 0.25f)
-                    for (int a = 0; a < 8; a++)
-                    {
-                        Vector3 sp = p + mv.axis.normalized * (mv.travel * k) + Quaternion.Euler(0f, a * 45f, 0f) * Vector3.forward * rad;
-                        worst = Mathf.Min(worst, sp.y - 0.02f - Terr(sp));
-                    }
-                report.Append($"\n  {mv.name}: над склоном не меньше {worst:+0.00;-0.00} м; до стены {WallDist(p):F2} м, верх {p.y + 0.02f - y0:+0.00} м над настилом");
-            }
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
-            return $"[Mountain] зона динамики: 5 кусков + конечный настил, по дуге вокруг скалы {s + 0.5f:F1} м, набор высоты 1.8 м (челноки 2v = {2f * v:F2} м/с, вертушки — край v, кусок-лифт v)" + report;
+            return $"[Mountain] зона динамики: 5 площадок + конечный настил, {pathLen + 0.5f:F1} м вдоль склона, набор высоты 1.8 м" + report;
         }
 
         [MenuItem("Fortress/Mountain/Build Mountain 01")]
