@@ -149,6 +149,41 @@ namespace Fortress.EditorTools
         [MenuItem("Fortress/Mountain/Scatter Grab Rocks (первый склон)")]
         public static void ScatterRocksMenu() { Debug.Log(ScatterRocks()); }
 
+        // ПРЕФАБЫ КАМНЯ-ЗАЦЕПА: Assets/Location/Mountain/Prefabs/GrabRock_Stone1…3.prefab. Внутри: «зацеп» (коробка-коллайдер +
+        // ProtoNub, верх на 5 см над поверхностью) и модель камня из набора (со своими LOD, без коллайдеров), утопленная на 3 см.
+        // Модель приведена к RockBase по наибольшему размеру; размер конкретного камня — масштаб экземпляра.
+        // Оптимизация: всё статичное (батчинг), тени только от ближнего LOD не трогаю, материалы камня — с GPU-инстансингом.
+        public const string PrefabDir = Dir + "/Prefabs";
+        const float RockBase = 0.24f;
+
+        static GameObject RockPrefab(int kind)
+        {
+            if (!AssetDatabase.IsValidFolder(PrefabDir)) AssetDatabase.CreateFolder(Dir, "Prefabs");
+            string name = "GrabRock_" + System.IO.Path.GetFileNameWithoutExtension(StonePrefabs[kind]), path = $"{PrefabDir}/{name}.prefab";
+            var have = AssetDatabase.LoadAssetAtPath<GameObject>(path); if (have) return have;
+            var stone = AssetDatabase.LoadAssetAtPath<GameObject>(StonePrefabs[kind]); if (!stone) return null;
+            var tmp = new GameObject(name);
+            var nub = new GameObject("зацеп"); nub.transform.SetParent(tmp.transform, false);
+            nub.transform.localPosition = new Vector3(0f, 0.025f, 0f); nub.transform.localScale = new Vector3(0.16f, 0.05f, 0.07f);
+            nub.AddComponent<BoxCollider>(); nub.AddComponent<Fortress.Hero.Proto.ProtoNub>();
+            var vis = (GameObject)PrefabUtility.InstantiatePrefab(stone, tmp.transform);
+            foreach (var c in vis.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            vis.transform.localPosition = Vector3.zero; vis.transform.localRotation = Quaternion.Euler(0f, 40f * kind, 0f);
+            var rs = vis.GetComponentsInChildren<Renderer>();
+            if (rs.Length > 0)
+            {
+                var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                vis.transform.localScale *= RockBase / Mathf.Max(b.size.x, b.size.y, b.size.z);
+                b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                vis.transform.position += new Vector3(0f, -0.03f, 0f) - b.center;
+                foreach (var r in rs) foreach (var m in r.sharedMaterials) if (m && !m.enableInstancing) { m.enableInstancing = true; EditorUtility.SetDirty(m); }
+            }
+            foreach (var t in tmp.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = true;
+            var saved = PrefabUtility.SaveAsPrefabAsset(tmp, path);
+            Object.DestroyImmediate(tmp);
+            return saved;
+        }
+
         /// <summary>Расставить камни-зацепы в открытой сцене Mountain01. Свой корень пересоздаёт, остальное не трогает.</summary>
         public static string ScatterRocks()
         {
@@ -175,29 +210,14 @@ namespace Fortress.EditorTools
                     Vector3 nrm = td.GetInterpolatedNormal(u, v);
                     Vector3 p = new Vector3(x, td.GetInterpolatedHeight(u, v) + org.y, zz);
                     Vector3 upSlope = Vector3.ProjectOnPlane(Vector3.forward, nrm).normalized;
-                    var rock = new GameObject($"камень-зацеп {n + 1}").transform; rock.SetParent(root, false);
+                    // камень — ПРЕФАБ (автор 2026-12-05: «ты чего префаб не сделал?»): один из трёх GrabRock_*, в сцене — только
+                    // место, поворот по склону и общий размер. Порядок случайных чисел прежний — камни встают на те же места.
+                    int kind = rnd.Next(StonePrefabs.Length); R(); float size = (0.2f + 0.08f * R()) / RockBase;
+                    var pf = RockPrefab(kind); if (!pf) return "[Mountain] не собрался префаб камня " + kind;
+                    var rock = ((GameObject)PrefabUtility.InstantiatePrefab(pf, root)).transform;
+                    rock.name = $"камень-зацеп {n + 1}";
                     rock.SetPositionAndRotation(p, Quaternion.LookRotation(upSlope, nrm));
-                    // зацеп: коробка 0.16 × 0.05 × 0.07 поперёк склона, верх на 5 см над поверхностью
-                    var nub = new GameObject("зацеп"); nub.transform.SetParent(rock, false);
-                    nub.transform.localPosition = new Vector3(0f, 0.025f, 0f); nub.transform.localScale = new Vector3(0.16f, 0.05f, 0.07f);
-                    nub.AddComponent<BoxCollider>(); nub.AddComponent<Fortress.Hero.Proto.ProtoNub>();
-                    // картинка: камень из набора, утоплен в склон, без своих коллайдеров
-                    var pf = AssetDatabase.LoadAssetAtPath<GameObject>(StonePrefabs[rnd.Next(StonePrefabs.Length)]);
-                    if (pf)
-                    {
-                        var vis = (GameObject)PrefabUtility.InstantiatePrefab(pf, rock);
-                        foreach (var c in vis.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
-                        vis.transform.localRotation = Quaternion.Euler(0f, R() * 360f, 0f); vis.transform.localPosition = Vector3.zero;
-                        var rs = vis.GetComponentsInChildren<Renderer>();
-                        if (rs.Length > 0)
-                        {
-                            var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
-                            float k = (0.2f + 0.08f * R()) / Mathf.Max(b.size.x, b.size.y, b.size.z);
-                            vis.transform.localScale *= k;
-                            b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
-                            vis.transform.position += (p - nrm * 0.03f) - b.center;
-                        }
-                    }
+                    rock.localScale = Vector3.one * size;
                     n++;
                 }
             }
