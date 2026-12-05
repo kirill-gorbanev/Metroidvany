@@ -163,12 +163,19 @@ namespace Fortress.EditorTools
         /// на любом склоне. Без него рука бралась за перила как за стенку — герой повисал и съезжал (запись автора 05.12 14:20).</summary>
         static void BuildRail(Transform rail, bool handhold)
         {
-            float RL = PlankL + 0.04f, barY = 0.02f + RailH - 0.02f;
+            // Высота отдельного поручня 0.5 м: хват за верх стенки ниже 0.4 контроллер считает ступенью и поднимает тело «на уступ»
+            // толщиной 3 см (замер: 56 кадров из 60, путь 2.3 м); выше 0.4 — только упор, без подъёма.
+            float H = handhold ? HoldWallH : RailH;
+            float RL = PlankL + 0.04f, barY = 0.02f + H - 0.02f;
             void RailBox(Vector3 c, Vector3 size) { var b = rail.gameObject.AddComponent<BoxCollider>(); b.center = c; b.size = size; }
             // Преграда для тела (отбойная доска и стойки) — только у перил тропы. У отдельного поручня её НЕТ, как у камней-зацепов:
             // тело, подтянутое к поручню, упиралось в стойки, контроллер принимал это за ступень и поднимал тело «на уступ» над
             // поручнем, а опоры там нет — падало и лезло снова (запись автора 05.12 14:34: за 6 с хвата тело мотало на ±0.4 м, круг 360°).
-            if (!handhold)
+            // Вторая запись (14:40) — без преграды: кисть на поручне в 0.26 м над склоном, тело подтягивается ПОД неё, внутрь перил,
+            // и крутится вокруг точки хвата (курс прошёл 360°). Итог: поручень — сплошная твёрдая стенка (тело в перила не входит),
+            // а зацеп — у её ОСНОВАНИЯ (HoldBar): кисть не выше опоры тела, значит контроллер не начинает подъём «на уступ».
+            if (handhold) RailBox(new Vector3(0f, (H + 0.02f) * 0.5f, 0f), new Vector3(0.03f, H + 0.02f, RL));
+            else
             {
                 RailBox(new Vector3(0f, 0.02f + 0.045f, 0f), new Vector3(0.03f, 0.09f, RL));
                 foreach (float z in new[] { -0.2f, 0.2f }) RailBox(new Vector3(0f, 0.02f + RailH * 0.5f, z), new Vector3(0.042f, RailH, 0.042f));
@@ -181,20 +188,26 @@ namespace Fortress.EditorTools
             toe.transform.localRotation = Quaternion.FromToRotation(Vector3.down, Vector3.forward); toe.transform.localScale = new Vector3(0.4f, RL, 1.3f);
             foreach (float z in new[] { -0.2f, 0.2f })
             {
-                var st = Spawn(WoodPostPf(), "стойка перил", rail); st.transform.localPosition = new Vector3(0f, 0.02f + RailH, z);
-                st.transform.localRotation = Quaternion.identity; st.transform.localScale = new Vector3(0.6f, RailH + 0.06f, 0.6f);
+                var st = Spawn(WoodPostPf(), "стойка перил", rail); st.transform.localPosition = new Vector3(0f, 0.02f + H, z);
+                st.transform.localRotation = Quaternion.identity; st.transform.localScale = new Vector3(0.6f, H + 0.06f, 0.6f);
+            }
+            if (handhold)
+            {
+                var mid = Spawn(WoodPostPf(), "средняя доска", rail); mid.transform.localPosition = new Vector3(0f, 0.02f + H * 0.5f, -RL * 0.5f);
+                mid.transform.localRotation = Quaternion.FromToRotation(Vector3.down, Vector3.forward); mid.transform.localScale = new Vector3(0.4f, RL, 1.3f);
             }
             var bar = Spawn(WoodPostPf(), "поручень", rail); bar.transform.localPosition = new Vector3(0f, barY, -RL * 0.5f);
             bar.transform.localRotation = Quaternion.FromToRotation(Vector3.down, Vector3.forward); bar.transform.localScale = new Vector3(0.6f, RL, 0.6f);
         }
         /// <summary>Зацеп — ТОЛЬКО поручень, отдельным объектом. Контроллер делает всё, что помечено зацепом, проходимым для тела
         /// («зацепы только для руки»): зацеп на перилах целиком выключал отбойную доску и стойки как преграду.</summary>
+        const float HoldWallH = 0.5f, HoldLineY = 0.03f;
         static void HoldBar(Transform rail)
         {
-            float RL = PlankL + 0.04f, barY = 0.02f + RailH - 0.02f;
-            var old = rail.Find("зацеп поручня"); if (old) return;
-            var g = new GameObject("зацеп поручня"); g.transform.SetParent(rail, false); g.transform.localPosition = new Vector3(0f, barY, 0f);
-            g.AddComponent<BoxCollider>().size = new Vector3(0.042f, 0.042f, RL);
+            float RL = PlankL + 0.04f;
+            var old = rail.Find("зацеп поручня"); if (old) Object.DestroyImmediate(old.gameObject);
+            // без своего коллайдера: коллайдеры зацепа контроллер делает проходимыми для тела, а твёрдое здесь — стенка на самих перилах
+            var g = new GameObject("зацеп поручня"); g.transform.SetParent(rail, false); g.transform.localPosition = new Vector3(0f, HoldLineY, 0f);
             var hold = g.AddComponent<Fortress.Hero.Proto.ProtoHold>(); hold.a = new Vector3(0f, 0f, -RL * 0.5f); hold.b = new Vector3(0f, 0f, RL * 0.5f);
         }
         /// <summary>Привести перила (в префабе) к виду «преграда + поручень-зацеп»: снять зацеп и коробку поручня с самих перил.</summary>
@@ -206,8 +219,9 @@ namespace Fortress.EditorTools
             var hb = rail.Find("зацеп поручня");
             if (handhold)
             {
-                foreach (var b in rail.GetComponents<BoxCollider>()) { Object.DestroyImmediate(b); changed = true; }     // у поручня-зацепа преграды для тела нет
-                if (!hb) { HoldBar(rail); changed = true; }
+                foreach (var b in rail.GetComponents<BoxCollider>()) Object.DestroyImmediate(b);
+                for (int i = rail.childCount - 1; i >= 0; i--) Object.DestroyImmediate(rail.GetChild(i).gameObject);
+                BuildRail(rail, true); changed = true;                              // отдельный поручень пересобирается целиком
             }
             else
             {
