@@ -350,6 +350,103 @@ namespace Fortress.EditorTools
             return $"[Mountain] забор: {n} секций, радиус {FenceR} м вокруг {C:F1}, проход к горе ±{FenceGapHalf}°, калитка {(hB - hA).magnitude:F2} м напротив";
         }
 
+        // ПОДЪЁМНИК в конце тропы из досок (автор 2026-12-05, рисунок: площадка с рычагом у конца настила, ход вверх по склону
+        // к верхней площадке; «рычаг переключает направление»; «метал + рычаг (не кирка)», «размер меньше втрое»).
+        // Площадка 0.3 × 0.3 м (одно место тела) и рычаг — металлические модели из Blender (blender/mountain/build_lift_parts.py):
+        // рычаг на кронштейне справа-спереди площадки, под правую руку. Верхний настил — деревянный пол из набора.
+        // Линия хода повторяет профиль склона с зазором.
+        public const string LiftRoot = "Гора: подъёмник";
+        const string LiftPlatformFbx = Dir + "/Lift_Platform.fbx", LiftLeverFbx = Dir + "/Lift_Lever.fbx";
+        const float LiftW = 0.3f, LiftT = 0.04f, LiftRun = 5f, DeckLen = 1.0f, DeckW = 1.2f, LiftClear = 0.45f, LiftGap = 0.15f;
+        static readonly Vector3 LeverPivot = new Vector3(0.21f, 0.05f, 0.09f);     // ось рычага в осях площадки (как в модели)
+
+        [MenuItem("Fortress/Mountain/Build Lift (подъёмник с рычагом)")]
+        public static void BuildLiftMenu() { Debug.Log(BuildLift()); }
+
+        public static string BuildLift()
+        {
+            var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
+            Vector3 org = terrain.transform.position;
+            var planks = GameObject.Find(PlanksRoot); if (!planks || planks.transform.childCount == 0) return "[Mountain] нет тропы из досок — подъёмник ставится в её конце";
+            var floor = AssetDatabase.LoadAssetAtPath<GameObject>(PlankPrefab);
+            var platFbx = AssetDatabase.LoadAssetAtPath<GameObject>(LiftPlatformFbx); var leverFbx = AssetDatabase.LoadAssetAtPath<GameObject>(LiftLeverFbx);
+            if (!floor || !platFbx || !leverFbx) return "[Mountain] нет моделей подъёмника (blender/mountain/build_lift_parts.py)";
+            float Terr(Vector3 p) => terrain.SampleHeight(p) + org.y;
+
+            var last = planks.transform.GetChild(planks.transform.childCount - 1);
+            Vector3 end = last.position + last.forward * last.localScale.z;            // конец последнего щита (модель 2 м × scale.z)
+            Vector3 along = last.forward; along.y = 0f; along.Normalize();
+            float top = end.y + PlankT * 0.5f;                                         // верх площадки — вровень с настилом
+            Vector3 A = end + along * (LiftW * 0.5f + 0.02f); A.y = top - LiftT * 0.5f;
+            Vector3 g = new Vector3(Peak.x + org.x - A.x, 0f, Peak.y + org.z - A.z).normalized, across = Vector3.Cross(Vector3.up, g);
+            // самое высокое место склона под площадкой и вокруг неё на LiftClear (тело и рука шире площадки)
+            float TerrMaxAt(Vector3 c)
+            {
+                float m = float.MinValue;
+                foreach (float u in new[] { -1f, 0f, 1f }) foreach (float w in new[] { -1f, 0f, 1f }) m = Mathf.Max(m, Terr(c + g * (u * LiftClear) + across * (w * LiftClear)));
+                return m;
+            }
+            // нижняя станция — от склона: площадка сдвигается наружу, пока склон вокруг неё не опустится ниже её низа;
+            // иначе на старте склон сталкивает героя с площадки (замер: слетел на первом метре)
+            float shift = 0f;
+            for (; shift < 1.5f; shift += 0.05f) if (TerrMaxAt(A - g * shift) <= top - LiftT) break;
+            A -= g * shift;
+            const int PN = 26; var ys = new float[PN]; ys[0] = A.y;
+            for (int i = 1; i < PN; i++) ys[i] = Mathf.Max(ys[i - 1], TerrMaxAt(A + g * (LiftRun * i / (PN - 1f))) + LiftT * 0.5f + LiftGap);
+            // сглаживание: на изломах линии площадка резко меняла вертикальную скорость и подбрасывала героя.
+            // Много раз «сгладить и снова поднять над склоном», в конце — чистое сглаживание и общий подъём на потерянный зазор.
+            var req = (float[])ys.Clone();
+            for (int it = 0; it < 40; it++)
+            {
+                var sm = (float[])ys.Clone();
+                for (int i = 1; i < PN - 1; i++) sm[i] = (ys[i - 1] + ys[i] * 2f + ys[i + 1]) * 0.25f;
+                for (int i = 1; i < PN; i++) ys[i] = Mathf.Max(sm[i], req[i]);
+            }
+            for (int it = 0; it < 3; it++)
+            {
+                var sm = (float[])ys.Clone();
+                for (int i = 1; i < PN - 1; i++) sm[i] = (ys[i - 1] + ys[i] * 2f + ys[i + 1]) * 0.25f;
+                ys = sm;
+            }
+            float lost = 0f; for (int i = 1; i < PN; i++) lost = Mathf.Max(lost, req[i] - ys[i]);
+            for (int i = 1; i < PN; i++) ys[i] += lost * Mathf.Min(1f, i / 4f);
+            var pathPts = new Vector3[PN];
+            for (int i = 0; i < PN; i++) { pathPts[i] = A + g * (LiftRun * i / (PN - 1f)); pathPts[i].y = ys[i]; }
+            Vector3 B = pathPts[PN - 1]; float rise = B.y - A.y;
+
+            var old = GameObject.Find(LiftRoot); if (old) Object.DestroyImmediate(old);
+            var root = new GameObject(LiftRoot).transform;
+            // площадка: коллайдеры — коробки плиты и кронштейна
+            var plat = new GameObject("площадка подъёмника"); plat.transform.SetParent(root, false);
+            plat.transform.SetPositionAndRotation(A, Quaternion.LookRotation(g, Vector3.up));
+            plat.AddComponent<Rigidbody>().isKinematic = true;
+            var lift = plat.AddComponent<PfLift>(); lift.a = A; lift.b = B; lift.path = pathPts; lift.speed = 0.66f;
+            plat.AddComponent<BoxCollider>().size = new Vector3(LiftW, LiftT, LiftW);
+            var bc = plat.AddComponent<BoxCollider>(); bc.center = new Vector3(LeverPivot.x, 0f, LeverPivot.z); bc.size = new Vector3(0.12f, LiftT, 0.12f);
+            var pm = (GameObject)PrefabUtility.InstantiatePrefab(platFbx, plat.transform); pm.name = "модель";
+            pm.transform.localPosition = Vector3.zero; pm.transform.localRotation = Quaternion.identity;
+            {   // кронштейн модели должен быть справа-спереди: если импорт FBX развернул модель — повернуть на 180°
+                var rs = pm.GetComponentsInChildren<Renderer>(); var bb = rs[0].bounds; foreach (var r in rs) bb.Encapsulate(r.bounds);
+                if (Vector3.Dot(bb.center - A, plat.transform.right) < 0f) pm.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            }
+            // рычаг: модель качается вокруг оси (PfLift.leverVisual), ручка — коробка на набалдашнике
+            var vis = new GameObject("рычаг").transform; vis.SetParent(plat.transform, false); vis.localPosition = LeverPivot;
+            var lm = (GameObject)PrefabUtility.InstantiatePrefab(leverFbx, vis); lm.name = "модель";
+            lm.transform.localPosition = Vector3.zero; lm.transform.localRotation = Quaternion.identity;
+            var hd = new GameObject("ручка"); hd.transform.SetParent(plat.transform, false); hd.transform.localPosition = LeverPivot + new Vector3(0f, 0.19f, 0f);
+            var hb = hd.AddComponent<BoxCollider>(); hb.size = new Vector3(0.12f, 0.1f, 0.14f);
+            lift.handle = hb; lift.leverVisual = vis;
+            // верхняя площадка: настил за верхней точкой хода, вровень с площадкой, дальним краем в склон
+            Vector3 topC = B + g * (LiftW * 0.5f + 0.02f + DeckLen * 0.5f); topC.y = B.y + LiftT * 0.5f - 0.02f;
+            var land = (GameObject)PrefabUtility.InstantiatePrefab(floor, root);
+            land.name = "верхний настил"; land.transform.SetPositionAndRotation(topC, Quaternion.LookRotation(g, Vector3.up));
+            land.transform.localScale = new Vector3(DeckW / 2f, 2f, DeckLen / 2f);
+
+            EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+            float angle = Mathf.Atan2(rise, LiftRun) * Mathf.Rad2Deg, far = topC.y + 0.02f - Terr(topC + g * (DeckLen * 0.5f)), near = topC.y + 0.02f - Terr(topC - g * (DeckLen * 0.5f));
+            return $"[Mountain] подъёмник: низ {A:F1}, верх {B:F1}, ход {lift.Length:F1} м, в среднем {angle:F0}°, подъём {rise:F1} м; нижняя станция в {shift:F2} м от линии настила; верхний настил над склоном: ближний край {near:+0.00;-0.00}, дальний {far:+0.00;-0.00} м";
+        }
+
         [MenuItem("Fortress/Mountain/Build Mountain 01")]
         public static void Build()
         {
