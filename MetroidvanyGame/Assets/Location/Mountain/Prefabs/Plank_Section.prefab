@@ -9,10 +9,10 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5750604528634064160}
-  - component: {fileID: 7721342343495788456}
   - component: {fileID: 6648042895504884031}
   - component: {fileID: 4325273916756294283}
   - component: {fileID: 5526269783407347846}
+  - component: {fileID: 8814331048775598188}
   m_Layer: 0
   m_Name: "\u043F\u0435\u0440\u0438\u043B\u0430"
   m_TagString: Untagged
@@ -39,7 +39,7 @@ Transform:
   - {fileID: 201877505973509835}
   m_Father: {fileID: 8239968680886544619}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!65 &7721342343495788456
+--- !u!65 &6648042895504884031
 BoxCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -60,27 +60,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.03, y: 0.09, z: 0.54}
   m_Center: {x: 0, y: 0.065, z: 0}
---- !u!65 &6648042895504884031
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4486473578708597732}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.042, y: 0.042, z: 0.54}
-  m_Center: {x: 0, y: 0.26, z: 0}
 --- !u!65 &4325273916756294283
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -123,6 +102,27 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.042, y: 0.26, z: 0.042}
   m_Center: {x: 0, y: 0.14999999, z: 0.2}
+--- !u!65 &8814331048775598188
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4486473578708597732}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.042, y: 0.042, z: 0.54}
+  m_Center: {x: 0, y: 0.26, z: 0}
 --- !u!1 &6526560036297845315
 GameObject:
   m_ObjectHideFlags: 0

@@ -158,6 +158,89 @@ namespace Fortress.EditorTools
             var m = Part("Plank_Walk.fbx", "доски", root.transform); m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity;
             return AllStatic(root);
         });
+        /// <summary>ПЕРИЛА: отбойная доска 9 см у настила, две стойки, поручень на RailH. Твёрдое — по форме (сплошная коробка-стенка
+        /// заслоняла курсор). ПОРУЧЕНЬ — настоящий зацеп для руки (ProtoHold, как перила арены героя): кисть к нему прилипает и держит
+        /// на любом склоне. Без него рука бралась за перила как за стенку — герой повисал и съезжал (запись автора 05.12 14:20).</summary>
+        static void BuildRail(Transform rail, bool handhold)
+        {
+            float RL = PlankL + 0.04f, barY = 0.02f + RailH - 0.02f;
+            void RailBox(Vector3 c, Vector3 size) { var b = rail.gameObject.AddComponent<BoxCollider>(); b.center = c; b.size = size; }
+            // преграда для тела: отбойная доска и стойки (на объекте перил, БЕЗ зацепа)
+            RailBox(new Vector3(0f, 0.02f + 0.045f, 0f), new Vector3(0.03f, 0.09f, RL));
+            foreach (float z in new[] { -0.2f, 0.2f }) RailBox(new Vector3(0f, 0.02f + RailH * 0.5f, z), new Vector3(0.042f, RailH, 0.042f));
+            // Поручень: у ОТДЕЛЬНЫХ перил (ставит автор — на склоне, как поручни) — зацеп для руки; у перил секций тропы — просто
+            // твёрдая перекладина. С зацепом на тропе кисть сама липла к перилам, тянула тело вбок через отбойную доску, и герой
+            // срывался на первом метре (замер), без зацепа — проходит тропу по оси до конца.
+            if (handhold) HoldBar(rail); else RailBox(new Vector3(0f, barY, 0f), new Vector3(0.042f, 0.042f, RL));
+            var toe = Spawn(WoodPostPf(), "отбойная доска", rail); toe.transform.localPosition = new Vector3(0f, 0.02f + 0.045f, -RL * 0.5f);
+            toe.transform.localRotation = Quaternion.FromToRotation(Vector3.down, Vector3.forward); toe.transform.localScale = new Vector3(0.4f, RL, 1.3f);
+            foreach (float z in new[] { -0.2f, 0.2f })
+            {
+                var st = Spawn(WoodPostPf(), "стойка перил", rail); st.transform.localPosition = new Vector3(0f, 0.02f + RailH, z);
+                st.transform.localRotation = Quaternion.identity; st.transform.localScale = new Vector3(0.6f, RailH + 0.06f, 0.6f);
+            }
+            var bar = Spawn(WoodPostPf(), "поручень", rail); bar.transform.localPosition = new Vector3(0f, barY, -RL * 0.5f);
+            bar.transform.localRotation = Quaternion.FromToRotation(Vector3.down, Vector3.forward); bar.transform.localScale = new Vector3(0.6f, RL, 0.6f);
+        }
+        /// <summary>Зацеп — ТОЛЬКО поручень, отдельным объектом. Контроллер делает всё, что помечено зацепом, проходимым для тела
+        /// («зацепы только для руки»): зацеп на перилах целиком выключал отбойную доску и стойки как преграду.</summary>
+        static void HoldBar(Transform rail)
+        {
+            float RL = PlankL + 0.04f, barY = 0.02f + RailH - 0.02f;
+            var old = rail.Find("зацеп поручня"); if (old) return;
+            var g = new GameObject("зацеп поручня"); g.transform.SetParent(rail, false); g.transform.localPosition = new Vector3(0f, barY, 0f);
+            g.AddComponent<BoxCollider>().size = new Vector3(0.042f, 0.042f, RL);
+            var hold = g.AddComponent<Fortress.Hero.Proto.ProtoHold>(); hold.a = new Vector3(0f, 0f, -RL * 0.5f); hold.b = new Vector3(0f, 0f, RL * 0.5f);
+        }
+        /// <summary>Привести перила (в префабе) к виду «преграда + поручень-зацеп»: снять зацеп и коробку поручня с самих перил.</summary>
+        static bool ReworkRail(Transform rail, bool handhold)
+        {
+            if (!rail) return false; float RL = PlankL + 0.04f, barY = 0.02f + RailH - 0.02f; bool changed = false;
+            var h = rail.GetComponent<Fortress.Hero.Proto.ProtoHold>(); if (h) { Object.DestroyImmediate(h); changed = true; }
+            BoxCollider bar = null; foreach (var b in rail.GetComponents<BoxCollider>()) if (Mathf.Abs(b.center.y - barY) < 0.01f && b.size.y < 0.06f) bar = b;
+            var hb = rail.Find("зацеп поручня");
+            if (handhold)
+            {
+                if (bar) { Object.DestroyImmediate(bar); changed = true; }
+                if (!hb) { HoldBar(rail); changed = true; }
+            }
+            else
+            {
+                if (hb) { Object.DestroyImmediate(hb.gameObject); changed = true; }
+                if (!bar) { var b = rail.gameObject.AddComponent<BoxCollider>(); b.center = new Vector3(0f, barY, 0f); b.size = new Vector3(0.042f, 0.042f, RL); changed = true; }
+            }
+            return changed;
+        }
+
+        /// <summary>Перила отдельной вещью — ставить где угодно (автор вынес два куска на каменный склон как поручни).</summary>
+        static GameObject RailPf() => Prefab("Trail_Rail", () => { var g = new GameObject(); BuildRail(g.transform, true); return g; });
+
+        /// <summary>Починка перил в уже стоящей сцене, НЕ трогая расстановку автора: поручню перил в префабе секции добавляется зацеп
+        /// (правка внутри префаба — снятые автором перила у секций остаются снятыми); перила, вынесенные автором отдельными
+        /// объектами, заменяются экземплярами префаба Trail_Rail на тех же местах.</summary>
+        public static string FixRails()
+        {
+            int inPrefab = 0, standalone = 0;
+            RailPf();                                                                // префаб отдельных перил есть
+            foreach (var (path, child) in new[] { ($"{PrefabDir}/Plank_Section.prefab", "перила"), ($"{PrefabDir}/Trail_Rail.prefab", "") })
+            {
+                var content = PrefabUtility.LoadPrefabContents(path);
+                if (ReworkRail(child == "" ? content.transform : content.transform.Find(child), child == "")) { PrefabUtility.SaveAsPrefabAsset(content, path); inPrefab++; }
+                PrefabUtility.UnloadPrefabContents(content);
+            }
+            var pf = RailPf();
+            foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!t || !t.name.StartsWith("перила") || PrefabUtility.IsPartOfPrefabInstance(t.gameObject) || !t.Find("поручень")) continue;
+                    var g = Spawn(pf, t.name, t.parent); g.transform.SetSiblingIndex(t.GetSiblingIndex());
+                    g.transform.SetPositionAndRotation(t.position, t.rotation); g.transform.localScale = t.localScale;
+                    Object.DestroyImmediate(t.gameObject); standalone++;
+                }
+            EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+            return $"[Mountain] перила: префабов приведено к виду «преграда + поручень-зацеп» — {inPrefab}; отдельных перил заменено префабом Trail_Rail: {standalone}";
+        }
+
         /// <summary>Секция тропы: щит и его опоры одной единицей — стойка и подкос под началом щита (их длину и наклон под склон ставит
         /// RefitSupports у каждого экземпляра).</summary>
         static GameObject SectionPf() => Prefab("Plank_Section", () =>
@@ -172,21 +255,7 @@ namespace Fortress.EditorTools
             // поручень на RailH над досками на двух стойках, из того же бруса. Твёрдые: коробка от досок до поручня — тело за край
             // не съезжает. Стоят со стороны +X; с какой стороны обрыв у конкретной секции — ставит RefitSupports.
             var rail = new GameObject("перила").transform; rail.SetParent(root.transform, false); rail.localPosition = new Vector3(RailX, 0f, 0f);
-            // Твёрдое — по форме, не сплошной стенкой (сплошная коробка 26 см заслоняла курсор: рука бралась за неё, бот не проходил
-            // и первой секции): отбойная доска 9 см у настила (тело за край не съезжает), две стойки и поручень.
-            float RL = PlankL + 0.04f;
-            void RailBox(Vector3 c, Vector3 size) { var b = rail.gameObject.AddComponent<BoxCollider>(); b.center = c; b.size = size; }
-            RailBox(new Vector3(0f, 0.02f + 0.045f, 0f), new Vector3(0.03f, 0.09f, RL));
-            RailBox(new Vector3(0f, 0.02f + RailH - 0.02f, 0f), new Vector3(0.042f, 0.042f, RL));
-            foreach (float z in new[] { -0.2f, 0.2f }) RailBox(new Vector3(0f, 0.02f + RailH * 0.5f, z), new Vector3(0.042f, RailH, 0.042f));
-            var toe = Spawn(WoodPostPf(), "отбойная доска", rail); toe.transform.localPosition = new Vector3(0f, 0.02f + 0.045f, -RL * 0.5f);
-            toe.transform.localRotation = Quaternion.FromToRotation(Vector3.down, Vector3.forward); toe.transform.localScale = new Vector3(0.4f, RL, 1.3f);            foreach (float z in new[] { -0.2f, 0.2f })
-            {
-                var st = Spawn(WoodPostPf(), "стойка перил", rail); st.transform.localPosition = new Vector3(0f, 0.02f + RailH, z);
-                st.transform.localRotation = Quaternion.identity; st.transform.localScale = new Vector3(0.6f, RailH + 0.06f, 0.6f);
-            }
-            var bar = Spawn(WoodPostPf(), "поручень", rail); bar.transform.localPosition = new Vector3(0f, 0.02f + RailH - 0.02f, -(PlankL + 0.04f) * 0.5f);
-            bar.transform.localRotation = Quaternion.FromToRotation(Vector3.down, Vector3.forward); bar.transform.localScale = new Vector3(0.6f, PlankL + 0.04f, 0.6f);
+            BuildRail(rail, false);
             return root;
         });
         /// <summary>Деревянная стойка 1 м (ноль — верх); длина — растяжение экземпляра по Y. Стойки и подкосы тропы.</summary>
@@ -484,13 +553,16 @@ namespace Fortress.EditorTools
         /// поднимает её (замер: +0.17 м, стык с подъёмником расходится).</summary>
         static string RelaySections(Transform root)
         {
-            var keep = new System.Collections.Generic.List<(string name, Vector3 pos, Quaternion rot, float len)>();
-            foreach (Transform sec in root) { var sh = sec.Find("щит"); if (sh) keep.Add((sec.name, sec.position, sec.rotation, sh.localScale.z)); }
-            for (int k = root.childCount - 1; k >= 0; k--) Object.DestroyImmediate(root.GetChild(k).gameObject);
+            // Только секции (то, в чём есть «щит»): всё остальное в корне тропы положил автор — не трогаем. Перила, которые автор
+            // снял с секции, после пересборки снова снимаются.
+            var keep = new System.Collections.Generic.List<(string name, Vector3 pos, Quaternion rot, float len, int index, bool rail)>();
+            foreach (Transform sec in root) { var sh = sec.Find("щит"); if (sh) keep.Add((sec.name, sec.position, sec.rotation, sh.localScale.z, sec.GetSiblingIndex(), sec.Find("перила") != null)); }
+            for (int k = root.childCount - 1; k >= 0; k--) if (root.GetChild(k).Find("щит")) Object.DestroyImmediate(root.GetChild(k).gameObject);
             foreach (var s in keep)
             {
-                var sec = Spawn(SectionPf(), s.name, root).transform; sec.SetPositionAndRotation(s.pos, s.rot);
+                var sec = Spawn(SectionPf(), s.name, root).transform; sec.SetSiblingIndex(s.index); sec.SetPositionAndRotation(s.pos, s.rot);
                 sec.Find("щит").localScale = new Vector3(1f, 1f, s.len);
+                if (!s.rail) { var r = sec.Find("перила"); if (r) { try { Object.DestroyImmediate(r.gameObject); } catch { r.gameObject.SetActive(false); } } }
             }
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
             return $"[Mountain] тропа пересобрана на месте: {keep.Count} секций; " + RefitSupports();
