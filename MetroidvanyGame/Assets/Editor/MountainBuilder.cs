@@ -572,7 +572,7 @@ namespace Fortress.EditorTools
         // настил ложится краем на уступ, столб из-под него убирается. Делается один раз (метка — пустой объект уступа).
         public const string LedgeRoot = "Гора: уступ альпиниста", ClimberName = "Альпинист";
         const string ClimberPrefab = "Assets/Characters/Assembled/Ranger_Male.prefab", ClimberPose = "Assets/Characters/Mixamo/Anim/Sleep_Laying.fbx";
-        const float LedgeAlong = 1.7f, LedgeDeep = 1.9f, LedgeEdge = 0.55f, LedgeSkirt = 1.25f, ClimberHeight = 0.85f;   // откос ≈ 51°
+        const float LedgeAlong = 1.7f, LedgeDeep = 1.9f, LedgeEdge = 0.55f, LedgeSkirt = 1.25f, ClimberHeight = 0.85f, ClimberMass = 12f;   // откос ≈ 51°
 
         [MenuItem("Fortress/Mountain/Sculpt Climber Ledge (уступ альпиниста, один раз)")]
         public static void SculptLedgeMenu() { Debug.Log(SculptLedge()); }
@@ -622,6 +622,64 @@ namespace Fortress.EditorTools
             return $"[Mountain] уступ альпиниста: ровная часть ≈ {2f * LedgeAlong:F1} × {2f * LedgeDeep:F1} м у {mark.transform.position:F1}, насыпано до {filled:F1} м, подрезано в склон до {cut:F1} м; " + RepaintSnow() + "; " + PlaceClimber();
         }
 
+        /// <summary>Плавная ступень: 0 при x ≤ e0, 1 при x ≥ e1.</summary>
+        static float Ramp(float e0, float e1, float x) { float u = Mathf.Clamp01((x - e0) / (e1 - e0)); return u * u * (3f - 2f * u); }
+
+        [MenuItem("Fortress/Mountain/Level Climber Ledge (выровнять площадку)")]
+        public static void LevelLedgeMenu() { Debug.Log(LevelLedge()); }
+
+        /// <summary>Выровнять площадку уступа после ручной лепки (автор 2026-12-05: «я пересобрал поверхность террейна — если сможешь
+        /// выровнять, будет удобно»). В радиусе LevelR от отметки уступа всё, что почти ровное (не круче 25–40°) и близко по высоте
+        /// к площадке (до 0.35–0.6 м), приводится к одной высоте. Откосы и склон горы не трогаются — очертания, которые вылепил
+        /// автор, остаются.</summary>
+        public static string LevelLedge()
+        {
+            const float LevelR = 4.5f;
+            var terrain = Terrain.activeTerrain; var mark = GameObject.Find(LedgeRoot); if (!terrain || !mark) return "[Mountain] нет террейна или уступа";
+            var td = terrain.terrainData; Vector3 org = terrain.transform.position, C = mark.transform.position; float H = C.y - org.y;
+            int res = td.heightmapResolution; float step = td.size.x / (res - 1);
+            int i0 = Mathf.Clamp(Mathf.FloorToInt((C.x - org.x - LevelR) / step), 1, res - 2), i1 = Mathf.Clamp(Mathf.CeilToInt((C.x - org.x + LevelR) / step), 1, res - 2);
+            int j0 = Mathf.Clamp(Mathf.FloorToInt((C.z - org.z - LevelR) / step), 1, res - 2), j1 = Mathf.Clamp(Mathf.CeilToInt((C.z - org.z + LevelR) / step), 1, res - 2);
+            var hs = td.GetHeights(i0 - 1, j0 - 1, i1 - i0 + 3, j1 - j0 + 3); var outH = (float[,])hs.Clone(); float before = 0f, area = 0f;
+            int NJ = hs.GetLength(0), NI = hs.GetLength(1); var m = new float[NJ, NI];
+            // маска: всё, что близко по высоте к площадке (до 0.5–0.9 м), в круге LevelR. Без условия по крутизне — оно давало
+            // пятнистую маску и рваную площадку с дырами (вторая версия, отменена).
+            for (int j = 0; j < NJ; j++)
+                for (int i = 0; i < NI; i++)
+                {
+                    float h = hs[j, i] * td.size.y;
+                    Vector2 w = new Vector2(org.x + (i0 - 1 + i) * step - C.x, org.z + (j0 - 1 + j) * step - C.z);
+                    m[j, i] = (1f - Ramp(0.5f, 0.9f, Mathf.Abs(h - H))) * (1f - Ramp(LevelR - 1f, LevelR, w.magnitude));
+                }
+            // растушёвка маски (≈ 0.4 м): край площадки переходит в рельеф плавно, без ступенек по сетке
+            for (int pass = 0; pass < 3; pass++)
+            {
+                var b = new float[NJ, NI]; const int R = 3;
+                for (int j = 0; j < NJ; j++)
+                    for (int i = 0; i < NI; i++)
+                    {
+                        float sum = 0f; int cnt = 0;
+                        for (int dj = -R; dj <= R; dj++) for (int di = -R; di <= R; di++)
+                        { int jj = j + dj, ii = i + di; if (jj < 0 || ii < 0 || jj >= NJ || ii >= NI) continue; sum += m[jj, ii]; cnt++; }
+                        b[j, i] = sum / cnt;
+                    }
+                m = b;
+            }
+            for (int j = 1; j < NJ - 1; j++)
+                for (int i = 1; i < NI - 1; i++)
+                {
+                    float h = hs[j, i] * td.size.y, k = Ramp(0.15f, 0.75f, m[j, i]);      // середина маски — совсем ровно
+                    if (k <= 0.001f) continue;
+                    outH[j, i] = Mathf.Lerp(h, H, k) / td.size.y; before = Mathf.Max(before, Mathf.Abs(h - H) * k); area += k * step * step;
+                }
+            // защита: выравнивание не может двигать рельеф больше чем на 0.6 м и ровнять больше круга LevelR
+            if (before > 0.95f || area > Mathf.PI * LevelR * LevelR) return $"[Mountain] выравнивание ОТМЕНЕНО: расчёт дал правку {before:F2} м на {area:F1} м² — это ошибка, рельеф не тронут";
+            Undo.RegisterCompleteObjectUndo(td, "Level Climber Ledge");
+            td.SetHeights(i0 - 1, j0 - 1, outH);
+            EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
+            return $"[Mountain] площадка выровнена на высоте {C.y:F2} м над стартом: ровного места ≈ {area:F1} м², наибольшая правка {before:F2} м";
+        }
+
         /// <summary>Альпинист лежит на уступе (пока неподвижный: крючок и ношение — отдельный кусок). Имя объекта — «Альпинист»: по нему его находит калитка.</summary>
         public static string PlaceClimber()
         {
@@ -650,6 +708,11 @@ namespace Fortress.EditorTools
             bb = B(); var cc = holder.gameObject.AddComponent<BoxCollider>();
             cc.center = holder.InverseTransformPoint(bb.center); cc.size = new Vector3(Mathf.Abs(Vector3.Dot(holder.right, bb.size)), bb.size.y, Mathf.Abs(Vector3.Dot(holder.forward, bb.size)));
             cc.size = new Vector3(Mathf.Max(0.15f, Mathf.Min(cc.size.x, bb.size.x)), bb.size.y, Mathf.Max(0.15f, Mathf.Min(cc.size.z, bb.size.z)));
+            // физическое тело и блок «на спину» (PfClimber): 12 кг при теле героя 40 кг
+            var crb = holder.gameObject.AddComponent<Rigidbody>(); crb.mass = ClimberMass; crb.interpolation = RigidbodyInterpolation.Interpolate;
+            crb.linearDamping = 0.2f; crb.angularDamping = 1.5f;
+            var pc = holder.gameObject.AddComponent<PfClimber>(); pc.longAlongX = cc.size.x >= cc.size.z;
+            pc.backSlot = new Vector3(0f, Fortress.Hero.Arm2.Arm2Body.Height * 0.5f + cc.size.y * 0.5f + 0.01f, -0.03f);
             EditorSceneManager.MarkSceneDirty(holder.gameObject.scene);
             return $"альпинист на уступе у {at:F1}: длина {Mathf.Max(bb.size.x, bb.size.z):F2} м, высота лёжа {bb.size.y:F2} м, {pose}";
         }
