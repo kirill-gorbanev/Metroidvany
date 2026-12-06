@@ -14,6 +14,11 @@ namespace Fortress.Platformer
     {
         public Vector3 axis = Vector3.forward;
         public float travel = 1f, speed = 0.3f, dwell = 3f, phase = 0f, spin = 0f;
+        /// <summary>Вертушка с остановками (автор 06.12: «время подобрать пересечения»). Если spinDwell больше нуля — поворот шагами: шаг
+        /// занимает spinMove секунд (плавно), потом вертушка СТОИТ spinDwell секунд. Шаги чередуются: spinStepA градусов, spinStepB градусов
+        /// (в сумме 360): линия площадок изгибается, и ось вертушки на стоянках по очереди смотрит на левого и на правого соседа.
+        /// Направление — по знаку spin. Ноль — крутится непрерывно со скоростью spin.</summary>
+        public float spinDwell = 0f, spinMove = 1f, spinStepA = 180f, spinStepB = 180f;
         // ХОД ПО ЗАМКНУТОЙ ЛОМАНОЙ (уровень 2, «платформы по квадрату», 2026-11-29): loop — углы в мире по порядку обхода,
         // loopSpeed — скорость на отрезке, brake — торможение на углах (Df автора: 0 — разворот без замедления, 1 — разгон и
         // торможение по косинусу на весь отрезок). Если loop задан, travel/dwell не используются. Платформы одного квадрата —
@@ -92,7 +97,14 @@ namespace Fortress.Platformer
             else s = 0.5f + 0.5f * Mathf.Cos(Mathf.PI * (u - 2f * dwell - tm) / tm);
             return origin + axis.normalized * (travel * s);
         }
-        Quaternion Rot(float time) => rot0 * Quaternion.AngleAxis(spin * time, Vector3.up);
+        Quaternion Rot(float time)
+        {
+            if (spinDwell <= 0f || Mathf.Abs(spin) < 0.001f) return rot0 * Quaternion.AngleAxis(spin * time, Vector3.up);
+            float mt = Mathf.Max(spinMove, 0.01f), h = mt + spinDwell, kf = Mathf.Floor(time / h), u = time - kf * h; int k = (int)kf;
+            float pair = spinStepA + spinStepB, start = Mathf.Floor(k * 0.5f) * pair + ((k & 1) == 1 ? spinStepA : 0f), step = (k & 1) == 0 ? spinStepA : spinStepB;
+            float a = u < mt ? step * (0.5f - 0.5f * Mathf.Cos(Mathf.PI * u / mt)) : step;
+            return rot0 * Quaternion.AngleAxis(Mathf.Sign(spin) * (start + a), Vector3.up);
+        }
 
         void FixedUpdate() { if (!Arm2Hero.Manual) FixedStep(Time.fixedDeltaTime); }
 

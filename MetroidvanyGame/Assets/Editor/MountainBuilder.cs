@@ -369,19 +369,7 @@ namespace Fortress.EditorTools
         /// <summary>Вагонетка фуникулёра 0.5 × 0.45 м с подвеской; PfMover.</summary>
         static GameObject CarPf() => Prefab("Funi_Car", () => { var g = CarBody(PieceL, PieceW); Hanger(g.transform, PieceW, PieceL); return g; });
         /// <summary>Вертушка 1.0 × 0.36 м; PfMover (spin).</summary>
-        static GameObject SpinnerPf() => Prefab("Funi_Spinner", () =>
-        {
-            // КРУГЛАЯ (автор 06.12: «как ты умудрился, чтоб оно рассинхронно было — буквально никак не перелезть»): балка 2.0 × 0.72
-            // подходила к соседям торцом два раза за оборот, остальное время между ними дыра до 0.7 м. Круг диаметром SpinL
-            // подходит к соседям одинаково при любом угле. Твёрдое — выпуклая оболочка самой модели.
-            var holder = new GameObject();
-            holder.AddComponent<Rigidbody>().isKinematic = true;
-            var mv = holder.AddComponent<PfMover>(); mv.travel = 0f; mv.spin = 0f;
-            var m = Part("Metal_Disc.fbx", "плита", holder.transform);
-            m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity; m.transform.localScale = new Vector3(SpinL, 1f, SpinL);
-            foreach (var mf in m.GetComponentsInChildren<MeshFilter>()) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; mc.convex = true; }
-            return holder;
-        });
+        static GameObject SpinnerPf() => Prefab("Funi_Spinner", () => CarBody(SpinL, SpinW));       // автор 06.12: «круг НЕ НАДО — вернуть площадку»
         /// <summary>Неподвижный металлический мостик 0.6 × 1 м; длина — растяжение экземпляра по Z.</summary>
         static GameObject BridgePf() => Prefab("Funi_Bridge", () =>
         {
@@ -460,6 +448,35 @@ namespace Fortress.EditorTools
         {
             var root = Spawn(FlagPf(), "Флажок: " + title, parent); root.transform.position = pos;
             var cp = root.GetComponent<PfCheckpoint>(); cp.title = title; cp.spawn = spawn; cp.yaw = yaw;
+        }
+
+        /// <summary>Флажок-сейв на уступе у альпиниста (автор 06.12: «на спине альпинист — нажал R и оказался далеко… сюда сохранение
+        /// поставить, и потом сохранения в обратку работают»). Возврат — на ровное место на уступе в ~1 м от альпиниста, со стороны
+        /// зоны, лицом к нему; флажок — рядом. Спуск вниз: тропа, зона и подъёмник уже имеют свои отметки, они берутся в обратном порядке.</summary>
+        [MenuItem("Fortress/Mountain/Place Ledge Flag (сейв у альпиниста)")]
+        public static void LedgeFlagMenu() { Debug.Log(LedgeFlag()); }
+        public static string LedgeFlag()
+        {
+            var terrain = Terrain.activeTerrain; var marks = GameObject.Find("Гора: флажки"); var zone = GameObject.Find(ZoneRoot);
+            var cl = GameObject.Find(LedgeRoot)?.transform.Find(ClimberName); var end = zone ? zone.transform.Find("конечный настил") : null;
+            if (!terrain || !marks || !cl || !end) return "[Mountain] нет уступа, альпиниста, конечного настила или группы флажков";
+            var staleFlag = marks.transform.Find("Флажок: Уступ альпиниста"); if (staleFlag) Object.DestroyImmediate(staleFlag.gameObject);    // иначе его же коллайдер «поднимал» землю
+            Vector3 cpos = cl.position; Vector3 toDeck = end.position - cpos; toDeck.y = 0f; toDeck.Normalize();
+            Vector3 side = Vector3.Cross(Vector3.up, toDeck);
+            float Ground(Vector3 q)
+            {
+                float best = terrain.SampleHeight(q) + terrain.transform.position.y;
+                foreach (var h in Physics.RaycastAll(new Vector3(q.x, cpos.y + 3f, q.z), Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore))
+                    if (!h.collider.transform.IsChildOf(cl)) best = Mathf.Max(best, h.point.y);
+                return best;
+            }
+            Vector3 spawn = cpos + toDeck * 0.6f; spawn.y = Ground(spawn);
+            Vector3 pos = spawn + side * 0.5f; pos.y = Ground(pos);
+            float yaw = Mathf.Atan2(-toDeck.x, -toDeck.z) * Mathf.Rad2Deg;
+            const string title = "Уступ альпиниста";
+            FlagAt(title, pos, spawn, yaw, marks.transform);
+            EditorSceneManager.MarkSceneDirty(marks.scene);
+            return $"[Mountain] флажок «{title}»: стоит {pos:F2}, возврат {spawn:F2} лицом к альпинисту (курс {yaw:F0}°), от альпиниста {(spawn - cpos).magnitude:F2} м (крюк берёт в 0.75 м), ровность: перепад высот флажок-возврат {pos.y - spawn.y:+0.00;-0.00} м";
         }
 
         /// <summary>Флажок-сейв у начала тропы из досок (автор 06.12, снимок нижнего конца тропы: «сюда тоже сохранение поставить»).
@@ -1479,7 +1496,7 @@ namespace Fortress.EditorTools
         public const string ZoneRoot = "Гора: зона быстрой динамики";
         /// <summary>Разовая подсказка сборке зоны: где внутренняя кромка конечного настила (если настила в сцене нет или он сдвинут).</summary>
         public static Vector3? ZoneEndInner;
-        const float ZoneDwell = 7f, ZoneSpin = 24f;        // стоянка у края, с; вращение вертушки, °/с (край идёт 0.42 м/с)
+        const float ZoneDwell = 3f;        // стоянка челнока и вагонетки у края, с
         const float ZoneGap = 0.08f, PieceL = 1.0f, PieceW = 0.9f, SpinL = 2.0f, SpinW = 0.72f, ZoneWallGap = 0.15f;
 
         [MenuItem("Fortress/Mountain/Build Dynamic Zone (фуникулёры)")]
@@ -1575,16 +1592,27 @@ namespace Fortress.EditorTools
                 // не помещаются (нужно 8 м без хода, есть 6) — осталось три: челнок → вертушка → вверх-вниз.
                 float rise = 1.25f;
                 Vector3 a1 = Next(bridgeEnd, ZoneGap + PieceL * 0.5f, y0 + 0.15f), b1 = Next(a1, travel, y0 + 0.15f);
-                var m1 = Car("1 вагонетка-челнок", a1, PieceL, PieceW); // Стоянка у каждого края — ZoneDwell секунд: ползком на соседнюю площадку нужно 3–4 жеста (6–7 с), а челнок стоял 0.4 с,
-                // вверх-вниз — 0.6 с: перелезть было нельзя, только угадать. Скорость челнока — v, как у остальных.
-                m1.axis = (b1 - a1).normalized; m1.travel = (b1 - a1).magnitude; m1.speed = v; m1.dwell = ZoneDwell;
+                var m1 = Car("1 вагонетка-челнок", a1, PieceL, PieceW); // СИНХРОННО (автор 06.12: «долго ждать… круг НЕ НАДО — вернуть площадку — просто время подобрать пересечения»).
+                // У всех трёх один период T. Челнок стоит у вертушки ZoneDwell секунд — в середине этой стоянки вертушка стоит
+                // торцами вдоль линии (к челноку и к вагонетке 3), и вагонетка 3 в это же время стоит внизу. Вертушка делает
+                // пол-оборота за T: торец, на который герой перелез с челнока, к следующей стоянке приходит к вагонетке 3.
+                m1.axis = (b1 - a1).normalized; m1.travel = (b1 - a1).magnitude; m1.speed = 2f * v; m1.dwell = ZoneDwell;
+                float tm1 = m1.travel * Mathf.PI / (2f * m1.speed), period = 2f * (tm1 + ZoneDwell);
                 Step(PieceL * 0.5f);
                 // 2 вертушка
                 Vector3 p2 = Next(b1, PieceL * 0.5f + ZoneGap + SpinL * 0.5f, y0 + 0.3f);
-                var m2 = Car("2 вертушка", p2, SpinL, SpinW); m2.spin = ZoneSpin; Step(SpinL * 0.5f);
+                var m2 = Car("2 вертушка", p2, SpinL, SpinW); m2.spin = 1f; m2.spinDwell = ZoneDwell; m2.spinMove = tm1; m2.phase = tm1;     // ориентация и шаги — ниже, когда известна вагонетка 3 Step(SpinL * 0.5f);
                 // 3 вагонетка вверх-вниз
                 Vector3 a3 = Next(p2, SpinL * 0.5f + ZoneGap + PieceL * 0.5f, y0 + 0.45f);
-                var m3 = Car("3 вагонетка вверх-вниз", a3, PieceL, PieceW); m3.axis = Vector3.up; m3.travel = rise; m3.speed = v; m3.dwell = ZoneDwell; m3.phase = 1.3f;
+                var m3 = Car("3 вагонетка вверх-вниз", a3, PieceL, PieceW); m3.axis = Vector3.up; m3.travel = rise; m3.dwell = ZoneDwell; m3.speed = rise * Mathf.PI / (2f * tm1); m3.phase = 0f;       // тот же период; внизу — когда вертушка смотрит на неё
+                {   // ВЕРТУШКА: линия площадок изгибается, и ось балки на стоянках по очереди смотрит на челнок и на вагонетку 3 (иначе зазор до 0.28 м).
+                    // Стоянка А (ось на челнок) — пока челнок у неё; шаг на 180° + изгиб — и ось смотрит на вагонетку 3, пока она внизу; шаг на 180° − изгиб — обратно.
+                    Vector3 u1 = p2 - b1; u1.y = 0f; u1.Normalize(); Vector3 u2 = a3 - p2; u2.y = 0f; u2.Normalize();
+                    float bend = Vector3.SignedAngle(u1, u2, Vector3.up);
+                    m2.transform.rotation = Quaternion.LookRotation(Vector3.Cross(u1, Vector3.up), Vector3.up);
+                    m2.spinStepA = 180f + bend; m2.spinStepB = 180f - bend;
+                    rep.Append($"\n  вертушка: изгиб линии {bend:+0;-0}°, шаги {m2.spinStepA:F0}° и {m2.spinStepB:F0}° (в сумме оборот), шаг {tm1:F1} с, стоянка {ZoneDwell:F0} с, период {period:F1} с");
+                }
                 Step(PieceL * 0.5f);
                 // конечный настил
                 Vector3 e = Next(a3, PieceL * 0.5f + ZoneGap + 0.5f, y0 + 1.8f);
@@ -1638,7 +1666,7 @@ namespace Fortress.EditorTools
             if (have) Object.DestroyImmediate(have.gameObject);
             if (marks) Flag("Перед зоной динамики", new Vector3(D.x, y0, D.z) - g * 0.2f, Mathf.Atan2(c.x, c.z) * Mathf.Rad2Deg, marks.transform);
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
-            return $"[Mountain] зона динамики: 3 площадки вдвое крупнее (вагонетка {PieceL} × {PieceW}, вертушка круглая ⌀{SpinL}) + конечный настил, {pathLen + 0.5f:F1} м вдоль склона, набор высоты 1.8 м; ход челнока {travel:F2} м" + report;
+            return $"[Mountain] зона динамики: 3 площадки вдвое крупнее (вагонетка {PieceL} × {PieceW}, вертушка {SpinL} × {SpinW}) + конечный настил, {pathLen + 0.5f:F1} м вдоль склона, набор высоты 1.8 м; ход челнока {travel:F2} м" + report;
         }
 
         [MenuItem("Fortress/Mountain/Build Mountain 01")]

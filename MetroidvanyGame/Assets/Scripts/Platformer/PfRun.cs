@@ -68,7 +68,9 @@ namespace Fortress.Platformer
             var h = Arm2Hero.Live; if (!h || !h.body || PfGuard.Carrying) return;   // страж несёт — не вырываться телепортом
             Vector3 p = Last ? Last.spawn : startPos; float yaw = Last ? Last.yaw : startYaw;
             if (!Last && !hasStart) return;
-            h.PlaceAtStart(p + Vector3.up * (Arm2Body.Height * 0.5f + 0.005f), Quaternion.Euler(0f, yaw, 0f));
+            Vector3 at = p + Vector3.up * (Arm2Body.Height * 0.5f + 0.005f); Quaternion face = Quaternion.Euler(0f, yaw, 0f);
+            if (PfClimber.Live) PfClimber.Live.TeleportWith(() => h.PlaceAtStart(at, face));    // альпинист на спине едет с героем
+            else h.PlaceAtStart(at, face);
             if (h.cam) h.cam.ResetView();
             Returns++;
             Toast(Last ? "Назад к отметке: " + Last.title : "Назад к старту");

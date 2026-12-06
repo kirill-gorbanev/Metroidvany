@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Fortress.Hero.Arm2;
 using UnityEngine;
 
@@ -105,6 +105,20 @@ namespace Fortress.Platformer
                 foreach (var c in mine) if (c) c.enabled = true;
                 if (heroRb) { heroRb.centerOfMass = com; heroRb.inertiaTensor = it; heroRb.inertiaTensorRotation = ir; }
             }
+        }
+
+        /// <summary>Перенос героя (возврат к отметке по R) вместе с альпинистом на спине. Без этого сочленение рвало альпиниста
+        /// через всю карту или тащило его за героем рывком (автор 06.12: «на спине альпинист — нажал R и оказался далеко»).
+        /// Альпинист переносится в то же место относительно героя; скорости обнуляются.</summary>
+        public void TeleportWith(System.Action place)
+        {
+            if (!Hooked || !Seated || !heroRb) { place(); return; }
+            Vector3 lp = Quaternion.Inverse(heroRb.rotation) * (rb.position - heroRb.position); Quaternion lr = Quaternion.Inverse(heroRb.rotation) * rb.rotation;
+            place();
+            rb.position = heroRb.position + heroRb.rotation * lp; rb.rotation = heroRb.rotation * lr;
+            transform.SetPositionAndRotation(rb.position, rb.rotation);
+            rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
+            Physics.SyncTransforms();
         }
 
         public bool Hook()
