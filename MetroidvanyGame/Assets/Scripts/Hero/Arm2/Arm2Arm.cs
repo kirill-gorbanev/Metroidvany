@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Fortress.Hero.Arm2
 {
@@ -112,6 +112,9 @@ namespace Fortress.Hero.Arm2
         public bool Pushing { get; private set; }
         /// <summary>Сейчас рука поднимает тело на ступень (для замеров).</summary>
         public bool Climbing { get; private set; }
+        [Tooltip("Подъём на ступень прекращается, если тело не поднимается дольше этого (с).")]
+        public float climbStallTime = 0.4f;
+        float climbBest, climbStall; bool climbLock;
         [Tooltip("Подъём на ступень начинается, только если за кистью есть куда встать: на этой глубине (м) по ходу тяги свободно и есть опора.")]
         public float climbDepth = 0.1f;
         static readonly RaycastHit[] topHits = new RaycastHit[8];
@@ -326,7 +329,7 @@ namespace Fortress.Hero.Arm2
                 // так же, как когда тело на ней стоит; затем тяга затаскивает тело наверх. Подъём держится, пока тело не встало на
                 // опору без преграды впереди (или пока не отпустили / не толкнули «от себя»). Пока грань впереди — вперёд тянет слабо:
                 // трение о грань мешало бы подъёму. «Упёрлось» и «стоит» — из касаний самого тела (события физики).
-                bool ahead = false, support = false, standing = false;
+                bool ahead = false, support = false, standing = false, touching = bodyContact && bodyContact.count > 0;
                 if (bodyContact)
                 {
                     for (int i = 0; i < bodyContact.count; i++)
@@ -359,13 +362,23 @@ namespace Fortress.Hero.Arm2
                     bool fromHang = st.hanging && st.hangPullUp && ahead;
                     // начинается только если кисть и правда выше опоры тела (без запаса над ребром): запись автора 00:33 — у угла уступа
                     // подъём включался на ровном полу, тяга падала до 150 Н, и тело застревало
-                    if (ahead && !st.gripWall && needRaw > 0.04f && need < maxClimb + 0.05f && (err > -0.01f || fromHang) && TopStandable(hand, t, n) && !HeadBlocked(brb, n, need))
+                    if (ahead && !st.gripWall && needRaw > 0.04f && need < maxClimb + 0.05f && (err > -0.01f || fromHang) && !climbLock && TopStandable(hand, t, n) && !HeadBlocked(brb, n, need))
                     {
-                        Climbing = true;
+                        Climbing = true; climbBest = need; climbStall = 0f;
                         if (fromHang) { st.pullLength = len; err = 0f; pull = 0f; st.hanging = false; hang = false; }
                     }
                 }
                 else if (err < -0.02f || (support && !ahead && need < 0.03f) || (need > 0.03f && HeadBlocked(brb, n, need))) Climbing = false;
+                // ПОДЪЁМ БЕЗ ХОДА ПРЕКРАЩАЕТСЯ (автор 06.12, запись 12:31: «опять летаю в воздухе»). Тело стащило с мостика к краю едущего
+                // челнока; подъём «на ступень» включился и 2.5 с держал тело в воздухе у кромки плиты силой 700 Н: выше оно не шло
+                // (краем упиралось в плиту снизу), а подъём не выключался — тело ехало по воздуху рядом с челноком. Правило: пока тело
+                // ещё ниже поверхности хвата и за climbStallTime не поднялось ни на полсантиметра — подъёма нет, и за этот хват он
+                // больше не начинается (тело переходит в обычный вис на руке).
+                if (Climbing)
+                {
+                    if (need < climbBest - 0.005f) { climbBest = need; climbStall = 0f; }
+                    else if (need > 0.04f && (climbStall += dt) > climbStallTime) { Climbing = false; climbLock = true; }
+                }
                 float lift = 0f, cap = pullForce;
                 if (Climbing)
                 {
@@ -396,6 +409,16 @@ namespace Fortress.Hero.Arm2
                     // возил бы висящее тело вдоль неё; плюс гашение хода вбок)
                     Vector3 side = relVel - Vector3.up * relVel.y;
                     st.pullVec = (len > 0.02f ? tl / len : Vector3.zero) * (hangPress * Mathf.Clamp01(len / 0.1f)) - side * hangDamping + rope;
+                    // ВИС В ВОЗДУХЕ — ПОД КИСТЬЮ, А НЕ СБОКУ (автор 06.12, запись 12:31: «опять летаю в воздухе»). Тело повисло под краем
+                    // едущего челнока, ничего не касаясь, и висело в 0.5 м СБОКУ от кисти на высоте, где потеряло опору: рука несёт вес
+                    // строго вверх, а к точке под кистью тянул только лёгкий прижим 40 Н (он рассчитан на вис у стенки). Без стенки
+                    // это выглядит как полёт. Правило: тело в висе ничего не касается — рука тянет его под кисть как маятник:
+                    // сила вбок = вес × (смещение вбок / высота кисти над плечом), не больше половины веса; гашение хода вбок — то же, что было.
+                    if (!touching && len > 0.02f)
+                    {
+                        float above = Mathf.Max(Vector3.Dot(hand - S, Vector3.up), 0.15f), w = brb.mass * Physics.gravity.magnitude;
+                        st.pullVec += tl / len * Mathf.Min(w * len / above, w * 0.5f);     // не больше половины веса: с полным весом тело вдавливалось в край площадки на 6.3 мм (порог 5)
+                    }
                 }
                 else st.pullVec = t * Mathf.Clamp(pull, -cap, slipGrip ? 0f : cap) + rope;      // владелец — этот блок; прикладывает блок «Тело»
                 // РЫЧАГ: кисть держит ручку — тело не тянет, не поднимает и не несёт (жест читает сам рычаг по pullLength)
@@ -511,7 +534,7 @@ namespace Fortress.Hero.Arm2
             var st = hero.state;
             if (st.gripped != wasGripped)
             {
-                wasGripped = st.gripped; ApplyDrives(); Climbing = false; Pushing = false; st.liftForce = 0f; st.pullVec = Vector3.zero; st.carryForce = 0f; st.hangLower = 0f; st.hanging = false; st.hangPullUp = false; unsupported = 0f;
+                wasGripped = st.gripped; ApplyDrives(); Climbing = false; climbLock = false; Pushing = false; st.liftForce = 0f; st.pullVec = Vector3.zero; st.carryForce = 0f; st.hangLower = 0f; st.hanging = false; st.hangPullUp = false; unsupported = 0f;
                 hasElbowPrev = false;                                           // расчётное место локтя сменило опору (призрак ↔ кисть) — без толчка упреждения
                 if (st.gripped) pullDir = st.pullDir0;
             }
