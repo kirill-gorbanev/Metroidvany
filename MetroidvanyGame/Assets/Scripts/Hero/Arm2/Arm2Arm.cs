@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace Fortress.Hero.Arm2
 {
@@ -124,6 +124,27 @@ namespace Fortress.Hero.Arm2
             Vector3 o = hand + n * 0.05f;
             if (SolidHit(o, t, climbDepth, out _)) return false;
             return SolidHit(o + t * climbDepth, -n, 0.05f + hero.intent.handRadius + 0.08f, out RaycastHit top) && Vector3.Dot(top.normal, n) > 0.5f;
+        }
+        int armLayer = -2;
+        /// <summary>Над телом твёрдое — поднимать некуда. Автор 06.12 («летаю при зацепе за движущуюся платформу»): тело стащило
+        /// с мостика, оно повисло ПОД краем челнока, кисть — на его плите сверху; подъём «на ступень» давил тело 700 Н в днище
+        /// плиты, суставы руки рвало (кисть в 1.4 м от плеча за один шаг), и тело выстреливало со скоростью 16–31 м/с.
+        /// Подъём не начинается и прекращается, если на пути тела вверх (на высоту подъёма) есть твёрдое. Один бокс-каст, только
+        /// когда подъём возможен или идёт. Звенья руки, само тело, зацепы и незакреплённые предметы — не преграда.</summary>
+        bool HeadBlocked(Rigidbody brb, Vector3 n, float rise)
+        {
+            var bc = brb.GetComponent<BoxCollider>(); if (!bc) return false;
+            if (armLayer == -2) armLayer = LayerMask.NameToLayer("HeroArm");
+            Vector3 half = Vector3.Scale(bc.size, brb.transform.lossyScale) * 0.45f;
+            int nh = Physics.BoxCastNonAlloc(brb.transform.TransformPoint(bc.center), half, n, topHits, brb.rotation, Mathf.Max(rise, 0.02f) + 0.02f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < nh; i++)
+            {
+                var c = topHits[i].collider;
+                if (c.attachedRigidbody == brb || c.gameObject.layer == armLayer || c.transform.IsChildOf(hero.transform) || c.GetComponentInParent<Proto.ProtoHold>()) continue;
+                if (c.attachedRigidbody && !c.attachedRigidbody.isKinematic) continue;
+                return true;
+            }
+            return false;
         }
         bool SolidHit(Vector3 from, Vector3 dir, float dist, out RaycastHit best)
         {
@@ -338,13 +359,13 @@ namespace Fortress.Hero.Arm2
                     bool fromHang = st.hanging && st.hangPullUp && ahead;
                     // начинается только если кисть и правда выше опоры тела (без запаса над ребром): запись автора 00:33 — у угла уступа
                     // подъём включался на ровном полу, тяга падала до 150 Н, и тело застревало
-                    if (ahead && !st.gripWall && needRaw > 0.04f && need < maxClimb + 0.05f && (err > -0.01f || fromHang) && TopStandable(hand, t, n))
+                    if (ahead && !st.gripWall && needRaw > 0.04f && need < maxClimb + 0.05f && (err > -0.01f || fromHang) && TopStandable(hand, t, n) && !HeadBlocked(brb, n, need))
                     {
                         Climbing = true;
                         if (fromHang) { st.pullLength = len; err = 0f; pull = 0f; st.hanging = false; hang = false; }
                     }
                 }
-                else if (err < -0.02f || (support && !ahead && need < 0.03f)) Climbing = false;
+                else if (err < -0.02f || (support && !ahead && need < 0.03f) || (need > 0.03f && HeadBlocked(brb, n, need))) Climbing = false;
                 float lift = 0f, cap = pullForce;
                 if (Climbing)
                 {
@@ -377,6 +398,9 @@ namespace Fortress.Hero.Arm2
                     st.pullVec = (len > 0.02f ? tl / len : Vector3.zero) * (hangPress * Mathf.Clamp01(len / 0.1f)) - side * hangDamping + rope;
                 }
                 else st.pullVec = t * Mathf.Clamp(pull, -cap, slipGrip ? 0f : cap) + rope;      // владелец — этот блок; прикладывает блок «Тело»
+                // РЫЧАГ: кисть держит ручку — тело не тянет, не поднимает и не несёт (жест читает сам рычаг по pullLength)
+                if (hero.grip && hero.grip.GripCollider && Arm2Grip.Levers.Contains(hero.grip.GripCollider))
+                { st.pullVec = rope; carry = 0f; lift = 0f; Climbing = false; st.hanging = false; }
                 st.carryForce = carry;
                 st.liftForce = lift;
                 handAnchor = hand;                                              // привод кисти выключен; точка привода — в кисти

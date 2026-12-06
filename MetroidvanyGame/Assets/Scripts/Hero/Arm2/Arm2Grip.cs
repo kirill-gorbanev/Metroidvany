@@ -58,6 +58,23 @@ namespace Fortress.Hero.Arm2
         ConfigurableJoint joint;
         int itemLayer = -1;
 
+        /// <summary>За что сейчас держится кисть (для блока «Рука»: рычаг).</summary>
+        public Collider GripCollider => gripCollider;
+        /// <summary>РЫЧАГИ (автор 06.12: «рычаг — когда дёргаю, тело не должно двигаться»). Коллайдеры, за которые кисть берётся, но тело
+        /// к ним не тянет: жест «на себя» меняет только желаемую длину руки (её читает сам рычаг), сила на тело не идёт.
+        /// Регистрирует тот, кто рычаг ставит (PfLift).</summary>
+        public static readonly System.Collections.Generic.HashSet<Collider> Levers = new System.Collections.Generic.HashSet<Collider>();
+
+        [Tooltip("Хват отпускается, когда рука растянута длиннее своей длины на столько (м)…")]
+        public float overstretch = 0.06f;
+        [Tooltip("…дольше этого времени (с).")]
+        public float overstretchTime = 0.08f;
+        [Tooltip("Рука растянута на столько (м) — хват отпускается сразу, без ожидания.")]
+        public float overstretchNow = 0.15f;
+        float overT;
+        /// <summary>Сколько раз хват отпущен из-за перерастянутой руки (для замеров).</summary>
+        public static int Overstretched;
+
         void Awake() { itemLayer = LayerMask.NameToLayer("Item"); }
         public void ApplyTuning() { if (joint) joint.breakForce = breakForce > 0f ? breakForce : Mathf.Infinity; }
 
@@ -69,6 +86,19 @@ namespace Fortress.Hero.Arm2
             if (st.pendingRelease) st.wantGrip = false;
             if (!st.frame.lmb && !st.pendingPress) st.wantGrip = false;       // кнопка не нажата — хвата не ждём (страховка от залипания)
             if (st.gripped && (!joint || !st.wantGrip)) Release();            // отпустили или сустав порвался
+            // РУКА НЕ РЕЗИНОВАЯ (автор 06.12: «летаю при зацепе за движущуюся платформу — эти кейсы не тестили и не чинили»).
+            // Кисть сцеплена с тем, что уезжает (челнок, вертушка, вагонетка), а тело за ней не успевает — или наоборот, тело увозит
+            // площадка, а кисть держит неподвижное. Сцепка жёсткая, поэтому растягивались суставы самой руки (замер: на 1.27 м
+            // сверх её длины), и решатель потом бросал тело со скоростью до 31 м/с и 11 000 °/с. Правило: рука длиннее своей длины
+            // на overstretch дольше overstretchTime — кисть не удержала, хват отпущен (как съехавшая кисть: снова возьмётся,
+            // когда уйдёт с этого места, если ЛКМ зажата).
+            if (st.gripped && joint)
+            {
+                float over = (hero.arm.HandPos - hero.intent.ShoulderWorld()).magnitude - hero.intent.L;
+                overT = over > overstretch ? overT + dt : 0f;
+                if (overT > overstretchTime || over > overstretchNow) { overT = 0f; Overstretched++; SlipOff(); }
+            }
+            else overT = 0f;
             // сколько ждём хвата и как быстро идёт кисть — для упора предплечьем
             waitT = st.wantGrip && !st.gripped && !st.heldItem ? waitT + dt : 0f;
             { Vector3 hp = hero.arm.HandPos; handSpeed = (hp - lastHand).magnitude / Mathf.Max(dt, 1e-5f); lastHand = hp; }

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Fortress.Hero.Arm2;
 using UnityEngine;
 
@@ -38,8 +38,8 @@ namespace Fortress.Platformer
             rb.position = a; transform.position = a;
             if (leverVisual) { lever0 = leverVisual.localRotation; leverVisual.localRotation = lever0 * Quaternion.Euler(-leverTilt, 0f, 0f); }
         }
-        void OnEnable() { All.Add(this); }
-        void OnDisable() { All.Remove(this); }
+        void OnEnable() { All.Add(this); if (handle) Arm2Grip.Levers.Add(handle); }       // ручка — рычаг: тело к ней не тянет
+        void OnDisable() { All.Remove(this); if (handle) Arm2Grip.Levers.Remove(handle); }
 
         public void Switch() { Dir = -Dir; Switches++; }
 

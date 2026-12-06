@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Fortress.Hero.Arm2
 {
@@ -129,6 +129,10 @@ namespace Fortress.Hero.Arm2
             Rb.linearDamping = linearDamping; Rb.angularDamping = angularDamping;
             Rb.solverIterations = Mathf.RoundToInt(solverIterations); Rb.solverVelocityIterations = 4;
             Rb.maxDepenetrationVelocity = 1f;                                   // выталкивание из наложения — плавно, без выстрела (правило 3)
+            // СТРАХОВКА, как у звеньев руки (автор 06.12: «летаю при зацепе за движущуюся платформу»): что бы ни случилось в суставах,
+            // тело не крутится быстрее ~570 °/с и не летит быстрее 15 м/с (замер до правки: 11 000 °/с и 31 м/с). В обычной игре
+            // тело до этих значений не доходит: поворот — до ~200 °/с, падение с 10 м — 14 м/с.
+            Rb.maxAngularVelocity = 10f; Rb.maxLinearVelocity = 15f;
             if (!mat) mat = new PhysicsMaterial("Arm2 тело") { bounciness = 0f, bounceCombine = PhysicsMaterialCombine.Minimum };
             mat.staticFriction = friction; mat.dynamicFriction = friction * 0.9f;
             mat.frictionCombine = PhysicsMaterialCombine.Maximum;               // порог склона задаёт тело, а не материал пола (у пола по умолчанию 0.6)
