@@ -41,6 +41,9 @@ namespace Fortress.Hero.Arm2
         /// Блок лежит ПОВЕРХ остальных: выключен — ничего не просит, и герой ведёт себя ровно как без него.
         /// Переключается галочкой в F1 или клавишей F2; выбор запоминается между запусками.</summary>
         public static bool Off;
+        /// <summary>СХЕМА «КЛАВИШИ» (Arm2Scheme, 08.12): джойстик ведут клавиши — W держит его включённым, KeyStick (−1…+1) — стик.
+        /// Работает и при выключенном джойстике мышью; кисть с первого же хвата целится вперёд по лицу, а не в курсор.</summary>
+        public static bool KeyDrive; public static float KeyStick;
         const string PrefKey = "Arm2.AutoOff2";
         void Awake() { Off = PlayerPrefs.GetInt(PrefKey, 1) != 0; }
         public static void SetOff(bool off) { Off = off; PlayerPrefs.SetInt(PrefKey, off ? 1 : 0); PlayerPrefs.Save(); }
@@ -61,7 +64,8 @@ namespace Fortress.Hero.Arm2
         {
             var st = hero.state; var it = hero.intent;
             bool down = f.lmb && !lastLmb; lastLmb = f.lmb;
-            if (Off || !f.lmb || !it || !it.cam || f.screenW <= 0 || f.screenH <= 0 || st.heldItem) { armed = false; Stick = 0f; return; }
+            if ((Off && !KeyDrive) || !f.lmb || !it || !it.cam || f.screenW <= 0 || f.screenH <= 0 || st.heldItem) { armed = false; Stick = 0f; return; }
+            if (KeyDrive) { if (!armed) { armed = true; strokes0 = Strokes; hasHeading = false; } Stick = Mathf.Clamp(KeyStick, -1f, 1f); return; }
             if (down) armed = !f.rmb && !st.gripped && !st.targetHold && PressedFar(f, it);
             if (armed)
             {
@@ -96,14 +100,15 @@ namespace Fortress.Hero.Arm2
         {
             var st = hero.state;
             st.autoPull = 0f; st.autoTurn = 0f; st.autoAim = false; st.autoDrive = false;
-            if (Off || !armed || !st.frame.lmb || st.heldItem) { released = false; Active = false; armed = armed && st.frame.lmb && !Off; return; }
+            bool off = Off && !KeyDrive;
+            if (off || !armed || !st.frame.lmb || st.heldItem) { released = false; Active = false; armed = armed && st.frame.lmb && !off; return; }
             if (st.hanging || st.frame.rmb) { Active = false; return; }      // вис и ПКМ — как без блока (жесты игрока исполняются)
             st.autoDrive = true;                                             // мышь — стик: ручные жесты не исполняются
             // кисть, пока не сцеплена, целится ВПЕРЁД ПО ЛИЦУ — не туда, куда сейчас смотрит курсор (он теперь стик).
             // До первого хвата — как обычно, в точку нажатия: первая посадка кисти там, куда показали.
             var rb = hero.body.Rb;
             Vector3 face = rb.rotation * Vector3.forward; face.y = 0f;
-            if (Strokes > strokes0 && !st.gripped && face.sqrMagnitude > 0.01f)
+            if ((KeyDrive || Strokes > strokes0) && !st.gripped && face.sqrMagnitude > 0.01f)
             { st.autoAim = true; Vector3 sh = hero.intent.ShoulderWorld(); st.autoGoal = new Vector3(sh.x, rb.position.y - Arm2Body.Height * 0.5f, sh.z) + face.normalized * 3f; }
             if (released)
             {

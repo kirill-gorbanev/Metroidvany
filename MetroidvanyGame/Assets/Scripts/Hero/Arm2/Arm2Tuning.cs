@@ -69,6 +69,52 @@ namespace Fortress.Hero.Arm2
             if (remember) { PlayerPrefs.SetInt(PrefKey, index); PlayerPrefs.Save(); }
         }
 
+        Vector2 scrollAll;
+        /// <summary>Ползунок настройки схемы: подпись, значение, границы. Возвращает новое значение.</summary>
+        static float SchemeSlider(string label, float v, float min, float max, string unit)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Space(18f); GUILayout.Label(label, GUILayout.Width(190f));
+            float nv = GUILayout.HorizontalSlider(v, min, max, GUILayout.Width(140f));
+            GUILayout.Label(nv.ToString(max >= 10f ? "F0" : "F2") + " " + unit, GUILayout.Width(80f));
+            GUILayout.EndHorizontal();
+            return nv;
+        }
+        /// <summary>Настройки выбранной схемы — прямо под ней. Числа схем запоминаются между запусками; числа героя (скорость руки,
+        /// поворот) действуют до конца запуска — чтобы оставить насовсем, «все ползунки» → «Сохранить в префаб».</summary>
+        void SchemeSettings(int i)
+        {
+            var hero = GetComponent<Arm2Hero>(); if (!hero) hero = GetComponentInParent<Arm2Hero>();
+            var it = hero ? hero.intent : null; var au = hero ? hero.auto : null; var cam = hero ? hero.cam : null;
+            if (i == 0 && it)
+            {
+                it.pullGain = SchemeSlider("жест: сила тяги", it.pullGain, 0.2f, 3f, "×");
+                it.turnSensitivity = SchemeSlider("жест: поворот", it.turnSensitivity, 0.1f, 1.5f, "×");
+            }
+            else if (i == 1)
+            {
+                float v = SchemeSlider("скорость тяги", Arm2Scheme.holdSpeed, 0.2f, 2.5f, "м/с");
+                if (!Mathf.Approximately(v, Arm2Scheme.holdSpeed)) { Arm2Scheme.holdSpeed = v; Arm2Scheme.SaveNumbers(); }
+                if (it) it.turnSensitivity = SchemeSlider("поворот мышью вбок", it.turnSensitivity, 0.1f, 1.5f, "×");
+            }
+            else if (i == 2)
+            {
+                float v = SchemeSlider("скорость подтяга", Arm2Scheme.clickSpeed, 0.3f, 3f, "м/с");
+                if (!Mathf.Approximately(v, Arm2Scheme.clickSpeed)) { Arm2Scheme.clickSpeed = v; Arm2Scheme.SaveNumbers(); }
+            }
+            else if ((i == 3 || i == 4) && au)
+            {
+                au.speed = SchemeSlider("скорость хода", au.speed, 0.2f, 3f, "м/с");
+                au.turn = SchemeSlider(i == 3 ? "поворот на A / D" : "поворот на полном стике", au.turn, 0f, 240f, "°/с");
+                if (i == 4)
+                {
+                    au.stickRange = SchemeSlider("полный поворот на", au.stickRange, 40f, 500f, "px");
+                    au.margin = SchemeSlider("нажатие дальше руки на", au.margin, 0.05f, 1f, "м");
+                }
+            }
+            if (cam) cam.pitch = SchemeSlider("камера: наклон", cam.pitch, cam.minPitch, cam.maxPitch, "°");
+        }
+
         void Collect()
         {
             rows.Clear();
@@ -87,18 +133,32 @@ namespace Fortress.Hero.Arm2
         {
             var kb = Keyboard.current;
             if (kb != null && kb.f1Key.wasPressedThisFrame) show = !show;
+            if (kb != null && kb.f3Key.wasPressedThisFrame && !Arm2Hero.Manual) Arm2Scheme.Select((Arm2Scheme.Current + 1) % Arm2Scheme.Names.Length);   // F3 — следующая схема
         }
 
         void OnGUI()
         {
-            if (!show) { GUI.Label(new Rect(12f, 8f, 900f, 22f), $"F1 — варианты управления (сейчас: {Current + 1} — {Variants[Current].name})   F9 — запись ввода"); return; }
+            if (!show) { GUI.Label(new Rect(12f, 8f, 1100f, 22f), $"F1 — управление (схема {Arm2Scheme.Current + 1} — {Arm2Scheme.Names[Arm2Scheme.Current]}; ощущение {Current + 1} — {Variants[Current].name})   F3 — следующая схема   F9 — запись ввода"); return; }
             float k = Mathf.Max(1f, Screen.height / 1080f);
             var old = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1f));
-            GUILayout.BeginArea(new Rect(10f, 10f, 430f, Screen.height / k - 20f), GUI.skin.box);
-            GUILayout.Label("Варианты управления (F1 — скрыть)");
+            GUILayout.BeginArea(new Rect(10f, 10f, 460f, Screen.height / k - 20f), GUI.skin.box);
             var wrap = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = 12 };
+            var head = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
             var on = new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
             var off = new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleLeft };
+            scrollAll = GUILayout.BeginScrollView(scrollAll);
+            // ---------- СХЕМЫ УПРАВЛЕНИЯ (Arm2Scheme): разные способы отдавать команды; у выбранной — её настройки ----------
+            GUILayout.Label("СХЕМА УПРАВЛЕНИЯ — как отдаёшь команды (F3 — следующая, F1 — скрыть)", head);
+            for (int i = 0; i < Arm2Scheme.Names.Length; i++)
+            {
+                bool cur = i == Arm2Scheme.Current;
+                if (GUILayout.Button((cur ? "● " : "   ") + (i + 1) + " — " + Arm2Scheme.Names[i], cur ? on : off, GUILayout.Height(28f))) Arm2Scheme.Select(i);
+                GUILayout.Label(Arm2Scheme.About[i], wrap);
+                if (cur) SchemeSettings(i);
+                GUILayout.Space(4f);
+            }
+            GUILayout.Space(8f);
+            GUILayout.Label("ОЩУЩЕНИЕ — те же команды, другие числа", head);
             for (int i = 0; i < Variants.Length; i++)
             {
                 if (GUILayout.Button((i == Current ? "● " : "   ") + (i + 1) + " — " + Variants[i].name, i == Current ? on : off, GUILayout.Height(28f))) { Apply(i); note = ""; }
@@ -106,11 +166,8 @@ namespace Fortress.Hero.Arm2
                 GUILayout.Space(4f);
             }
             GUILayout.Space(6f);
-            bool autoOn = GUILayout.Toggle(!Arm2Auto.Off, " джойстик: нажал ЛКМ далеко впереди — ползёт, пока держишь; мышь вбок — поворот (F2)");
-            if (autoOn == Arm2Auto.Off) Arm2Auto.SetOff(!autoOn);
             allSliders = GUILayout.Toggle(allSliders, " все ползунки (для разработки)");
-            if (!allSliders) { GUILayout.EndArea(); GUI.matrix = old; return; }
-            scroll = GUILayout.BeginScrollView(scroll);
+            if (!allSliders) { GUILayout.EndScrollView(); GUILayout.EndArea(); GUI.matrix = old; return; }
             MonoBehaviour last = null;
             foreach (var r in rows)
             {
@@ -128,11 +185,11 @@ namespace Fortress.Hero.Arm2
                     if (r.owner is IArm2Tunable t) t.ApplyTuning();
                 }
             }
-            GUILayout.EndScrollView();
 #if UNITY_EDITOR
             if (GUILayout.Button("Сохранить в префаб")) note = SaveToPrefab();
 #endif
             if (note.Length > 0) GUILayout.Label(note);
+            GUILayout.EndScrollView();
             GUILayout.EndArea();
             GUI.matrix = old;
         }

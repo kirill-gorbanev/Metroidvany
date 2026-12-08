@@ -76,6 +76,7 @@ namespace Fortress.Hero.Arm2
         /// <summary>Кадр: ввод → состояние. Позу не трогает.</summary>
         public void FrameStep(Arm2InputFrame f)
         {
+            if (!Manual || Arm2Scheme.AlsoInSim) f = Arm2Scheme.Filter(this, f);      // схема управления: «виртуальный палец» поверх блоков
             state.frame = f;
             // Кадров и шагов физики — разное число (247 к/с при шаге 0.005 с: каждый пятый кадр без шага; на низком ФПС — несколько
             // шагов на кадр). Всё «событийное» копится до ближайшего шага и гасится им — нажатие не теряется и не считается дважды.
@@ -93,6 +94,7 @@ namespace Fortress.Hero.Arm2
         {
             if (guard) guard.FixedStep(dt);
             if (auto) auto.FixedStep(dt);            // автоход: просит хват / отпускание и тягу — раньше «Хвата» и «Намерения»
+            if (!Manual || Arm2Scheme.AlsoInSim) Arm2Scheme.FixedStep(this, dt);     // схема: тяга, пока держат / после клика
             if (grip) grip.FixedStep(dt);            // нажатие / отпускание → сустав хвата
             if (intent) intent.FixedStep(dt);        // жест при хвате → длина руки, которую хочет игрок
             if (body) body.FixedStep(dt);            // удержание курса тела при хвате
