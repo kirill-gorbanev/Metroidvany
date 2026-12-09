@@ -302,7 +302,7 @@ MonoBehaviour:
   railRadius: 0.4
   railThickness: 0.02
   hangMetersPerPx: 0.0012
-  turnSensitivity: 0.6
+  turnSensitivity: 0.1
   turnMinRadius: 0.12
   turnLimit: 90
   turnLead: 6
