@@ -15,6 +15,7 @@ namespace Fortress.Platformer
         public float radius = 0.6f;
         public Renderer post;           // столбик
         public Material idle, visited, active;
+        public int postSlot;            // слот материала на рендерере (у модели вымпела первый слот — металл колец, ткань — другой)
 
         void Awake()
         {
@@ -31,9 +32,16 @@ namespace Fortress.Platformer
         public void Show(bool isLast)
         {
             if (!post) return;
-            post.sharedMaterial = isLast ? active : visited;
+            SetMat(isLast ? active : visited);
         }
 
-        public void ResetView() { if (post && idle) post.sharedMaterial = idle; }
+        public void ResetView() { if (post && idle) SetMat(idle); }
+
+        void SetMat(Material m)
+        {
+            var ms = post.sharedMaterials;
+            if (postSlot <= 0 && ms.Length <= 1) { post.sharedMaterial = m; return; }
+            if (postSlot < ms.Length) { ms[postSlot] = m; post.sharedMaterials = ms; }
+        }
     }
 }

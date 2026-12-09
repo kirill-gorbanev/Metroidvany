@@ -422,26 +422,82 @@ namespace Fortress.EditorTools
             lr.sharedMaterial = m;
             return go;
         });
-        /// <summary>Флажок-сейв: древко, полотнище (флажки — единственные примитивы локации, по слову автора), PfCheckpoint.</summary>
+        /// <summary>Флажок-сейв: шест — кирка из набора QProps, воткнутая в снег, вымпел — ткань `Banner_2_Cloth` у головки (ep10; раньше цилиндр и куб).
+        /// Цвета «не взят / был / горит» — копии материала ткани с оттенком (PfCheckpoint меняет слот ткани).</summary>
         static GameObject FlagPf() => Prefab("Flag_Save", () =>
         {
             var root = new GameObject();
             root.AddComponent<SphereCollider>().center = Vector3.up * 0.2f;
-            var cp = root.AddComponent<PfCheckpoint>();
-            var post = GameObject.CreatePrimitive(PrimitiveType.Cylinder); post.name = "древко";
-            Object.DestroyImmediate(post.GetComponent<Collider>());
-            post.transform.SetParent(root.transform, false);
-            post.transform.localPosition = Vector3.up * 0.3f; post.transform.localScale = new Vector3(0.03f, 0.3f, 0.03f);
-            post.GetComponent<MeshRenderer>().sharedMaterial = Mat("Отметка была", MarkSeenC);
-            var cloth = GameObject.CreatePrimitive(PrimitiveType.Cube); cloth.name = "полотнище";
-            Object.DestroyImmediate(cloth.GetComponent<Collider>());
-            cloth.transform.SetParent(root.transform, false);
-            cloth.transform.localPosition = new Vector3(0.11f, 0.5f, 0f); cloth.transform.localScale = new Vector3(0.2f, 0.14f, 0.01f);
-            cloth.GetComponent<MeshRenderer>().sharedMaterial = Mat("Отметка", MarkC);
-            cp.post = cloth.GetComponent<Renderer>();
-            cp.idle = Mat("Отметка", MarkC); cp.visited = Mat("Отметка была", MarkSeenC); cp.active = Mat("Отметка горит", MarkOnC);
+            root.AddComponent<PfCheckpoint>();
+            FlagLook(root);
             return root;
         });
+
+        const string FlagDir = "Assets/Kits/QProps/Models/";
+        public static float PickScale = 0.5f, PickSink = 0.04f, BannerScale = 0.12f;
+        public static Vector3 BannerAt = new Vector3(0.17f, 0.55f, 0f);
+
+        static Material FlagCloth(string name, Color tint, float glow)
+        {
+            string path = $"{Dir}/Materials/{name}.mat";
+            var have = AssetDatabase.LoadAssetAtPath<Material>(path); if (have) return have;
+            var src = AssetDatabase.LoadAllAssetsAtPath(FlagDir + "Banner_2_Cloth.fbx"); Material baseMat = null;
+            foreach (var r in AssetDatabase.LoadAssetAtPath<GameObject>(FlagDir + "Banner_2_Cloth.fbx").GetComponentsInChildren<Renderer>())
+                foreach (var m in r.sharedMaterials) if (m && m.name == "MI_Banner") baseMat = m;
+            if (!baseMat) baseMat = AssetDatabase.FindAssets("MI_Banner t:Material").Length > 0 ? AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(AssetDatabase.FindAssets("MI_Banner t:Material")[0])) : null;
+            Material m2 = baseMat ? new Material(baseMat) : Fortress.Rendering.FortRender.NewLit(tint, 0.2f, name);
+            m2.name = name; Fortress.Rendering.FortRender.SetColor(m2, tint);
+            m2.SetFloat("_DoubleSidedEnable", 1f);                      // вымпел виден с обеих сторон
+            if (glow > 0f) m2.SetColor("_EmissiveColor", tint * glow); else m2.SetColor("_EmissiveColor", Color.black);   // текстура ткани тёмная: состояние читается свечением
+            Fortress.Rendering.FortRender.Validate(m2);
+            AssetDatabase.CreateAsset(m2, path); return m2;
+        }
+
+        /// <summary>Одеть флажок: убрать примитивы и прежние модели, поставить кирку и вымпел, подключить PfCheckpoint. Годится и для готового префаба.</summary>
+        public static void FlagLook(GameObject root)
+        {
+            var kill = new System.Collections.Generic.List<GameObject>();
+            foreach (Transform t in root.transform) if (t.name == "древко" || t.name == "полотнище" || t.name == "Флаг: шест" || t.name == "Флаг: вымпел") kill.Add(t.gameObject);
+            foreach (var k in kill) Object.DestroyImmediate(k);
+            var cp = root.GetComponent<PfCheckpoint>();
+            GameObject Model(string fbx, string name)
+            {
+                var pf = AssetDatabase.LoadAssetAtPath<GameObject>(FlagDir + fbx); if (!pf) return null;
+                var g = (GameObject)PrefabUtility.InstantiatePrefab(pf); g.name = name; g.transform.SetParent(root.transform, false);
+                foreach (var c in g.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+                return g;
+            }
+            var pick = Model("Pickaxe_Bronze.fbx", "Флаг: шест");
+            if (pick)
+            {
+                pick.transform.localScale *= PickScale;
+                // рукоять вертикально (поворот корня модели из импорта сохранён); низ — на PickSink в землю
+                var rs = pick.GetComponentsInChildren<Renderer>(); var bb = rs[0].bounds; foreach (var r in rs) bb.Encapsulate(r.bounds);
+                pick.transform.position += Vector3.up * (-bb.min.y - PickSink) + new Vector3(-bb.center.x, 0f, -bb.center.z);
+            }
+            var ban = Model("Banner_2_Cloth.fbx", "Флаг: вымпел");
+            if (ban) { ban.transform.localScale *= BannerScale; ban.transform.localPosition = BannerAt; }
+            if (cp && ban)
+            {
+                var r = ban.GetComponentInChildren<Renderer>(); cp.post = r;
+                int slot = 0; var ms = r.sharedMaterials; for (int i = 0; i < ms.Length; i++) if (ms[i] && ms[i].name.Contains("Banner")) slot = i;
+                cp.postSlot = slot;
+                cp.idle = FlagCloth("Флаг не взят", new Color(1f, 0.55f, 0.2f), 1.6f);
+                cp.visited = FlagCloth("Флаг был", new Color(0.55f, 0.58f, 0.62f), 0f);
+                cp.active = FlagCloth("Флаг горит", new Color(0.45f, 1f, 0.5f), 2.5f);
+                var ms2 = r.sharedMaterials; ms2[slot] = cp.idle; r.sharedMaterials = ms2;
+            }
+        }
+
+        [MenuItem("Fortress/Mountain/Dress Flag Prefab (кирка и вымпел)")]
+        public static void DressFlagPrefab()
+        {
+            if (EditorApplication.isPlaying) { Debug.LogWarning("[Mountain] выйди из Play"); return; }
+            string path = $"{PrefabDir}/Flag_Save.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try { FlagLook(root); PrefabUtility.SaveAsPrefabAsset(root, path); } finally { PrefabUtility.UnloadPrefabContents(root); }
+            AssetDatabase.SaveAssets(); Debug.Log("[Mountain] флажок одет: " + path);
+        }
 
         static void Flag(string title, Vector3 at, float yaw, Transform parent) => FlagAt(title, at + Vector3.left * 0.4f, at, yaw, parent);
         static void FlagAt(string title, Vector3 pos, Vector3 spawn, float yaw, Transform parent)
