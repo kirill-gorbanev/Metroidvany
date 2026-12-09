@@ -1389,14 +1389,14 @@ namespace Fortress.EditorTools
         [MenuItem("Fortress/Hero2/Срез 8: замер платформ (в Play)")]
         public static void Slice8Menu()
         {
-            string r = Slice8(); Debug.Log(r);
+            string r = Slice8(0); Debug.Log(r);
             try { System.IO.File.WriteAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../../tools/herosim/out/arm2_slice8.txt")), r); } catch { }
         }
 
         /// <summary>СРЕЗ 8: подвижное. На карусели: хват за неё и тяга — относительно карусели, курс держится относительно неё.
         /// С пола за проезжающий челнок: взялся — тело поехало за ним; «на себя» — залез и едет вместе. Сторожа: кисть на платформе не
         /// съезжает, не в твёрдом, без скачков.</summary>
-        public static string Slice8()
+        public static string Slice8(int only = 0)
         {
             string err = Begin(); if (err != null) return err;
             if (!H.arm || !H.grip) { End(); return "у героя нет блока хвата (пересобрать префаб)"; }
@@ -1412,6 +1412,7 @@ namespace Fortress.EditorTools
                 Vector3 World(Arm2Mover m, Vector3 l) => m.Rb.position + m.Rb.rotation * l;
                 float LocalYaw(Arm2Mover m) => Mathf.DeltaAngle(m.Rb.rotation.eulerAngles.y, H.body.YawRb(0f));
 
+                if (only != 2)
                 {   // 1 — карусель (30°/с): стоит на ней, берётся за неё перед собой, «на себя» 120 px, держит 3 с, отпускает
                     foreach (var m in Arm2Mover.All) m.ResetPhase();
                     var run = new ArmRun("карусель", World(spinner, new Vector3(-0.35f, 0.1f + Arm2Body.Height * 0.5f + 0.005f, -0.1f)), Quaternion.identity);
@@ -1443,6 +1444,7 @@ namespace Fortress.EditorTools
                     bool ok = got && moved > 0.1f && drift < 0.02f && yawDrift < 5f && slip < 0.005f && pen < 0.005f && step < bodyStepLimit && after < 0.03f;
                     sb.Append(Row("1 карусель: хват, тяга, держать", ok, $"взялся за карусель: {(got ? "да" : "НЕТ")} | «на себя» 120 px: тело прошло по карусели {moved * 100f:F1} см | держит 3 с: уход относительно карусели {drift * 1000f:F1} мм, курс относительно неё {yawDrift:F1}° (за это время она повернулась на 90°) | кисть на карусели съехала {slip * 1000f:F1} мм | шаг тела относительно неё макс {step * 1000f:F1} мм | в твёрдом {pen * 1000f:F1} мм | после отпускания 2 с: уход {after * 1000f:F1} мм"));
                 }
+                if (only != 1)
                 {   // 2 — челнок (0.5 м/с): герой на полу у его пути, берётся за верх челнока, едет за ним, залезает и едет вместе
                     foreach (var m in Arm2Mover.All) m.ResetPhase();
                     // челнок идёт вдоль +X от x = −3; герой стоит южнее его пути, лицом на +Z, в 1 м впереди по ходу

@@ -149,6 +149,11 @@ namespace Fortress.Hero.Arm2
             if (st == null) return;
             if (!st.gripped)
             {
+                // Опорный угол площадки («ПОДВИЖНАЯ ОПОРА» ниже) живёт один хват. Лаборатория площадок 09.12, след строки В: угол
+                // оставался с ПРОШЛОГО хвата, и первый шаг нового хвата прибавлял к курсу всё, на что площадка повернулась, пока
+                // кисть была свободна (вертушка шагает на 180° — курс прыгал на 180°, тело разворачивало моментом 285 Н·м:
+                // уход по площадке 33 см за 0.3 с, скорость 1.6 м/с). То же — при хвате за другую площадку с другим углом.
+                hasPlatformYaw = false;
                 // ОКНО ПЕРЕХВАТА (срез 7): отпустил зацеп на крутом — тело ещё holdWindow секунд держится на склоне (успеть взять
                 // следующий камень), потом сползает по правилу склона. У старого героя окно было 0.2 с при мгновенной кисти
                 // (0.5 с автор назвал «слишком долго зависаю»); здесь кисть летит по-настоящему, поэтому 0.35 с.
@@ -173,10 +178,13 @@ namespace Fortress.Hero.Arm2
             wasGripOnHold = st.gripOnHold; brake = 0f;
             // ПОДВИЖНАЯ ОПОРА (срез 8): держишься за платформу и стоишь на ней же — курс держится относительно неё (карусель крутит
             // тело вместе с собой, а не выкручивает его против своего хода). Стоишь на полу, а держишься за платформу — курс мировой.
+            // Гашение курса — тоже относительно неё (supSpin): демпфер гасил вращение относительно МИРА и на шаге вертушки (до 136 °/с)
+            // тормозил тело моментом до 190 Н·м — курс отставал от площадки на 4.4° (замер лаборатории 09.12, строка В).
+            float supSpin = 0f;
             if (st.gripBody)
             {
                 float py = st.gripBody.rotation.eulerAngles.y;
-                if (hasPlatformYaw && StandsOn(st.gripBody)) st.yawTarget += Mathf.DeltaAngle(platformYaw, py);
+                if (hasPlatformYaw && StandsOn(st.gripBody)) { float d = Mathf.DeltaAngle(platformYaw, py); st.yawTarget += d; supSpin = d * Mathf.Deg2Rad / Mathf.Max(dt, 1e-5f); }
                 platformYaw = py; hasPlatformYaw = true;
             }
             else hasPlatformYaw = false;
@@ -215,7 +223,7 @@ namespace Fortress.Hero.Arm2
             float err = Mathf.DeltaAngle(YawRb(st.yawTarget), st.yawTarget) * Mathf.Deg2Rad;
             // помощь против трения тела о пол (как у тяги): плавно на первых 0.5° ошибки, сама тело не крутит
             float help = yawFrictionHelp * Mathf.Clamp(err / (0.5f * Mathf.Deg2Rad), -1f, 1f);
-            float torque = Mathf.Clamp(yawStiffness * err + help - yawDamping * Rb.angularVelocity.y, -yawTorque, yawTorque);
+            float torque = Mathf.Clamp(yawStiffness * err + help - yawDamping * (Rb.angularVelocity.y - supSpin), -yawTorque, yawTorque);
             Rb.AddTorque(Vector3.up * torque, ForceMode.Force);
         }
 
