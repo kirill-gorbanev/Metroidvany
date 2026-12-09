@@ -975,8 +975,56 @@ namespace Fortress.EditorTools
             crb.linearDamping = 0.2f; crb.angularDamping = 1.5f;
             var pc = holder.gameObject.AddComponent<PfClimber>(); pc.longAlongX = cc.size.x >= cc.size.z;
             pc.backSlot = new Vector3(0f, Fortress.Hero.Arm2.Arm2Body.Height * 0.5f + cc.size.y * 0.5f + 0.01f, -0.03f);
+            DressClimber(holder);      // снаряжение — после расчёта коробки: коллайдер остаётся прежним
             EditorSceneManager.MarkSceneDirty(holder.gameObject.scene);
             return $"альпинист на уступе у {at:F1}: длина {Mathf.Max(bb.size.x, bb.size.z):F2} м, высота лёжа {bb.size.y:F2} м, {pose}";
+        }
+
+        // ---------- ep10: снаряжение альпиниста (рюкзак и бухта верёвки из набора QProps; дети костей — при рэгдолле едут с телом) ----------
+        const string GearDir = "Assets/Kits/QProps/Models/";
+        public static float PackScale = 0.22f, RopeScale = 0.2f, PackBack = 0.10f, PackUp = -0.01f, RopeFront = 0.05f, RopeUp = 0.015f;
+
+        [MenuItem("Fortress/Mountain/Dress Climber (рюкзак и верёвка)")]
+        public static void DressClimberMenu()
+        {
+            var cl = GameObject.Find(ClimberName); if (!cl) { Debug.LogWarning("[Mountain] нет альпиниста"); return; }
+            Debug.Log(DressClimber(cl.transform)); EditorSceneManager.MarkSceneDirty(cl.scene);
+        }
+
+        public static string DressClimber(Transform holder)
+        {
+            var body = holder.Find("тело"); var anim = body ? body.GetComponentInChildren<Animator>() : null;
+            if (!anim) return "нет Animator у альпиниста";
+            Transform Bone(HumanBodyBones b) => anim.GetBoneTransform(b);
+            var chest = Bone(HumanBodyBones.Chest) ?? Bone(HumanBodyBones.Spine);
+            var hips = Bone(HumanBodyBones.Hips); var head = Bone(HumanBodyBones.Head);
+            var la = Bone(HumanBodyBones.LeftUpperArm); var ra = Bone(HumanBodyBones.RightUpperArm);
+            if (!chest || !hips || !head || !la || !ra) return "нет костей торса";
+            // оси торса по костям (поза «лежит» — мировые оси не годятся): вверх вдоль позвоночника, вперёд = (правое плечо − левое) × вверх (в позе «лежит на спине» это мировой вверх; проверено числами)
+            Vector3 up = (head.position - hips.position).normalized, side = (ra.position - la.position).normalized, front = Vector3.Cross(side, up).normalized;
+            foreach (var n in new[] { "Снаряжение: рюкзак", "Снаряжение: верёвка" }) { var o = FindDeep(body, n); while (o) { Object.DestroyImmediate(o.gameObject); o = FindDeep(body, n); } }
+            Transform Put(string fbx, string name, float scale, Vector3 pos, Quaternion rot)
+            {
+                var pf = AssetDatabase.LoadAssetAtPath<GameObject>(GearDir + fbx); if (!pf) return null;
+                var g = (GameObject)PrefabUtility.InstantiatePrefab(pf); g.name = name;
+                foreach (var c in g.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+                g.transform.SetParent(chest, false);
+                g.transform.SetPositionAndRotation(pos, rot);
+                Vector3 pl = chest.lossyScale; float k = scale * pf.transform.localScale.x;   // модель в файле — масштаб 100 на корне (сантиметры): scale — доля её размера, не мировой множитель
+                g.transform.localScale = new Vector3(k / pl.x, k / pl.y, k / pl.z);
+                return g.transform;
+            }
+            var rotBack = Quaternion.LookRotation(front, up);
+            var pack = Put("Bag.fbx", "Снаряжение: рюкзак", PackScale, chest.position - front * PackBack + up * PackUp, rotBack);
+            // бухта плашмя на груди: ось колец (толщина 0.1 в файле — по Z) вдоль «вперёд»
+            var rope = Put("Rope_1.fbx", "Снаряжение: верёвка", RopeScale, chest.position + front * RopeFront + up * RopeUp, rotBack);
+            return "[Mountain] снаряжение альпиниста: " + (pack ? "рюкзак" : "нет Bag.fbx") + ", " + (rope ? "верёвка" : "нет Rope_1.fbx");
+        }
+
+        static Transform FindDeep(Transform t, string n)
+        {
+            foreach (Transform c in t) { if (c.name == n) return c; var r = FindDeep(c, n); if (r) return r; }
+            return null;
         }
 
         // ЗАБОР С КАЛИТКОЙ вокруг старта (автор 2026-12-05, рисунок: кольцо вокруг героя, калитка со стороны от горы).
