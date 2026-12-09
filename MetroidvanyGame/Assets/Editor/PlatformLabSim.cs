@@ -35,6 +35,7 @@ namespace Fortress.EditorTools
         }
         static void End()
         {
+            if (H) Load(false);
             foreach (var m in PfMover.All) m.ResetPhase();
             if (H) { H.body.Rb.sleepThreshold = savedSleep; H.PlaceAtStart(Vector3.up * (Arm2Body.Height * 0.5f + 0.01f), Quaternion.identity); if (H.cam) H.cam.ResetView(); }
             Physics.simulationMode = savedMode == SimulationMode.Script ? SimulationMode.FixedUpdate : savedMode;
@@ -44,6 +45,7 @@ namespace Fortress.EditorTools
         {
             foreach (var m in PfMover.All) m.FixedStep(Dt);
             H.FixedStep(Dt);
+            if (PfClimber.Live) PfClimber.Live.FixedStep(Dt);
             Physics.Simulate(Dt); simT += Dt;
             W?.Sample();
         }
@@ -99,7 +101,7 @@ namespace Fortress.EditorTools
         class Watch
         {
             public Rigidbody frame;
-            public float drift, driftAt, yaw, tilt, relSpeed, relSpeedAt, relSpin, worldSpeed, worldSpin, stretch, pen, slip, path; public int steps;
+            public float drift, driftAt, yaw, tilt, relSpeed, relSpeedAt, relSpin, worldSpeed, worldSpin, stretch, pen, slip, path; public int steps, gripSteps, hangSteps;
             Vector3 start, prev, hand0; float yaw0, prevYaw; bool g0; float t0;
             public Watch(Rigidbody frame) { this.frame = frame; start = prev = Rel(); yaw0 = prevYaw = RelYaw(); t0 = simT; }
             public Vector3 Rel() { var rb = H.body.Rb; return frame ? Quaternion.Inverse(frame.rotation) * (rb.position - frame.position) : rb.position; }
@@ -117,6 +119,7 @@ namespace Fortress.EditorTools
                 worldSpeed = Mathf.Max(worldSpeed, rb.linearVelocity.magnitude); worldSpin = Mathf.Max(worldSpin, rb.angularVelocity.magnitude * Mathf.Rad2Deg);
                 stretch = Mathf.Max(stretch, (H.arm.HandPos - H.intent.ShoulderWorld()).magnitude - H.intent.L);
                 pen = Mathf.Max(pen, Mathf.Max(BodyPen(), ArmPen()));
+                if (H.state.gripped) { gripSteps++; if (H.state.hanging) hangSteps++; }
                 if (H.state.gripped) { Vector3 hl = RelPoint(H.arm.HandPos); if (!g0) { g0 = true; hand0 = hl; } slip = Mathf.Max(slip, (hl - hand0).magnitude); } else g0 = false;
             }
             public float End => (Rel() - start).magnitude;
@@ -132,7 +135,8 @@ namespace Fortress.EditorTools
         static void Place(Rigidbody f, Vector3 local, float yaw)
         {
             Vector3 p = World(f, local) + Vector3.up * (Arm2Body.Height * 0.5f + 0.01f); Quaternion r = (f ? f.rotation : Quaternion.identity) * Quaternion.Euler(0f, yaw, 0f);
-            H.PlaceAtStart(p, r); if (H.cam) H.cam.ResetView();
+            var cl = PfClimber.Live; if (cl) cl.TeleportWith(() => H.PlaceAtStart(p, r)); else H.PlaceAtStart(p, r);
+            if (H.cam) H.cam.ResetView();
         }
         static string Save(string name, string text)
         {
@@ -335,6 +339,87 @@ namespace Fortress.EditorTools
             catch (System.Exception e) { sb.Append("ошибка: " + e + "\n"); }
             finally { End(); }
             return Save("trace", sb.ToString());
+        }
+
+        static readonly Vector3 ClimberHome = new Vector3(0.75f, 0.15f, 0.1f);
+        /// <summary>ГРУЗ: посадить альпиниста на спину (тем же крюком, что по F: PfClimber.Hook, ждём, пока сядет) или снять и вернуть
+        /// на его место на полу. Постановка для замера, не движение в игре.</summary>
+        static bool Load(bool on)
+        {
+            var cl = PfClimber.Live; if (!cl) return false;
+            var crb = cl.GetComponent<Rigidbody>();
+            if (!on)
+            {
+                if (cl.Hooked) cl.Unhook(null);
+                crb.position = ClimberHome; crb.rotation = Quaternion.identity; cl.transform.SetPositionAndRotation(ClimberHome, Quaternion.identity);
+                crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero; Physics.SyncTransforms();
+                return true;
+            }
+            if (cl.Seated) return true;
+            if (cl.Hooked) cl.Unhook(null);
+            H.PlaceAtStart(new Vector3(0f, Arm2Body.Height * 0.5f + 0.01f, 0f), Quaternion.identity);
+            crb.position = ClimberHome; crb.rotation = Quaternion.identity; cl.transform.SetPositionAndRotation(ClimberHome, Quaternion.identity);
+            crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero; Physics.SyncTransforms();
+            Hold(() => H.arm.HandPos, 0.4f, false, Vector2.zero);
+            if (!cl.Hook()) return false;
+            for (float t = 0f; t < 5f && cl.Hooked && !cl.Seated; t += 0.1f) Hold(() => H.arm.HandPos, 0.1f, false, Vector2.zero);
+            Hold(() => H.arm.HandPos, 0.3f, false, Vector2.zero);
+            return cl.Seated;
+        }
+
+        /// <summary>Что касается тела героя прямо сейчас (для разбора): число касаний, сколько из них «опора» (нормаль вверх), чьи.</summary>
+        static string Contacts()
+        {
+            var bc = H.arm.bodyContact; if (!bc) return "нет"; int up = 0; var names = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < bc.count; i++) { if (bc.normals[i].y > 0.3f) up++; names.Add(bc.bodies[i] ? bc.bodies[i].name : "мир"); }
+            return $"{bc.count} (опорных {up}; {string.Join(", ", names)})";
+        }
+
+        /// <summary>СТРОКА И: С АЛЬПИНИСТОМ НА СПИНЕ. Тот же сценарий, что строка Г (хват перед собой, «на себя» 120 px на разгоне площадки,
+        /// удержание, жест вбок 100 px, отпустил) — на полу и на каждой площадке, без груза и с грузом. Автор 10.12: «с человеком на
+        /// спине на движущейся платформе не смог нормально двигаться… какое-то торможение, трение бесконечное».</summary>
+        public static string RowI()
+        {
+            string err = Begin(); if (err != null) return err;
+            var sb = new StringBuilder("СТРОКА И — с альпинистом на спине: действие как в строке Г, без груза и с грузом\n"); int bad = 0;
+            try
+            {
+                var spots = new System.Collections.Generic.List<(string, string, Vector3, float)> { ("пол", null, new Vector3(0f, 0f, -3f), 0f) };
+                spots.AddRange(Spots);
+                var cl = PfClimber.Live; if (!cl) return "в сцене нет альпиниста (пересобрать лабораторию)";
+                foreach (bool load in new[] { false, true })
+                {
+                    float pull0 = 0f, yaw0 = 0f;
+                    foreach (var (name, mover, local, yaw) in spots)
+                    {
+                        var mv = mover != null ? Mv(mover) : null; var f = mv ? mv.Rb : null;
+                        Reset(); bool seated = Load(load); int breaks0 = cl.Breaks;
+                        Reset(); Place(f, local, yaw);
+                        Hold(() => H.arm.HandPos, 0.4f, false, Vector2.zero);
+                        Vector3 cur = Ahead(f, 0.45f, 0f, local.y);
+                        Hold(() => World(f, cur), PlatformLabBuilder.Dwell - 0.4f - 0.7f, false, Vector2.zero);
+                        Hold(() => World(f, cur), 0.4f, true, Vector2.zero);
+                        bool got = H.state.gripped && H.state.gripBody == f; string touch = Contacts();
+                        W = new Watch(f); Vector3 r0 = W.Rel(); float y0 = W.RelYaw();
+                        Hold(() => World(f, cur), 0.6f, true, new Vector2(0f, -2f)); Hold(() => World(f, cur), 0.6f, true, Vector2.zero);
+                        float pulled = (W.Rel() - r0).magnitude;
+                        Hold(() => World(f, cur), 0.5f, true, new Vector2(2f, 0f)); Hold(() => World(f, cur), 0.6f, true, Vector2.zero);
+                        float turned = Mathf.DeltaAngle(y0, W.RelYaw()); float hangShare = W.gripSteps > 0 ? (float)W.hangSteps / W.gripSteps : 0f;
+                        Hold(() => H.arm.HandPos, 0.3f, false, Vector2.zero); Vector3 r1 = W.Rel();
+                        Hold(() => H.arm.HandPos, 1f, false, Vector2.zero);
+                        float after = (W.Rel() - r1).magnitude;
+                        if (f == null) { pull0 = pulled; yaw0 = turned; }
+                        bool ok = got && (!load || seated) && cl.Breaks == breaks0 && Mathf.Abs(pulled - pull0) < 0.1f * Mathf.Max(pull0, 0.05f) && Mathf.Abs(Mathf.DeltaAngle(turned, yaw0)) < 5f && hangShare < 0.02f && after < 0.02f && W.pen < 0.005f && W.tilt < 5f;
+                        if (!ok) bad++;
+                        sb.Append($"{(load ? "С ГРУЗОМ" : "без груза")} | {name}: {(ok ? "ок" : "ПЛОХО")} | {(load ? (seated ? "альпинист на спине" : "альпинист НЕ СЕЛ") + (cl.Breaks > breaks0 ? $", СОРВАЛСЯ ({cl.LastBreakForce:F0} Н)" : $", сила в сочленении до {cl.PeakForce:F0} Н") + " | " : "")}хват: {(got ? "да" : "НЕТ")} | «на себя»: {pulled * 100f:F1} см (на полу {pull0 * 100f:F1}) | вбок: курс {turned:+0.0;-0.0}° (на полу {yaw0:+0.0;-0.0}) | «вис» при хвате: {hangShare * 100f:F0} % шагов | касания тела при хвате: {touch} | после отпускания: уход {after * 1000f:F0} мм | наклон {W.tilt:F1}° | в твёрдом {W.pen * 1000f:F1} мм\n"); W = null;
+                    }
+                }
+                sb.Append(bad == 0 ? "ИТОГО: всё ок\n" : $"ИТОГО: плохо в {bad} строках\n");
+                sb.Append("пороги: путь тяги отличается от пола (с тем же грузом) < 10 %, курс < 5°, «вис» при хвате < 2 % шагов, альпинист не срывается, наклон < 5°, в твёрдом < 5 мм\n");
+            }
+            catch (System.Exception e) { sb.Append("ошибка: " + e + "\n"); }
+            finally { End(); }
+            return Save("I", sb.ToString());
         }
 
         static readonly (string name, string body, string grip)[] Cross = {

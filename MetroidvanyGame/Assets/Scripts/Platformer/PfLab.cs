@@ -33,7 +33,9 @@ namespace Fortress.Platformer
                 Vector3 sp = rb ? rb.position : support.position; Quaternion sr = rb ? rb.rotation : support.rotation;
                 p = sp + sr * local; r = sr * r;
             }
-            hero.PlaceAtStart(p + Vector3.up * (Arm2Body.Height * 0.5f + 0.01f), r);
+            // альпинист на спине переезжает вместе с героем (как при возврате к отметке)
+            var cl = PfClimber.Live; Vector3 at = p + Vector3.up * (Arm2Body.Height * 0.5f + 0.01f);
+            if (cl) cl.TeleportWith(() => hero.PlaceAtStart(at, r)); else hero.PlaceAtStart(at, r);
             if (hero.cam) hero.cam.ResetView();
         }
 
