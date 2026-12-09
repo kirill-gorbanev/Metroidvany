@@ -178,6 +178,9 @@ namespace Fortress.Hero.Arm2
         [Tooltip("Призрак кисти (цель под курсором) виден, когда кисть отстала от цели дальше этого, м.")]
         public float ghostShowAt = 0.04f;
 
+        [Tooltip("Рисовать призрак кисти (голубой шар цели). Автор 2026-12-09: «этого индикатора не должно быть» — выключено; логика цели кисти от него не зависит.")]
+        public bool showGhost = false;
+
         PhysicsMaterial mat;
         Vector3 ghostPos, ghostVel, elbowPrev, elbowVel, pullDir = Vector3.forward; bool hasElbowPrev, wasGripped;
         /// <summary>Где сейчас призрак-цель (идёт к цели намерения с пределом скорости).</summary>
@@ -591,7 +594,7 @@ namespace Fortress.Hero.Arm2
             if (!ghostVisual) return;
             var st = hero.state;
             Vector3 handDrawn = fore.transform.TransformPoint(tipLocal);
-            bool show = st.handTargetValid && Vector3.Distance(handDrawn, st.handTarget) > ghostShowAt;
+            bool show = showGhost && st.handTargetValid && Vector3.Distance(handDrawn, st.handTarget) > ghostShowAt;
             if (ghostVisual.gameObject.activeSelf != show) ghostVisual.gameObject.SetActive(show);
             if (show) ghostVisual.position = st.handTarget;
         }
