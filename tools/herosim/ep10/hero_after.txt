@@ -1,0 +1,33 @@
+scene=Assets/Scenes/PlatformLab.unity dirty=False
+Тело | CapsuleCollider | lp=(0.0000, 0.1000, 0.0000) lr=(0.00, 0.00, 0.00) ls=(1.000, 1.000, 1.000) c=(-0.0650, -0.0150, 0.0000) r=0,085 h=0,3 d=2
+Тело | CapsuleCollider | lp=(0.0000, 0.1000, 0.0000) lr=(0.00, 0.00, 0.00) ls=(1.000, 1.000, 1.000) c=(0.0650, -0.0150, 0.0000) r=0,085 h=0,3 d=2
+Тело | CapsuleCollider | lp=(0.0000, 0.1000, 0.0000) lr=(0.00, 0.00, 0.00) ls=(1.000, 1.000, 1.000) c=(0.0000, 0.0150, 0.0000) r=0,085 h=0,3 d=2
+Тело | SphereCollider | lp=(0.0000, 0.1000, 0.0000) lr=(0.00, 0.00, 0.00) ls=(1.000, 1.000, 1.000) c=(0.2000, 0.1400, 0.0000) r=0,03
+Рука: плечевое звено | CapsuleCollider | lp=(0.2000, 0.2400, 0.0000) lr=(1.96, 32.59, 0.00) ls=(1.000, 1.000, 1.000) c=(0.0000, 0.0000, 0.1850) r=0,02 h=0,27 d=2
+Рука: предплечье с кистью | CapsuleCollider | lp=(0.3723, 0.2291, 0.2695) lr=(40.31, 311.15, 0.00) ls=(1.000, 1.000, 1.000) c=(0.0000, 0.0000, 0.1500) r=0,02 h=0,3 d=2
+Рука: предплечье с кистью | SphereCollider | lp=(0.3723, 0.2291, 0.2695) lr=(40.31, 311.15, 0.00) ls=(1.000, 1.000, 1.000) c=(0.0000, 0.0000, 0.3000) r=0,035
+R Robot_Body parent=Тело lp=(0.000, 0.000, 0.000)
+R Робот: плечевое звено parent=Рука: плечевое звено lp=(0.000, 0.000, 0.000)
+R Робот: предплечье parent=Рука: предплечье с кистью lp=(0.000, 0.000, 0.000)
+R Призрак кисти: рисунок parent=HeroArm2 lp=(0.200, 0.035, 0.420)
+RB Тело m=1 com=(0.0014, -0.0040, 0.0000) it=(0.00724, 0.01000, 0.00666)
+RB Рука: плечевое звено m=1 com=(0.0000, 0.0000, 0.1850) it=(0.00561, 0.00561, 0.00020)
+RB Рука: предплечье с кистью m=1 com=(0.0000, 0.0000, 0.1999) it=(0.00981, 0.00981, 0.00029)
+scene Assets/Scenes/Grid_fortress.unity usesHero=False
+scene Assets/Scenes/Grid_test.unity usesHero=False
+scene Assets/Scenes/HeroArena.unity usesHero=False
+scene Assets/Scenes/HeroArena2.unity usesHero=False
+scene Assets/Scenes/HeroArena3.unity usesHero=False
+scene Assets/Scenes/HeroArena4.unity usesHero=False
+scene Assets/Scenes/HeroArena5.unity usesHero=False
+scene Assets/Scenes/HeroArena6.unity usesHero=False
+scene Assets/Scenes/HeroArena7.unity usesHero=False
+scene Assets/Scenes/HeroArena8.unity usesHero=False
+scene Assets/Scenes/HeroArm2Sandbox.unity usesHero=True
+scene Assets/Scenes/HeroArmCourse.unity usesHero=False
+scene Assets/Scenes/HeroProto.unity usesHero=False
+scene Assets/Scenes/Mountain01.unity usesHero=True
+scene Assets/Scenes/Platformer01.unity usesHero=True
+scene Assets/Scenes/Platformer02.unity usesHero=True
+scene Assets/Scenes/PlatformLab.unity usesHero=True
+scene Assets/Scenes/RigTests.unity usesHero=False

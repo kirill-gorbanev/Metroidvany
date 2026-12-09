@@ -78,10 +78,91 @@ namespace Fortress.EditorTools
                 Vector3 focus = bodyGo.transform.position + Vector3.up * orbit.lookHeight;
                 camGo.transform.SetPositionAndRotation(focus - rot * Vector3.forward * orbit.distance, rot);
             }
+            ApplyRobotLook(root);
             PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             Object.DestroyImmediate(root);
             AssetDatabase.SaveAssets();
             Debug.Log("[Arm2] префаб героя: " + PrefabPath);
+        }
+
+
+        // ---------- ВИД: робот из QuadShell (ep10). Только меши и материал на существующих звеньях; коллайдеры, массы, суставы не трогаются ----------
+        const string RobotDir = "Assets/Location/Mountain/Models/";
+
+        static Material RobotMaterial()
+        {
+            string p = MatDir + "/Arm2 робот.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (m) return m;
+            void Tex(string n, bool normal, bool srgb)
+            {
+                var ti = (TextureImporter)AssetImporter.GetAtPath(RobotDir + n);
+                if (ti == null) return;
+                bool ch = false;
+                if (normal && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; ch = true; }
+                if (!normal && ti.sRGBTexture != srgb) { ti.sRGBTexture = srgb; ch = true; }
+                if (ch) ti.SaveAndReimport();
+            }
+            Tex("T_Robot_BaseColor.png", false, true); Tex("T_Robot_Normal.png", true, false);
+            Tex("T_Robot_MaskMap.png", false, false); Tex("T_Robot_Emissive.png", false, true);
+            m = Fortress.Rendering.FortRender.NewLit(Color.white, 0.5f, "Arm2 робот");
+            Texture T(string n) => AssetDatabase.LoadAssetAtPath<Texture>(RobotDir + n);
+            m.SetTexture("_BaseColorMap", T("T_Robot_BaseColor.png"));
+            m.SetTexture("_NormalMap", T("T_Robot_Normal.png"));
+            m.SetTexture("_MaskMap", T("T_Robot_MaskMap.png"));
+            m.SetTexture("_EmissiveColorMap", T("T_Robot_Emissive.png"));
+            m.SetColor("_EmissiveColor", Color.white);
+            m.SetFloat("_Metallic", 1f); m.SetFloat("_Smoothness", 1f);
+            m.SetFloat("_SmoothnessRemapMin", 0f); m.SetFloat("_SmoothnessRemapMax", 1f);
+            m.SetFloat("_AORemapMin", 0f); m.SetFloat("_AORemapMax", 1f);
+            Fortress.Rendering.FortRender.Validate(m);
+            AssetDatabase.CreateAsset(m, p);
+            return m;
+        }
+
+        static void PutRobotPart(Transform parent, string fbx, string name)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(RobotDir + fbx);
+            if (!prefab) { Debug.LogWarning("[Arm2] нет модели " + fbx); return; }
+            var g = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            g.name = name; g.transform.SetParent(parent, false);
+            g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; g.transform.localScale = Vector3.one;
+            var m = RobotMaterial();
+            foreach (var r in g.GetComponentsInChildren<Renderer>()) { var ms = new Material[r.sharedMaterials.Length]; for (int i = 0; i < ms.Length; i++) ms[i] = m; r.sharedMaterials = ms; }
+            foreach (var c in g.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+        }
+
+        static void DropVisual(Transform root, string n, Transform parent)
+        {
+            var kill = new System.Collections.Generic.List<GameObject>();
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == n && t.parent == parent) kill.Add(t.gameObject);
+            foreach (var k in kill) Object.DestroyImmediate(k);
+        }
+
+        /// <summary>Надеть робота на готового героя (в памяти или в префабе): рисунок-примитивы тела и руки заменяются мешами.</summary>
+        public static void ApplyRobotLook(GameObject root)
+        {
+            var body = root.transform.Find("Тело");
+            var up = root.transform.Find("Рука: плечевое звено"); var fo = root.transform.Find("Рука: предплечье с кистью");
+            if (!body || !up || !fo) { Debug.LogWarning("[Arm2] ApplyRobotLook: нет звеньев"); return; }
+            DropVisual(root.transform, "Тело: рисунок", body); DropVisual(root.transform, "Тело: лицо", body); DropVisual(root.transform, "Тело: плечо", body);
+            DropVisual(root.transform, "Робот: корпус", body);
+            DropVisual(root.transform, "рисунок", up); DropVisual(root.transform, "Робот: плечевое звено", up);
+            DropVisual(root.transform, "рисунок", fo); DropVisual(root.transform, "кисть: рисунок", fo); DropVisual(root.transform, "Робот: предплечье", fo);
+            PutRobotPart(body, "Robot_Body.fbx", "Робот: корпус");
+            PutRobotPart(up, "Robot_UpperArm.fbx", "Робот: плечевое звено");
+            PutRobotPart(fo, "Robot_ForeArm.fbx", "Робот: предплечье");
+        }
+
+        [MenuItem("Fortress/Hero2/Dress Hero as Robot (патч префаба)")]
+        public static void DressPrefab()
+        {
+            if (EditorApplication.isPlaying) { Debug.LogWarning("[Arm2] выйди из Play"); return; }
+            var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            try { ApplyRobotLook(root); PrefabUtility.SaveAsPrefabAsset(root, PrefabPath); }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Arm2] герой одет роботом: " + PrefabPath);
         }
 
         // ---------- РУКА (срез 2): два звена-тела на суставах, призрак-цель, привод кисти ----------
