@@ -20,7 +20,7 @@ namespace Fortress.Platformer
         [Tooltip("Насколько близко (по горизонтали, от центра тела героя до альпиниста) надо быть, чтобы зацепить, м.")]
         public float hookRange = 0.75f;
         [Tooltip("Предел сочленения, Н: выше — альпинист отрывается.")]
-        public float breakForce = 1500f;
+        public float breakForce = 3500f;
         [Tooltip("Скорость, с которой крюк подтягивает альпиниста на спину, м/с.")]
         public float pullSpeed = 0.7f;
         [Tooltip("Скорость доворота альпиниста к положению на спине, 1/с.")]

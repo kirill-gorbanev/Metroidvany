@@ -16863,7 +16863,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fortress.Platformer.PfClimber
   hookRange: 0.75
-  breakForce: 1500
+  breakForce: 3500
   pullSpeed: 0.7
   turnRate: 6
   backSlot: {x: 0, y: 0.24333893, z: -0.03}
