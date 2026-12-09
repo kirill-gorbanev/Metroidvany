@@ -103,8 +103,8 @@ namespace Fortress.EditorTools
                 {
                     float u = i / (AR - 1f), v = j / (AR - 1f);
                     float steep = td.GetSteepness(u, v), hh = (td.GetInterpolatedHeight(u, v) - FootH) / PeakH;
-                    float rock = Mathf.InverseLerp(34f, 46f, steep - 14f * Mathf.Clamp01(hh - 0.45f));   // выше — снег держится и на крутом
-                    am[j, i, 0] = 1f - rock; am[j, i, 1] = rock;
+                    float snow = SnowAt(steep, Mathf.Clamp01(hh), u, v);      // то же правило, что в RepaintSnow
+                    am[j, i, 0] = snow; am[j, i, 1] = 1f - snow;
                 }
             td.SetAlphamaps(0, 0, am);
             EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
@@ -1347,8 +1347,8 @@ namespace Fortress.EditorTools
                 for (int i = 0; i < AR; i++)
                 {
                     float u = i / (AR - 1f), v = j / (AR - 1f), steep = td.GetSteepness(u, v), hh = (td.GetInterpolatedHeight(u, v) - FootH) / BigPeakH;
-                    float rock = Mathf.InverseLerp(34f, 46f, steep - 12f * Mathf.Clamp01(hh * 2f - 0.5f));
-                    am[j, i, 0] = 1f - rock; am[j, i, 1] = rock;
+                    float snow = SnowAt(steep, Mathf.Clamp01(hh), u, v);      // то же правило, что в RepaintSnow
+                    am[j, i, 0] = snow; am[j, i, 1] = 1f - snow;
                 }
             td.SetAlphamaps(0, 0, am);
             EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
@@ -1472,7 +1472,21 @@ namespace Fortress.EditorTools
             return "[Mountain] текстуры горы: камень и снег 1024² (цвет, нормаль, маска), смешивание по высоте; " + RepaintSnow();
         }
 
-        /// <summary>Слои заново: снег на всём, что не круче порога; порог растёт с высотой (наверху снег держится и на крутом).</summary>
+        /// <summary>Доля снега в точке (ep10: «сверху много снега, снизу мало»). Снег держится на круче, которая растёт с высотой (внизу 36°, наверху 90°),
+        /// а ниже снеговой линии лежит только пятнами. hh — высота 0 (подножие) … 1 (вершина); шум границы — тот же, что был.</summary>
+        static float SnowAt(float steep, float hh, float u, float v)
+        {
+            float Sm(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
+            float n = Fbm(u * 8f % 1f, v * 8f % 1f, 8, 4, 51, false) - 0.5f;
+            float hold = Mathf.Lerp(SnowHoldFoot, SnowHoldTop, Sm(SnowRampLo, SnowRampHi, hh));
+            float rockBySteep = Mathf.InverseLerp(hold - 6f, hold + 6f, steep + n * 14f);
+            float patch = Fbm(u * 5f % 1f, v * 5f % 1f, 5, 3, 77, false);
+            float cover = Mathf.Lerp(SnowFootPatch * Sm(0.45f, 0.7f, patch), 1f, Sm(SnowLineLo, SnowLineHi, hh + n * 0.15f));
+            return (1f - rockBySteep) * cover;
+        }
+        public static float SnowHoldFoot = 36f, SnowHoldTop = 90f, SnowRampLo = 0.05f, SnowRampHi = 0.70f, SnowFootPatch = 0.40f, SnowLineLo = 0.08f, SnowLineHi = 0.40f;   // гора крутая: выше подножия 50–75° (замер по высотам), поэтому «держит снег» 22°→62° из инструкции давало 95 % камня
+
+        /// <summary>Слои заново по правилу SnowAt: снег держится на круче, растущей с высотой; ниже снеговой линии — пятнами.</summary>
         [MenuItem("Fortress/Mountain/Repaint Snow (слои заново)")]
         public static void RepaintSnowMenu() { Debug.Log(RepaintSnow()); }
 
@@ -1487,9 +1501,8 @@ namespace Fortress.EditorTools
                 for (int i = 0; i < AR; i++)
                 {
                     float u = i / (AR - 1f), v = j / (AR - 1f), steep = td.GetSteepness(u, v), hh = Mathf.Clamp01((td.GetInterpolatedHeight(u, v) - FootH) / peak);
-                    steep += (Fbm(u * 8f % 1f, v * 8f % 1f, 8, 4, 51, false) - 0.5f) * 14f;      // граница снега неровная, как наддувы
-                    float rock = Mathf.InverseLerp(40f + 14f * hh, 52f + 14f * hh, steep);
-                    am[j, i, 0] = 1f - rock; am[j, i, 1] = rock; rockShare += rock;
+                    float snow = SnowAt(steep, hh, u, v), rock = 1f - snow;      // граница снега неровная — шум внутри SnowAt
+                    am[j, i, 0] = snow; am[j, i, 1] = rock; rockShare += rock;
                 }
             td.SetAlphamaps(0, 0, am); EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
             return $"[Mountain] слои перекрашены: камня {rockShare / (AR * AR) * 100f:F0} %";
