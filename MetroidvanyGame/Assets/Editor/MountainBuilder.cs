@@ -434,9 +434,8 @@ namespace Fortress.EditorTools
         });
 
         const string FlagDir = "Assets/Kits/QProps/Models/";
-        public static float PickScale = 0.5f, PickSink = 0.04f, BannerScale = 0.12f;
-        public static Vector3 BannerAt = new Vector3(0.17f, 0.55f, 0f);
-
+        public static float PoleScale = 0.4f, PickSink = 0.04f, BannerScale = 0.22f, BannerDrop = 0.03f;
+        
         static Material FlagCloth(string name, Color tint, float glow)
         {
             string path = $"{Dir}/Materials/{name}.mat";
@@ -446,7 +445,7 @@ namespace Fortress.EditorTools
                 foreach (var m in r.sharedMaterials) if (m && m.name == "MI_Banner") baseMat = m;
             if (!baseMat) baseMat = AssetDatabase.FindAssets("MI_Banner t:Material").Length > 0 ? AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(AssetDatabase.FindAssets("MI_Banner t:Material")[0])) : null;
             Material m2 = baseMat ? new Material(baseMat) : Fortress.Rendering.FortRender.NewLit(tint, 0.2f, name);
-            m2.name = name; Fortress.Rendering.FortRender.SetColor(m2, tint);
+            m2.name = name; Fortress.Rendering.FortRender.SetBaseMap(m2, null); Fortress.Rendering.FortRender.SetColor(m2, tint);   // ткань однотонная: издалека читается цвет, не рисунок
             m2.SetFloat("_DoubleSidedEnable", 1f);                      // вымпел виден с обеих сторон
             if (glow > 0f) m2.SetColor("_EmissiveColor", tint * glow); else m2.SetColor("_EmissiveColor", Color.black);   // текстура ткани тёмная: состояние читается свечением
             Fortress.Rendering.FortRender.Validate(m2);
@@ -457,7 +456,7 @@ namespace Fortress.EditorTools
         public static void FlagLook(GameObject root)
         {
             var kill = new System.Collections.Generic.List<GameObject>();
-            foreach (Transform t in root.transform) if (t.name == "древко" || t.name == "полотнище" || t.name == "Флаг: шест" || t.name == "Флаг: вымпел") kill.Add(t.gameObject);
+            foreach (Transform t in root.transform) if (t.name == "древко" || t.name == "полотнище" || t.name == "Флаг: шест" || t.name == "Флаг: вымпел" || t.name == "Флаг: баннер") kill.Add(t.gameObject);
             foreach (var k in kill) Object.DestroyImmediate(k);
             var cp = root.GetComponent<PfCheckpoint>();
             GameObject Model(string fbx, string name)
@@ -467,24 +466,28 @@ namespace Fortress.EditorTools
                 foreach (var c in g.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
                 return g;
             }
-            var pick = Model("Pickaxe_Bronze.fbx", "Флаг: шест");
-            if (pick)
+            // Флажок — готовый баннер на деревянном столбе из набора (`Banner_2.fbx`: столб с отводом, планка, полотнище — материал MI_Banner).
+            // Отдельного шеста и флага в наборах нет; полотнище перекрашивается по состоянию (PfCheckpoint.postSlot).
+            var ban = Model("Banner_2.fbx", "Флаг: баннер");
+            if (ban)
             {
-                pick.transform.localScale *= PickScale;
-                // рукоять вертикально (поворот корня модели из импорта сохранён); низ — на PickSink в землю
-                var rs = pick.GetComponentsInChildren<Renderer>(); var bb = rs[0].bounds; foreach (var r in rs) bb.Encapsulate(r.bounds);
-                pick.transform.position += Vector3.up * (-bb.min.y - PickSink) + new Vector3(-bb.center.x, 0f, -bb.center.z);
+                ban.transform.localScale *= PoleScale;
+                var mr = ban.GetComponentInChildren<MeshRenderer>(); var mesh = mr.GetComponent<MeshFilter>().sharedMesh;
+                // низ ДЕРЕВА (подматериал 0 — столб) на PickSink в землю; кончик полотнища ниже столба уйдёт в снег
+                float woodMin = float.MaxValue; var vs = mesh.vertices;
+                foreach (int idx in mesh.GetIndices(0)) woodMin = Mathf.Min(woodMin, mr.transform.TransformPoint(vs[idx]).y);
+                ban.transform.position += Vector3.up * (-woodMin - PickSink);
+                var rs0 = ban.GetComponentsInChildren<Renderer>(); var bb = rs0[0].bounds; foreach (var r in rs0) bb.Encapsulate(r.bounds);
+                ban.transform.position += new Vector3(-bb.center.x, 0f, -bb.center.z);
             }
-            var ban = Model("Banner_2_Cloth.fbx", "Флаг: вымпел");
-            if (ban) { ban.transform.localScale *= BannerScale; ban.transform.localPosition = BannerAt; }
             if (cp && ban)
             {
                 var r = ban.GetComponentInChildren<Renderer>(); cp.post = r;
                 int slot = 0; var ms = r.sharedMaterials; for (int i = 0; i < ms.Length; i++) if (ms[i] && ms[i].name.Contains("Banner")) slot = i;
                 cp.postSlot = slot;
-                cp.idle = FlagCloth("Флаг не взят", new Color(1f, 0.55f, 0.2f), 1.6f);
-                cp.visited = FlagCloth("Флаг был", new Color(0.55f, 0.58f, 0.62f), 0f);
-                cp.active = FlagCloth("Флаг горит", new Color(0.45f, 1f, 0.5f), 2.5f);
+                cp.idle = FlagCloth("Флаг не взят", new Color(1f, 0.3f, 0.05f), 300f);
+                cp.visited = FlagCloth("Флаг был", new Color(0.45f, 0.47f, 0.5f), 0f);
+                cp.active = FlagCloth("Флаг горит", new Color(0.3f, 1f, 0.4f), 300f);
                 var ms2 = r.sharedMaterials; ms2[slot] = cp.idle; r.sharedMaterials = ms2;
             }
         }
