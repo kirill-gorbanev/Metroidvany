@@ -589,6 +589,40 @@ namespace Fortress.EditorTools
         public const string PrefabDir = Dir + "/Prefabs";
         const float RockBase = 0.24f;
 
+        // ---------- ep10: коричневые камни-зацепы (только материал: форма, размер и коллайдеры те же) ----------
+        const string RockMatPath = Dir + "/Materials/Зацеп камень.mat", RockBrownTex = Dir + "/Models/T_GrabRock_Brown.png", StoneMatPath = "Assets/Kits/Materials/EX_Stone.mat";
+
+        static Material RockMat()
+        {
+            var have = AssetDatabase.LoadAssetAtPath<Material>(RockMatPath); if (have) return have;
+            var src = AssetDatabase.LoadAssetAtPath<Material>(StoneMatPath); var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(RockBrownTex);
+            if (!src || !tex) return null;
+            var m = new Material(src); m.name = "Зацеп камень";
+            Fortress.Rendering.FortRender.SetBaseMap(m, tex); m.enableInstancing = true;
+            Fortress.Rendering.FortRender.Validate(m);
+            AssetDatabase.CreateAsset(m, RockMatPath); return m;
+        }
+
+        /// <summary>Всем рендерерам модели камня — коричневый материал (EX_Stone общий для набора — не трогается).</summary>
+        static void PaintRock(GameObject vis)
+        {
+            var m = RockMat(); if (!m) { Debug.LogWarning("[Mountain] нет материала камня"); return; }
+            foreach (var r in vis.GetComponentsInChildren<Renderer>(true)) { var ms = new Material[Mathf.Max(1, r.sharedMaterials.Length)]; for (int i = 0; i < ms.Length; i++) ms[i] = m; r.sharedMaterials = ms; }
+        }
+
+        [MenuItem("Fortress/Mountain/Recolor Grab Rocks (коричневые)")]
+        public static void RecolorRocksMenu()
+        {
+            if (EditorApplication.isPlaying) { Debug.LogWarning("[Mountain] выйди из Play"); return; }
+            int n = 0;
+            foreach (var g in AssetDatabase.FindAssets("GrabRock_ t:Prefab", new[] { PrefabDir }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(g); var root = PrefabUtility.LoadPrefabContents(path);
+                try { foreach (Transform c in root.transform) if (c.name != "зацеп") PaintRock(c.gameObject); PrefabUtility.SaveAsPrefabAsset(root, path); n++; } finally { PrefabUtility.UnloadPrefabContents(root); }
+            }
+            AssetDatabase.SaveAssets(); Debug.Log("[Mountain] коричневый материал: префабов камней " + n);
+        }
+
         static GameObject RockPrefab(int kind)
         {
             if (!AssetDatabase.IsValidFolder(PrefabDir)) AssetDatabase.CreateFolder(Dir, "Prefabs");
@@ -610,6 +644,7 @@ namespace Fortress.EditorTools
                 b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
                 vis.transform.position += new Vector3(0f, -0.03f, 0f) - b.center;
                 foreach (var r in rs) foreach (var m in r.sharedMaterials) if (m && !m.enableInstancing) { m.enableInstancing = true; EditorUtility.SetDirty(m); }
+                PaintRock(vis);
             }
             foreach (var t in tmp.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = true;
             var saved = PrefabUtility.SaveAsPrefabAsset(tmp, path);

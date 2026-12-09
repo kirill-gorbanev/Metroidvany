@@ -126,10 +126,22 @@ PrefabInstance:
       propertyPath: m_StaticEditorFlags
       value: 2147483647
       objectReference: {fileID: 0}
+    - target: {fileID: 4139425137042735237, guid: 60adf80ac2047294e8001b0a58504376, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 41ce2e8de71ded04ab140832dc1a8aa1, type: 2}
+    - target: {fileID: 5740934093194521449, guid: 60adf80ac2047294e8001b0a58504376, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 41ce2e8de71ded04ab140832dc1a8aa1, type: 2}
     - target: {fileID: 7613638600945841534, guid: 60adf80ac2047294e8001b0a58504376, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 2147483647
       objectReference: {fileID: 0}
+    - target: {fileID: 8581107178756943496, guid: 60adf80ac2047294e8001b0a58504376, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 41ce2e8de71ded04ab140832dc1a8aa1, type: 2}
     - target: {fileID: 8743066067189823151, guid: 60adf80ac2047294e8001b0a58504376, type: 3}
       propertyPath: m_Name
       value: Stone2
