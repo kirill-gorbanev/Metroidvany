@@ -298,7 +298,7 @@ MonoBehaviour:
   press: 0.003
   backK: 0.45
   pullGain: 1
-  nubRadius: 0.14
+  nubRadius: 0.18
   railRadius: 0.4
   railThickness: 0.02
   hangMetersPerPx: 0.0012

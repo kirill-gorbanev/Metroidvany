@@ -200,11 +200,13 @@ namespace Fortress.Hero.Arm2
         bool TryGripHold()
         {
             var st = hero.state; var hd = st.targetHold;
-            if (!hd) return false;
             Vector3 hand = hero.arm.HandPos;
+            // цель — не зацеп, но кисть уже лежит у камня или перил (курсор чуть в стороне): берётся зацеп, а не склон под ним
+            if (!hd) hd = hero.intent.HoldAtHand(hand, holdGrabDistance);
+            if (!hd) return false;
             // кисть у самого зацепа — с любой его стороны (запись автора 00:32: кисть оказалась за перилами и до «своей» точки не дошла)
             Vector3 onHold = hd.At(hd.ClosestTo(hand));
-            float thick = hd is Proto.ProtoNub ? 0.03f : hero.intent.railThickness;
+            float thick = hero.intent.HoldThickness(hd);
             if ((hand - onHold).magnitude > thick + hero.intent.handRadius + holdGrabDistance) return true;   // цель — зацеп, кисть ещё летит: ждём, за пол не берёмся
             var col = hd.GetComponentInChildren<Collider>();
             var fore = hero.arm.fore;

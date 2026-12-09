@@ -59,7 +59,7 @@ namespace Fortress.Hero.Arm2
         [Header("Зацепы (срез 7)")]
         [Arm2Tune("зацеп: радиус камня, м", 0.02f, 0.3f)]
         [Tooltip("Курсор (его луч) ближе этого к камню — кисть идёт на камень.")]
-        public float nubRadius = 0.14f;
+        public float nubRadius = 0.18f;   // автор 09.12: «радиус должен быть чуть-чуть больше» (было 0.14)
         [Arm2Tune("зацеп: радиус перил, м", 0.02f, 0.4f)]
         public float railRadius = 0.40f;
         [Tooltip("Радиус перил (м): кисть ложится на них сбоку.")]
@@ -221,7 +221,10 @@ namespace Fortress.Hero.Arm2
                     // Перила подняты над поверхностью: «рядом» меряется ВДОЛЬ поверхности под курсором, без высоты перил. Запись автора
                     // 15:03: курсор на склоне в 0.25 м сбоку от перил, а до оси 0.33 (высота 0.22 съедала радиус) — автозахвата не было,
                     // кисть ложилась на голый склон 36° и съезжала.
-                    if (onSurface) { sp = hd.ClosestTo(hit.point); Vector3 dv = hd.At(sp) - hit.point; if (!(hd is Proto.ProtoNub)) dv = Vector3.ProjectOnPlane(dv, hit.normal); dist = dv.magnitude; }
+                    // Камень — так же (автор 09.12: «рука близко, но зацепиться не может»). Отрезок камня лежит на его верхушке,
+                    // в 5–10 см над склоном: курсор на склоне в 10 см сбоку от камня давал 3D-расстояние 0.14–0.18 — мимо радиуса.
+                    // Бот на поле камней: промах курсора 10 см — камень 80 %, 15 см — 57 %, 20 см — 0 %.
+                    if (onSurface) { sp = hd.ClosestTo(hit.point); Vector3 dv = Vector3.ProjectOnPlane(hd.At(sp) - hit.point, hit.normal); dist = dv.magnitude; }
                     else { dist = hd.ClosestToRay(ray, out sp) * 2f; }
                     if (dist > rad) continue;
                     Vector3 hp = HoldHandPoint(hd, hd.At(sp), S);
@@ -499,6 +502,29 @@ namespace Fortress.Hero.Arm2
             side = side.sqrMagnitude > 1e-6f ? side.normalized : Vector3.up;
             return onSegment + side * (railThickness + handRadius - press);
         }
+
+        /// <summary>ЗАЦЕП У САМОЙ КИСТИ (автор 09.12: «наводиться, когда мы мышкой или рукой вблизи от цели»). Кисть уже лежит на камне
+        /// или у перил (зазор до них не больше gap), а курсор чуть в стороне и цель — склон: хват берёт зацеп, а не склон под ним.
+        /// Было (бот на поле камней): кисть в 3–5 см от верха камня, хват — «за склон» по наклонной грани камня, съезд и отпуск.
+        /// Сектор руки — тот же, что у наведения. Запросов к физике нет.</summary>
+        public Proto.ProtoHold HoldAtHand(Vector3 hand, float gap)
+        {
+            if (holds == null) return null;
+            var rb = hero.body.Rb; Vector3 S = ShoulderWorld(), face = rb.rotation * Vector3.forward; face.y = 0f;
+            Vector3 hs = hand - S; hs.y = 0f;
+            float a = hs.sqrMagnitude > 1e-4f && face.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(face, hs, Vector3.up) : 0f;
+            if (a < -sectorLeft || a > sectorRight) return null;
+            Proto.ProtoHold best = null; float bd = gap;
+            for (int i = 0; i < holds.Length; i++)
+            {
+                var hd = holds[i]; if (!hd || !hd.isActiveAndEnabled) continue;
+                float d = (hand - hd.At(hd.ClosestTo(hand))).magnitude - HoldThickness(hd) - handRadius;
+                if (d <= bd) { bd = d; best = hd; }
+            }
+            return best;
+        }
+        /// <summary>Толщина зацепа от его отрезка (м): камень — 3 см, перила — railThickness.</summary>
+        public float HoldThickness(Proto.ProtoHold hd) => hd is Proto.ProtoNub ? 0.03f : railThickness;
 
         Proto.ProtoHold[] holds;
         void Start() { RescanHolds(); }
