@@ -4,18 +4,18 @@ using UnityEngine;
 namespace Fortress.Platformer
 {
     /// <summary>ПОЛОМКА РОБОТА (автор 12.12: «большое падение = поломка бота»; «сломался» = возврат к последнему флажку-сейву).
-    /// Большое падение — тот же удар, что убивает альпиниста: скорость корпуса героя была не меньше порога (5.5 м/с) и за ~0.1 с упала вдвое.
+    /// Большое падение — тот же удар, что убивает альпиниста: скорость героя ВНИЗ была не меньше порога (5.0 м/с) и за ~0.1 с полная скорость упала вдвое (PfImpactReader).
     /// Удар читается снаружи (контроллер Arm2 и ввод не меняются). Через паузу «разглядеть» герой возвращается к последней отметке тем же
     /// путём, что клавиша R (PfRun.ReturnToCheckpoint: альпинист на спине едет с ним, строка «Назад к отметке» — прежняя). Без груза тоже.
     /// Растёт на приёмной (PfBodyShop.Awake), в сцену руками не кладётся.</summary>
     public class PfRobotBreak : MonoBehaviour
     {
-        [Tooltip("Скорость корпуса при ударе, м/с (замер: обычная игра ≤ 2.5, большое падение ≥ 8)")] public float breakImpact = 5.5f;
+        [Tooltip("Скорость падения ВНИЗ при ударе, м/с (замер: обычная игра ≤ 1.7 вниз, большое падение ≥ 7.8)")] public float breakImpact = 5.0f;
         [Tooltip("Сколько секунд робот лежит после удара, прежде чем вернуться к отметке")] public float lieFor = 1.2f;
         public static int Breaks { get; private set; }
         public static float LastImpactSpeed { get; private set; }
 
-        readonly float[] spd = new float[6]; int spdI; float returnAt = -1f;
+        readonly PfImpactReader impact = new PfImpactReader(); float returnAt = -1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Breaks = 0; LastImpactSpeed = 0f; }
@@ -23,18 +23,18 @@ namespace Fortress.Platformer
         void FixedUpdate()
         {
             var h = Arm2Hero.Live; if (!h || !h.body) return;
-            float v = h.body.Rb.linearVelocity.magnitude; spd[spdI++ % spd.Length] = v;
-            if (returnAt >= 0f) return;
-            float peak = 0f; foreach (var x in spd) peak = Mathf.Max(peak, x);
-            if (peak >= breakImpact && v < peak * 0.5f) { LastImpactSpeed = peak; Breaks++; returnAt = Time.time + lieFor; }
+            float hit = impact.Read(h.body.Rb, breakImpact);
+            if (returnAt >= 0f || hit <= 0f) return;
+            LastImpactSpeed = hit; Breaks++; returnAt = Time.time + lieFor;
+            Debug.Log($"[Падение] робот сломан: удар вниз {hit:F1} м/с в {h.body.Rb.position:F1}, возврат к сейву через {lieFor:F1} с");
         }
 
         void Update()
         {
             if (returnAt < 0f || Time.time < returnAt) return;
-            returnAt = -1f; System.Array.Clear(spd, 0, spd.Length);
+            returnAt = -1f; impact.Clear();
             PfRun.ReturnToCheckpoint();
-            System.Array.Clear(spd, 0, spd.Length);
+            impact.Clear();
         }
     }
 }

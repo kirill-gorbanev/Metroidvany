@@ -44,9 +44,9 @@ namespace Fortress.Platformer
         // ~0.1 с упала вдвое — это удар. Порог 5.5 м/с (замер по 27 записям автора: обычная игра ≤ 2.5 м/с, большое падение ≥ 8; design/mountain_01.md).
         // Смертелен только удар, пока альпинист на спине или в руке героя.
         public bool Alive { get; private set; } = true;
-        [Tooltip("Скорость корпуса героя при ударе, м/с, с которой альпинист (на спине или в руке) погибает")] public float deadlyImpact = 5.5f;
+        [Tooltip("Скорость падения героя ВНИЗ, м/с, при ударе о которую альпинист (на спине или в руке) погибает")] public float deadlyImpact = 5.0f;
         public float LastImpactSpeed { get; private set; }
-        readonly float[] spd = new float[6]; int spdI; float carriedAt = -10f;
+        readonly PfImpactReader impact = new PfImpactReader(); float carriedAt = -10f;
 
         bool HeldByHero()
         {
@@ -57,12 +57,11 @@ namespace Fortress.Platformer
         void WatchImpact()
         {
             var hb = HeroBody(); if (!hb) return;
-            float v = hb.linearVelocity.magnitude; spd[spdI++ % spd.Length] = v;
+            float hit = impact.Read(hb, deadlyImpact);
             if (!Alive) return;
             if (Seated || Hooked || HeldByHero()) carriedAt = Time.time;
-            float peak = 0f; foreach (var x in spd) peak = Mathf.Max(peak, x);
             // «несли» — до 0.3 с назад: при самом ударе сочленение рвётся и тело уже не на спине в следующем шаге
-            if (peak >= deadlyImpact && v < peak * 0.5f && Time.time - carriedAt <= 0.3f) { LastImpactSpeed = peak; Alive = false; }
+            if (hit > 0f && Time.time - carriedAt <= 0.3f) { LastImpactSpeed = hit; Alive = false; Debug.Log($"[Падение] альпинист погиб: удар вниз {hit:F1} м/с, герой в {hb.position:F1}"); }
         }
         public int Breaks { get; private set; }
         /// <summary>Сила последнего срыва, Н, и сколько секунд он к тому моменту сидел на спине.</summary>
@@ -194,7 +193,7 @@ namespace Fortress.Platformer
         /// Альпинист переносится в то же место относительно героя; скорости обнуляются.</summary>
         public void TeleportWith(System.Action place)
         {
-            System.Array.Clear(spd, 0, spd.Length);       // перенос героя — не удар
+            impact.Clear();       // перенос героя — не удар
             if (!Hooked || !Seated || !heroRb) { place(); return; }
             // переносится весь рэгдолл (каждое тело — в то же место относительно тела героя), не только таз
             var lp = new Vector3[bodies.Length]; var lr = new Quaternion[bodies.Length]; Quaternion hi = Quaternion.Inverse(heroRb.rotation);
