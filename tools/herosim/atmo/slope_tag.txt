@@ -1,1 +1,1 @@
-L7_c4000 heroLight=3
+L8_high cloudsBelow=3

@@ -31,6 +31,10 @@ namespace Fortress.Rendering
         public Level heightLight = Level.Off;
         [Tooltip("7. Свет робота: свой фонарь над корпусом — подсвечивает ближний снег и камни, хват читается и в тени. Низко — без теней, Средне — дальше, Высоко — с мягкими тенями")]
         public Level heroLight = Level.Off;
+        [Tooltip("8. Облака ниже вершины: пояс клубов вокруг горы — снизу висят над склоном, с вершины лежат морем, при подъёме проходишь сквозь дымку. Низко 70 клубов, Средне 140, Высоко 220")]
+        public Level cloudsBelow = Level.Off;
+        [Tooltip("Пояс облаков, м над нулём сцены (низ, верх)")]
+        public Vector2 cloudBand = new Vector2(36f, 56f);
 
         [Header("Свет по высоте")]
         [Tooltip("Высоты камеры (м, мир): подножие и вершина — между ними свет меняется плавно")]
@@ -55,6 +59,7 @@ namespace Fortress.Rendering
         public Texture2D cloudMap;
         public Material flakeMaterial;
         public Material driftMaterial;
+        public Material cloudPuffMaterial;
 
         /// <summary>Текущий ветер в мире (м/с, с порывом) — для всех, кто от него зависит.</summary>
         public static Vector3 Wind { get; private set; }
@@ -74,7 +79,7 @@ namespace Fortress.Rendering
         [SerializeField, HideInInspector] SunBase sunBase;
 
         Volume vol; VolumeProfile prof;
-        ParticleSystem flakes, drift;
+        ParticleSystem flakes, drift, puffs;
         bool dirty = true;
         // свет по высоте: значения слоёв 1–3 до сдвига по высоте и сглаженная высота камеры (0 — подножие, 1 — вершина)
         float hlSunIntensity, hlSunTemp, hlFogPath, hlExposure, hlContrast, hlSaturation; Color hlFogColor; float hlT = -1f; Vector3 hlCamPrev;
@@ -96,7 +101,7 @@ namespace Fortress.Rendering
         {
             RestoreSun();
             Kill(ref vol); if (prof) { DestroyImmediate(prof); prof = null; }
-            KillPs(ref flakes); KillPs(ref drift); Kill(ref heroLamp);
+            KillPs(ref flakes); KillPs(ref drift); Kill(ref heroLamp); KillPs(ref puffs);
             Wind = Vector3.zero; Gust = 0f; Shader.SetGlobalVector(WindId, Vector4.zero);
         }
 
@@ -117,6 +122,7 @@ namespace Fortress.Rendering
             UpdateDrift(cam);
             UpdateHeightLight(cam);
             UpdateHeroLight(cam);
+            UpdateClouds();
         }
 
         /// <summary>Пересобрать всё по текущим уровням (зовётся само при правке в инспекторе).</summary>
@@ -133,7 +139,7 @@ namespace Fortress.Rendering
             ApplyPost();
             ApplyHeightLight();
             if (Application.isPlaying) ApplyHeroLight();
-            if (Application.isPlaying) { ApplySnow(); ApplyDrift(); }
+            if (Application.isPlaying) { ApplySnow(); ApplyDrift(); ApplyClouds(); }
         }
 
         void EnsureVolume()
@@ -540,6 +546,94 @@ namespace Fortress.Rendering
                 ep.position = p;
                 ep.velocity = Wind * Random.Range(1.0f, 1.5f) + Vector3.up * Random.Range(0.05f, 0.5f);
                 drift.Emit(ep, 1);
+            }
+        }
+
+        // ------------------------------------------------------------------ 8. облака ниже вершины
+
+        int PuffCount => cloudsBelow == Level.Low ? 90 : cloudsBelow == Level.Medium ? 170 : 260;
+        Vector3 cloudCenter;
+
+        void ApplyClouds()
+        {
+            if (cloudsBelow == Level.Off || !cloudPuffMaterial) { KillPs(ref puffs); return; }
+            bool fresh = !puffs;
+            if (!puffs) puffs = NewPs("_clouds below", cloudPuffMaterial);
+            var main = puffs.main;
+            main.loop = true; main.playOnAwake = true;
+            main.startSpeed = 0f;
+            main.maxParticles = PuffCount;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            var em = puffs.emission; em.enabled = false;                              // выпуск — из кода, по поясу вокруг горы
+            var sh = puffs.shape; sh.enabled = false;
+            var col = puffs.colorOverLifetime; col.enabled = true; col.color = new ParticleSystem.MinMaxGradient(Fade(0.15f, 0.82f));
+            var rot = puffs.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-0.004f, 0.004f);   // клубы медленно клубятся
+            var r = puffs.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Billboard; r.sortMode = ParticleSystemSortMode.Distance;
+            r.maxParticleSize = 4f; r.minParticleSize = 0f;
+            r.flip = new Vector3(0.5f, 0f, 0f);                                        // половина клубов зеркальна — меньше повторов
+            // центр пояса — вершина горы
+            var t = Terrain.activeTerrain;
+            if (t)
+            {
+                var td = t.terrainData; Vector3 tp = t.transform.position; float best = -1e9f;
+                for (int i = 0; i < 32; i++) for (int j = 0; j < 32; j++)
+                {
+                    var q = tp + new Vector3(td.size.x * i / 31f, 0f, td.size.z * j / 31f);
+                    float h = t.SampleHeight(q); if (h > best) { best = h; cloudCenter = q; }
+                }
+            }
+            if (!puffs.isPlaying) puffs.Play();
+            if (fresh) EmitPuffs(PuffCount, true);
+        }
+
+        void UpdateClouds()
+        {
+            if (!puffs) return;
+            int need = PuffCount - puffs.particleCount;
+            if (need > 0) EmitPuffs(Mathf.Min(need, 4), false);
+        }
+
+        void EmitPuffs(int n, bool prewarm)
+        {
+            var t = Terrain.activeTerrain; float ty = t ? t.transform.position.y : 0f;
+            var ep = new ParticleSystem.EmitParams();
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 p = default; bool ok = false; float rad = 0f;
+                for (int k = 0; k < 16 && !ok; k++)
+                {
+                    // треть — пояс у склона (15–70 м от вершины, высота пояса): сквозь него идёшь при подъёме;
+                    // остальное — море облаков дальше (55–220 м, ниже пояса): закрывает край мира и пустоту вокруг горы
+                    bool belt = Random.value < 0.33f; float ang = Random.value * Mathf.PI * 2f;
+                    rad = belt ? Mathf.Lerp(15f, 70f, Random.value) : Mathf.Lerp(60f, 240f, Mathf.Sqrt(Random.value));
+                    p = cloudCenter + new Vector3(Mathf.Cos(ang) * rad, 0f, Mathf.Sin(ang) * rad);
+                    p.y = belt ? Mathf.Lerp(cloudBand.x, cloudBand.y, Random.value) : Mathf.Lerp(cloudBand.x - 30f, cloudBand.x - 6f, Random.value);
+                    ok = !t || t.SampleHeight(p) + ty < p.y + 4f;                      // не внутри склона
+                    if (ok && !belt && t)
+                    {   // море — за краем мира (и у самого края): равнина и тропа под ним остаются открытыми
+                        Vector3 tp = t.transform.position, sz = t.terrainData.size;
+                        ok = p.x < tp.x + 14f || p.x > tp.x + sz.x - 14f || p.z < tp.z + 14f || p.z > tp.z + sz.z - 14f;
+                    }
+                }
+                if (!ok) continue;
+                float life = Random.Range(45f, 110f);
+                ep.position = p;
+                ep.velocity = Wind * 0.2f + new Vector3(Random.Range(-0.15f, 0.15f), 0f, Random.Range(-0.15f, 0.15f));
+                ep.startSize = rad < 70f ? Random.Range(16f, 34f) : Random.Range(36f, 70f);
+                ep.startLifetime = life;
+                ep.rotation = Random.Range(-12f, 12f);                                 // светотень клуба нарисована «сверху» — не переворачивать
+                float g = Random.Range(0.9f, 1.05f);
+                ep.startColor = new Color(g, g, g, rad < 70f ? Random.Range(0.3f, 0.5f) : Random.Range(0.6f, 0.85f));
+                puffs.Emit(ep, 1);
+            }
+            if (prewarm)
+            {   // на старте клубы уже висят: прокрутить на разное время, чтобы не родились и не исчезли разом
+                var arr = new ParticleSystem.Particle[puffs.particleCount];
+                int c = puffs.GetParticles(arr);
+                for (int i = 0; i < c; i++) arr[i].remainingLifetime = arr[i].startLifetime * Random.Range(0.2f, 0.8f);
+                puffs.SetParticles(arr, c);
             }
         }
 
