@@ -1837,6 +1837,8 @@ namespace Fortress.EditorTools
             var hero = (GameObject)PrefabUtility.InstantiatePrefab(heroAsset);
             hero.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);   // лицом на север — к вершине
 
+            MountainAtmosphereSetup.Place();                                 // атмосфера слоями (свет, туман, пост, снег, ветер)
+
             EditorSceneManager.SaveScene(scene, ScenePath);
             const string Unt = "Assets/Settings/HDRP/Scenes/Untitled_Atmosphere.asset", Own = "Assets/Settings/HDRP/Scenes/Mountain01_Atmosphere.asset";
             if (AssetDatabase.LoadMainAssetAtPath(Unt) != null)
