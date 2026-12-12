@@ -232,11 +232,22 @@ namespace Fortress.EditorTools
             bb = LocalBounds(holder, body);
             // ШАГ 2: рэгдолл — тела, коллайдеры и суставы на костях; общей коробки и тела на корне нет (иначе тело дралось бы с частями)
             string rag = Ragdoll(body.transform, out var pelvis);
-            if (pelvis && SettleSeconds > 0f) rag += "; " + Settle(holder, SettleSeconds);
+            foreach (var sr in body.GetComponentsInChildren<SkinnedMeshRenderer>()) sr.updateWhenOffscreen = true;   // корень модели не едет с костями — рамку считать по костям
             var pc = holder.gameObject.AddComponent<PfClimber>(); pc.root = pelvis;
             pc.longAlongX = bb.size.x >= bb.size.z;
-            pc.backSlot = new Vector3(0f, Fortress.Hero.Arm2.Arm2Body.Height * 0.5f + bb.size.y * 0.5f + 0.01f, -0.03f);
-            return $"альпинист «Traveler»: рамка {bb.size.x:F2} × {bb.size.y:F2} × {bb.size.z:F2} м; {rag}";
+            if (pelvis)
+            {
+                // ШАГ 3: на спине оси модели совпадают с осями героя (голова вперёд, лицом вниз, рюкзак вверх); на место на спине
+                // садится центр таза так, чтобы низ туловища (таз + грудь) лёг на верх корпуса героя, а середина туловища — над серединой
+                pc.rootInModel = Quaternion.Inverse(body.transform.rotation) * pelvis.rotation;
+                Bounds Box(string seg) { foreach (var x in body.GetComponentsInChildren<BoxCollider>()) if (x.name == ColliderPrefix + seg) { var bnd = new Bounds(body.transform.InverseTransformPoint(x.transform.TransformPoint(x.center)), Vector3.zero); for (int i = 0; i < 8; i++) bnd.Encapsulate(body.transform.InverseTransformPoint(x.transform.TransformPoint(x.center + Vector3.Scale(x.size * 0.5f, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, ((i & 4) >> 1) - 1))))); return bnd; } return default; }
+                Bounds pb = Box("таз"), tb = pb; tb.Encapsulate(Box("грудь"));
+                Vector3 pcm = pb.center;                  // у таза один коллайдер — центр масс в центре его коробки
+                pc.backSlot = new Vector3(pcm.x - tb.center.x, Fortress.Hero.Arm2.Arm2Body.Height * 0.5f + (pcm.y - tb.min.y) + 0.01f, pcm.z - tb.center.z);
+            }
+            else pc.backSlot = new Vector3(0f, Fortress.Hero.Arm2.Arm2Body.Height * 0.5f + bb.size.y * 0.5f + 0.01f, -0.03f);
+            if (pelvis && SettleSeconds > 0f) rag += "; " + Settle(holder, SettleSeconds);
+            return $"альпинист «Traveler»: рамка {bb.size.x:F2} × {bb.size.y:F2} × {bb.size.z:F2} м; место на спине {pc.backSlot:F3}; {rag}";
         }
     }
 }

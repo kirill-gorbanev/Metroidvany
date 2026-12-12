@@ -37,7 +37,8 @@ namespace Fortress.Platformer
         public bool ClimberNear()
         {
             if (!climber) return false;
-            Vector3 d = climber.position - doorwayWorld; d.y = 0f;
+            var pc = climber.GetComponent<PfClimber>();      // рэгдолл: корень остаётся, где лежал; где альпинист — по тазу
+            Vector3 d = (pc ? pc.Center : climber.position) - doorwayWorld; d.y = 0f;
             return d.magnitude < radius;
         }
 

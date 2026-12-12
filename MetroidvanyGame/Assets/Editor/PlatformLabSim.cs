@@ -341,25 +341,21 @@ namespace Fortress.EditorTools
             return Save("trace", sb.ToString());
         }
 
-        static readonly Vector3 ClimberHome = new Vector3(0.75f, 0.15f, 0.1f);
+        static readonly Vector3 ClimberHome = new Vector3(0.75f, 0f, 0.1f);      // корень рэгдолла — у низа модели (лежит на полу)
         /// <summary>ГРУЗ: посадить альпиниста на спину (тем же крюком, что по F: PfClimber.Hook, ждём, пока сядет) или снять и вернуть
         /// на его место на полу. Постановка для замера, не движение в игре.</summary>
         static bool Load(bool on)
         {
             var cl = PfClimber.Live; if (!cl) return false;
-            var crb = cl.GetComponent<Rigidbody>();
             if (!on)
             {
-                if (cl.Hooked) cl.Unhook(null);
-                crb.position = ClimberHome; crb.rotation = Quaternion.identity; cl.transform.SetPositionAndRotation(ClimberHome, Quaternion.identity);
-                crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero; Physics.SyncTransforms();
+                cl.PlaceRest(ClimberHome, Quaternion.identity);
                 return true;
             }
             if (cl.Seated) return true;
             if (cl.Hooked) cl.Unhook(null);
             H.PlaceAtStart(new Vector3(0f, Arm2Body.Height * 0.5f + 0.01f, 0f), Quaternion.identity);
-            crb.position = ClimberHome; crb.rotation = Quaternion.identity; cl.transform.SetPositionAndRotation(ClimberHome, Quaternion.identity);
-            crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero; Physics.SyncTransforms();
+            cl.PlaceRest(ClimberHome, Quaternion.identity);
             Hold(() => H.arm.HandPos, 0.4f, false, Vector2.zero);
             if (!cl.Hook()) return false;
             for (float t = 0f; t < 5f && cl.Hooked && !cl.Seated; t += 0.1f) Hold(() => H.arm.HandPos, 0.1f, false, Vector2.zero);
@@ -454,11 +450,11 @@ namespace Fortress.EditorTools
             Application.runInBackground = true;
             lvF = mover != null ? Mv(mover).Rb : null; lvLocal = local; lvYaw = yaw; lvLoad = load; lvName = (mover ?? "пол") + (load ? " С ГРУЗОМ" : " без груза");
             if (cl && cl.Hooked) cl.Unhook(null);
-            if (LiveHookInPlace && cl) { var cp = cl.GetComponent<Rigidbody>().worldCenterOfMass; H.PlaceAtStart(new Vector3(cp.x - 0.55f, cp.y + 0.05f, cp.z), Quaternion.identity); }
+            if (LiveHookInPlace && cl) { var cp = cl.Center; H.PlaceAtStart(new Vector3(cp.x - 0.55f, cp.y + 0.05f, cp.z), Quaternion.identity); }
             else
             {
                 H.PlaceAtStart(new Vector3(0f, Arm2Body.Height * 0.5f + 0.01f, 0f), Quaternion.identity);
-                if (cl) { var crb = cl.GetComponent<Rigidbody>(); crb.position = ClimberHome; crb.rotation = Quaternion.identity; crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero; }
+                if (cl) cl.PlaceRest(ClimberHome, Quaternion.identity);
             }
             lvPhase = 0; lvT0 = Time.time; LiveBusy = true; LiveResult = ""; lvBreaksLeft = load ? LiveBreaks : 0;
             lvFrames = lvGrip = lvHang = lvNoSupport = 0; lvMinTouch = 99; lvTilt = lvPulled = lvLift = 0f; lvGot = false; lvTouch = "";
@@ -488,7 +484,7 @@ namespace Fortress.EditorTools
                     if (t < 0.5f) return;
                     if (lvBreaksLeft > 0)
                     {   // СРЫВ: рывок альпиниста вверх сверх предела сочленения (как удар или рывок площадки), потом зацепить заново
-                        lvBreaksLeft--; cl.GetComponent<Rigidbody>().AddForce(Vector3.up * 120f, ForceMode.Impulse);
+                        lvBreaksLeft--; { float mt = 0f; foreach (var b in cl.Bodies) mt += b.mass; foreach (var b in cl.Bodies) b.AddForce(Vector3.up * 120f * b.mass / mt, ForceMode.Impulse); }   // рывок всего альпиниста (10 м/с), как было у одного тела 12 кг
                         lvPhase = 10; lvT0 = Time.time; return;
                     }
                     foreach (var m in PfMover.All) m.ResetPhase();
@@ -505,7 +501,7 @@ namespace Fortress.EditorTools
                     if (t < 1.5f) return;
                     if (cl.Hooked) { LiveDone(lvName + $": рывок не сорвал альпиниста (сила до {cl.PeakForce:F0} Н)\n"); return; }
                     {
-                        var crb = cl.GetComponent<Rigidbody>(); crb.position = H.body.Rb.position + new Vector3(0.75f, 0.1f, 0.1f); crb.rotation = Quaternion.identity; crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero;
+                        var hp = H.body.Rb.position; cl.PlaceRest(new Vector3(hp.x + 0.75f, hp.y - Arm2Body.Height * 0.5f, hp.z + 0.1f), Quaternion.identity);
                     }
                     lvPhase = 11; lvT0 = Time.time; return;
                 case 11:
@@ -560,7 +556,7 @@ namespace Fortress.EditorTools
             lvF = Mv(mover).Rb; lvLocal = local; lvYaw = yaw; lvLoad = load; lvName = $"повтор {file} на «{mover}»" + (load ? " С ГРУЗОМ" : " без груза");
             if (cl && cl.Hooked) cl.Unhook(null);
             H.PlaceAtStart(new Vector3(0f, Arm2Body.Height * 0.5f + 0.01f, 0f), Quaternion.identity);
-            if (cl) { var crb = cl.GetComponent<Rigidbody>(); crb.position = ClimberHome; crb.rotation = Quaternion.identity; crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero; }
+            if (cl) cl.PlaceRest(ClimberHome, Quaternion.identity);
             lvPhase = 0; lvT0 = Time.time; LiveBusy = true; LiveResult = ""; rpLog = new StringBuilder(lvName + "\n"); rpWasGrip = rpWasHang = false; rpGrip = rpHang = 0;
             EditorApplication.update -= ReplayTick; EditorApplication.update += ReplayTick;
             return "живой повтор начат: " + lvName;
