@@ -27,6 +27,12 @@ namespace Fortress.Rendering
         public Level snow = Level.Off;
         [Tooltip("5. Ветер: порывы в снегу, позёмка у земли, облака")]
         public Level wind = Level.Off;
+        [Tooltip("6. Свет по высоте: у подножия мягче, теплее, дымка гуще; к вершине — холоднее и ярче, воздух прозрачнее, цвета насыщеннее. Низко — солнце, Средне — + дымка, Высоко — + цвет кадра")]
+        public Level heightLight = Level.Off;
+
+        [Header("Свет по высоте")]
+        [Tooltip("Высоты камеры (м, мир): подножие и вершина — между ними свет меняется плавно")]
+        public Vector2 lightHeights = new Vector2(0f, 100f);
 
         [Header("Ветер — один на сцену (снег, позёмка, облака)")]
         [Tooltip("Откуда дует, градусы по компасу: 0 — с севера (от вершины), 90 — с востока")]
@@ -68,6 +74,9 @@ namespace Fortress.Rendering
         Volume vol; VolumeProfile prof;
         ParticleSystem flakes, drift;
         bool dirty = true;
+        // свет по высоте: значения слоёв 1–3 до сдвига по высоте и сглаженная высота камеры (0 — подножие, 1 — вершина)
+        float hlSunIntensity, hlSunTemp, hlFogPath, hlExposure, hlContrast, hlSaturation; Color hlFogColor; float hlT = -1f; Vector3 hlCamPrev;
+        Fog hlFog; ColorAdjustments hlCa;
         static readonly int WindId = Shader.PropertyToID("_FortWind");
 
         // ------------------------------------------------------------------ жизнь
@@ -103,6 +112,7 @@ namespace Fortress.Rendering
             if (!cam) return;
             UpdateSnow(cam);
             UpdateDrift(cam);
+            UpdateHeightLight(cam);
         }
 
         /// <summary>Пересобрать всё по текущим уровням (зовётся само при правке в инспекторе).</summary>
@@ -117,6 +127,7 @@ namespace Fortress.Rendering
             ApplyLightSky();
             ApplyFog();
             ApplyPost();
+            ApplyHeightLight();
             if (Application.isPlaying) { ApplySnow(); ApplyDrift(); }
         }
 
@@ -313,6 +324,54 @@ namespace Fortress.Rendering
         }
 
         // ------------------------------------------------------------------ 5. ветер (общий)
+
+        // ------------------------------------------------------------------ 6. свет по высоте
+
+        void ApplyHeightLight()
+        {
+            hlT = -1f; hlFog = null; hlCa = null;
+            if (heightLight == Level.Off || !sun) return;
+            // запомнить то, что поставили слои 1–3, — по высоте только сдвигаем от этих значений
+            hlSunIntensity = sun.intensity; hlSunTemp = sun.useColorTemperature ? sun.colorTemperature : 6300f;
+            if (heightLight >= Level.Medium && prof.TryGet(out hlFog))
+            { hlFogPath = hlFog.meanFreePath.value; hlFogColor = hlFog.color.value; }
+            if (heightLight == Level.High)
+            {
+                if (!prof.TryGet(out hlCa)) hlCa = Add<ColorAdjustments>();
+                hlExposure = hlCa.postExposure.overrideState ? hlCa.postExposure.value : 0f;
+                hlContrast = hlCa.contrast.overrideState ? hlCa.contrast.value : 0f;
+                hlSaturation = hlCa.saturation.overrideState ? hlCa.saturation.value : 0f;
+            }
+        }
+
+        void UpdateHeightLight(Camera cam)
+        {
+            if (heightLight == Level.Off || !sun) return;
+            Vector3 p = cam.transform.position;
+            float target = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(lightHeights.x, lightHeights.y, p.y));
+            // плавно (≈1.5 с) — свет не прыгает от рывков камеры; скачок камеры (R, телепорт) — сразу
+            bool jump = hlT < 0f || (p - hlCamPrev).sqrMagnitude > 100f;
+            hlT = jump ? target : Mathf.Lerp(hlT, target, 1f - Mathf.Exp(-Time.deltaTime / 1.5f));
+            hlCamPrev = p;
+            float t = hlT;
+            // солнце: внизу 5600 K и слабее (воздух толще), наверху 7200 K и на 15 % сильнее
+            sun.useColorTemperature = true;
+            sun.colorTemperature = Mathf.Lerp(hlSunTemp - 700f, hlSunTemp + 900f, t);
+            sun.intensity = hlSunIntensity * Mathf.Lerp(0.88f, 1.15f, t);
+            if (hlFog)
+            {   // дымка: у подножия плотнее и серее, наверху прозрачная и синяя
+                hlFog.meanFreePath.Override(hlFogPath * Mathf.Lerp(0.7f, 1.8f, t));
+                Color warm = new Color(0.68f, 0.70f, 0.76f), cold = new Color(0.52f, 0.64f, 0.86f);
+                float k = hlFogColor.maxColorComponent > 0f ? hlFogColor.maxColorComponent / 0.80f : FortRender.NitsScale;
+                hlFog.color.Override(Color.Lerp(warm, cold, t) * k);
+            }
+            if (hlCa)
+            {   // цвет кадра: внизу мягче и приглушённее, наверху контрастнее, насыщеннее, чуть светлее
+                hlCa.postExposure.Override(hlExposure + Mathf.Lerp(-0.1f, 0.15f, t));
+                hlCa.contrast.Override(hlContrast + Mathf.Lerp(-3f, 10f, t));
+                hlCa.saturation.Override(hlSaturation + Mathf.Lerp(-6f, 12f, t));
+            }
+        }
 
         void UpdateWind()
         {

@@ -7657,6 +7657,8 @@ MonoBehaviour:
   post: 3
   snow: 3
   wind: 3
+  heightLight: 3
+  lightHeights: {x: 0, y: 100}
   windFrom: 300
   windSpeed: 6
   gustiness: 0.6
