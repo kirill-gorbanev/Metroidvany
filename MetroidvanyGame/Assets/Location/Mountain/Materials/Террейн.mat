@@ -40,7 +40,7 @@ Material:
     - _CullMode: 2
     - _EnableHeightBlend: 1
     - _EnableInstancedPerPixelNormal: 1
-    - _HeightTransition: 0.12
+    - _HeightTransition: 0.15
     - _ReceivesSSR: 1
     - _SpecularOcclusionMode: 1
     - _StencilRef: 0

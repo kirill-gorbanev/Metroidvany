@@ -1404,7 +1404,10 @@ namespace Fortress.EditorTools
         [MenuItem("Fortress/Mountain/Terrain Look (текстуры горы)")]
         public static void TerrainLookMenu() { Debug.Log(TerrainLook()); }
 
-        public static string TerrainLook()
+        /// <summary>С 12.12 — готовые текстуры Poly Haven (MountainTerrainTextures). Самодельные T_Mtn* — TerrainLookGenerated, не используются.</summary>
+        public static string TerrainLook() => MountainTerrainTextures.Apply();
+
+        public static string TerrainLookGenerated()
         {
             var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
             var td = terrain.terrainData; const int N = 1024;
@@ -1461,8 +1464,13 @@ namespace Fortress.EditorTools
             float rockBySteep = Mathf.InverseLerp(hold - 6f, hold + 6f, steep + n * 14f);
             float patch = Fbm(u, v, 25, 3, 77, false);
             float cover = Mathf.Lerp(SnowFootPatch * Sm(0.45f, 0.7f, patch), 1f, Sm(SnowLineLo, SnowLineHi, hh + n * 0.15f));
+            // равнина у подножия (автор 12.12): под снегом, камень выходит местами — на ровном месте скала читалась кладкой
+            float flat = 1f - Sm(SnowFlatSteep - 6f, SnowFlatSteep + 6f, steep + n * 10f);
+            float spots = Sm(SnowFlatSpots - 0.05f, SnowFlatSpots + 0.05f, Fbm(u, v, 40, 3, 83, false));
+            cover = Mathf.Max(cover, flat * (1f - spots));
             return (1f - rockBySteep) * cover;
         }
+        public static float SnowFlatSteep = 24f, SnowFlatSpots = 0.64f;   // ровнее 24° (подножие и уступы; склоны горы 50–75°) — снег; камень там, где шум выше 0.64 (≈15 % равнины)
         public static float SnowHoldFoot = 36f, SnowHoldTop = 90f, SnowRampLo = 0.05f, SnowRampHi = 0.70f, SnowFootPatch = 0.40f, SnowLineLo = 0.08f, SnowLineHi = 0.40f;   // гора крутая: выше подножия 50–75° (замер по высотам), поэтому «держит снег» 22°→62° из инструкции давало 95 % камня
 
         /// <summary>Слои заново по правилу SnowAt: снег держится на круче, растущей с высотой; ниже снеговой линии — пятнами.</summary>
@@ -1474,14 +1482,21 @@ namespace Fortress.EditorTools
             var terrain = Terrain.activeTerrain; if (!terrain) return "[Mountain] в сцене нет террейна";
             var td = terrain.terrainData;
             if (td.size.x > Size + 1f && td.alphamapResolution < 2048) td.alphamapResolution = 2048;
-            int AR = td.alphamapResolution; var am = new float[AR, AR, 2]; float rockShare = 0f;
+            int AR = td.alphamapResolution, L = td.alphamapLayers; var am = new float[AR, AR, L]; float rockShare = 0f;
             float peak = td.size.x > Size + 1f ? BigPeakH : PeakH;
             for (int j = 0; j < AR; j++)
                 for (int i = 0; i < AR; i++)
                 {
                     float u = i / (AR - 1f), v = j / (AR - 1f), steep = td.GetSteepness(u, v), hh = Mathf.Clamp01((td.GetInterpolatedHeight(u, v) - FootH) / peak);
                     float snow = SnowAt(steep, hh, u, v), rock = 1f - snow;      // граница снега неровная — шум внутри SnowAt
-                    am[j, i, 0] = snow; am[j, i, 1] = rock; rockShare += rock;
+                    if (L >= 4)
+                    {   // готовые текстуры (MountainTerrainTextures): каждый материал — крупная и мелкая плитка, доля плавно гуляет по горе — сетки повтора не видно
+                        float ms = Mathf.Lerp(0.05f, 0.95f, Mathf.SmoothStep(0.38f, 0.62f, Fbm(u, v, 9, 3, 91, false)));
+                        float mr = Mathf.Lerp(0.05f, 0.95f, Mathf.SmoothStep(0.38f, 0.62f, Fbm(u, v, 8, 3, 93, false)));
+                        am[j, i, 0] = snow * ms; am[j, i, 1] = rock * mr; am[j, i, 2] = snow * (1f - ms); am[j, i, 3] = rock * (1f - mr);
+                    }
+                    else { am[j, i, 0] = snow; am[j, i, 1] = rock; }
+                    rockShare += rock;
                 }
             td.SetAlphamaps(0, 0, am); EditorUtility.SetDirty(td); AssetDatabase.SaveAssets();
             return $"[Mountain] слои перекрашены: камня {rockShare / (AR * AR) * 100f:F0} %";
