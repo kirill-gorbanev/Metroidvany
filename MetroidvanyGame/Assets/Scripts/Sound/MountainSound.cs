@@ -18,11 +18,13 @@ namespace Fortress.Sound
         [Header("Высоты камеры (м): низ и верх — ветер и подложка меняются плавно")]
         public Vector2 heights = new Vector2(0f, 100f);
         [Header("Ветер")]
-        [Range(0f, 1f)] public float windBase = 0.10f;          // слышен всегда, даже в штиль слоя
-        [Range(0f, 1f)] public float windGain = 0.55f;
-        [Range(0f, 1f)] public float whooshGain = 0.7f;
-        [Range(0f, 1f)] public float bedLow = 0.10f, bedHigh = 0.30f;
-        public Vector2 cutoffLowHigh = new Vector2(1800f, 9000f);   // внизу ветер глуше, наверху звонче
+        [Range(0f, 1f)] public float windBase = 0.02f;          // у подножия ветер почти не слышен
+        [Range(0f, 1f)] public float windGain = 0.40f;
+        [Range(0f, 1f)] public float whooshGain = 0.55f;
+        [Tooltip("Порывы-«волны» начинаются только выше этой доли высоты (внизу они звучали как прибой)")]
+        [Range(0f, 1f)] public float whooshFrom = 0.45f;
+        [Range(0f, 1f)] public float bedLow = 0.03f, bedHigh = 0.16f;
+        public Vector2 cutoffLowHigh = new Vector2(900f, 8000f);   // внизу ветер глуше, наверху звонче
         [Tooltip("Постоянная времени сглаживания, с: вверх / вниз")]
         public Vector2 smooth = new Vector2(0.6f, 1.6f);
 
@@ -103,9 +105,10 @@ namespace Fortress.Sound
             float wn = Mathf.Clamp01(spd / 12f);                                  // 12 м/с — «сильный» (порыв до двух средних)
             gustS = Follow(gustS, MountainAtmosphere.Gust, dt, new Vector2(0.25f, 0.9f));
 
-            float hw = 0.55f + 0.45f * h;                                        // выше — ветер громче
+            float hw = 0.12f + 0.88f * h * h;                                    // внизу тихо, сильный ветер — высоко
             float tWind = (windBase + windGain * wn) * hw;
-            float tWhoosh = whooshGain * gustS * Mathf.Sqrt(wn) * hw;
+            float wh = Mathf.Clamp01((h - whooshFrom) / Mathf.Max(0.01f, 1f - whooshFrom));
+            float tWhoosh = whooshGain * gustS * Mathf.Sqrt(wn) * wh * wh;
             float tBed = Mathf.Lerp(bedLow, bedHigh, h);
 
             vWind = Follow(vWind, tWind, dt, smooth); vWhoosh = Follow(vWhoosh, tWhoosh, dt, smooth); vBed = Follow(vBed, tBed, dt, smooth);
