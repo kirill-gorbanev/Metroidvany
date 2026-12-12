@@ -401,8 +401,8 @@ namespace Fortress.Rendering
             main.loop = true; main.playOnAwake = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.8f);
             main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.22f);
-            main.startColor = new Color(1f, 1f, 1f, 0.5f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.03f);           // тонкие крупинки: растягивает их скорость, а не размер
+            main.startColor = new Color(1f, 1f, 1f, 0.6f);
             main.maxParticles = DriftRate * 2;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
@@ -411,7 +411,7 @@ namespace Fortress.Rendering
             var col = drift.colorOverLifetime; col.enabled = true; col.color = new ParticleSystem.MinMaxGradient(Fade(0.25f, 0.6f));
             var noise = drift.noise; noise.enabled = wind == Level.High; noise.strength = 0.25f; noise.frequency = 0.8f;
             var r = drift.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.06f; r.lengthScale = 2.5f; r.maxParticleSize = 0.12f;
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.05f; r.lengthScale = 1f; r.maxParticleSize = 0.01f;   // штрих 2–5 см толщиной, не пятно
             if (!drift.isPlaying) drift.Play();
         }
 
