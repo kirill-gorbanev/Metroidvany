@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Гора 01 — подсказки управления (макет)</title>
+<style>
+/* u = H/1080. Кадр 960x540 => 1u = 0.5px. В игре u = Screen.height/1080. */
+:root{--u:0.5px}
+body{margin:0;background:#0b0d10;color:#cfd6de;font:14px/1.4 "Segoe UI",Arial,sans-serif;padding:24px}
+h1{font-size:18px;margin:0 0 4px} p.n{margin:0 0 18px;color:#8b95a1;max-width:900px}
+.wrap{display:grid;grid-template-columns:repeat(2,960px);gap:28px 28px}
+.cap{margin:0 0 6px;font-size:13px;color:#aab4bf}
+.cap b{color:#fff}
+.f{position:relative;width:960px;height:540px;overflow:hidden;background:
+ linear-gradient(180deg,#9fb4c8 0%,#c9d5df 34%,#e9eef2 35%,#dfe6ec 52%,#8d939a 53%,#6d7075 78%,#4a4d52 100%)}
+.f.rock{background:linear-gradient(180deg,#7f93a6 0%,#a9b6c2 30%,#5d6166 31%,#53575c 70%,#3a3d41 100%)}
+.f::before{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:
+ linear-gradient(160deg,transparent 0 38%,rgba(255,255,255,.55) 38% 60%,transparent 60%),
+ linear-gradient(200deg,transparent 0 50%,rgba(40,42,46,.55) 50% 100%)}
+.hero{position:absolute;left:430px;top:330px;width:70px;height:28px;border-radius:14px;background:#2b2d31;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.body2{position:absolute;left:515px;top:335px;width:56px;height:20px;border-radius:10px;background:#7a4a2e}
+.lift{position:absolute;left:760px;top:120px;width:70px;height:270px;border:2px solid #2d3035;border-top:0;background:rgba(40,42,46,.25)}
+.lift i{position:absolute;left:8px;width:50px;height:36px;background:#b8862b;border:2px solid #2d3035}
+/* --- HUD --- */
+.hud{position:absolute;inset:0;font-size:calc(22*var(--u))}
+.t{color:#fff;text-shadow:0 calc(2*var(--u)) calc(3*var(--u)) rgba(0,0,0,.9),0 0 calc(1*var(--u)) #000}
+.plate{background:rgba(10,12,16,.6);border:calc(1*var(--u)) solid rgba(255,255,255,.14);border-radius:calc(10*var(--u));padding:calc(6*var(--u)) calc(14*var(--u));display:inline-flex;align-items:center;gap:calc(10*var(--u));white-space:nowrap}
+.money{position:absolute;left:calc(32*var(--u));top:calc(28*var(--u));color:#ffd24a;font-weight:700;font-size:calc(26*var(--u))}
+.time{position:absolute;right:calc(32*var(--u));top:calc(28*var(--u));font-size:calc(24*var(--u));font-variant-numeric:tabular-nums}
+.rhint{position:absolute;right:calc(32*var(--u));top:calc(84*var(--u))}
+.esc{position:absolute;left:calc(32*var(--u));bottom:calc(28*var(--u));opacity:.85}
+.col{position:absolute;left:0;right:0;bottom:calc(130*var(--u));display:flex;flex-direction:column;align-items:center;gap:calc(10*var(--u))}
+.toast{position:absolute;left:0;right:0;bottom:calc(250*var(--u));text-align:center;color:#8be08b;font-size:calc(24*var(--u))}
+/* значок клавиши: светлая плашка + тёмная буква = читается и на снегу, и на камне */
+.k{display:inline-flex;align-items:center;justify-content:center;min-width:calc(36*var(--u));height:calc(36*var(--u));padding:0 calc(8*var(--u));box-sizing:border-box;background:#eef1f4;color:#15181c;border-radius:calc(7*var(--u));border:calc(2*var(--u)) solid #15181c;box-shadow:0 calc(3*var(--u)) 0 #15181c;font-weight:700;font-size:calc(20*var(--u))}
+.k.s{min-width:calc(28*var(--u));height:calc(28*var(--u));font-size:calc(16*var(--u));box-shadow:0 calc(2*var(--u)) 0 #15181c}
+.ar{font-size:calc(24*var(--u));font-weight:700}
+.off{opacity:.35}
+.on{color:#fff}
+@keyframes mv{0%,100%{transform:translateY(0)}50%{transform:translateY(calc(-4*var(--u)))}}
+.mv{display:inline-block;animation:mv 1s ease-in-out infinite;color:#ffd24a}
+.mvd{display:inline-block;animation:mv 1s ease-in-out infinite reverse;color:#ffd24a}
+.div{width:calc(2*var(--u));height:calc(26*var(--u));background:rgba(255,255,255,.25)}
+/* --- пауза --- */
+.dim{position:absolute;inset:0;background:rgba(6,8,12,.72)}
+.menu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(1100*var(--u));display:grid;grid-template-columns:calc(380*var(--u)) 1fr;gap:calc(48*var(--u))}
+.menu h2{margin:0 0 calc(4*var(--u));font-size:calc(40*var(--u));color:#fff;font-weight:600}
+.menu .sub{color:#aeb7c1;font-size:calc(20*var(--u));margin-bottom:calc(22*var(--u));font-variant-numeric:tabular-nums}
+.btn{display:block;width:100%;box-sizing:border-box;text-align:left;margin-bottom:calc(10*var(--u));padding:calc(12*var(--u)) calc(18*var(--u));background:rgba(255,255,255,.08);border:calc(1*var(--u)) solid rgba(255,255,255,.18);border-radius:calc(8*var(--u));color:#fff;font-size:calc(22*var(--u))}
+.btn.p{background:#e9edf2;color:#15181c;font-weight:700}
+.btn small{display:block;font-size:calc(16*var(--u));opacity:.7}
+.sec{font-size:calc(16*var(--u));letter-spacing:.08em;text-transform:uppercase;color:#8b95a1;margin:0 0 calc(8*var(--u))}
+.opt{display:flex;flex-wrap:wrap;gap:calc(8*var(--u));margin-bottom:calc(10*var(--u))}
+.chip{padding:calc(8*var(--u)) calc(14*var(--u));border-radius:calc(8*var(--u));background:rgba(255,255,255,.08);border:calc(1*var(--u)) solid rgba(255,255,255,.18);color:#d8dee5;font-size:calc(20*var(--u))}
+.chip.sel{background:#e9edf2;color:#15181c;font-weight:700;border-color:#e9edf2}
+.expl{display:flex;gap:calc(12*var(--u));align-items:center;margin:calc(4*var(--u)) 0 calc(24*var(--u));color:#cfd6de;font-size:calc(19*var(--u))}
+.label{position:absolute;right:6px;top:6px;font-size:11px;background:#000a;color:#9fe;padding:2px 6px;border-radius:4px}
+.note{max-width:960px;font-size:12.5px;color:#8b95a1;margin-top:6px}
+.spec{max-width:1950px;margin-top:26px;color:#aab4bf}
+.spec code{color:#9fd}
+.spec td,.spec th{padding:4px 12px 4px 0;text-align:left;vertical-align:top;border-bottom:1px solid #20262d}
+</style></head><body>
+<h1>Гора 01 — подсказки управления</h1>
+<p class="n">Кадры 960×540 (масштаб ½, u = H/1080, 1u = 0.5px здесь). Значок клавиши — светлая плашка с тёмной буквой и тёмной нижней гранью: читается и на снегу, и на камне. В игре плашку заменит спрайт Kenney Input Prompts (тот же размер 36u).</p>
+
+<div class="wrap">
+
+<div><p class="cap"><b>1.</b> Обычное ползание, сохранения нет</p>
+<div class="f"><div class="lift"><i style="top:200px"></i></div><div class="hero"></div><div class="body2"></div>
+ <div class="hud">
+  <div class="money t plate">Деньги 120</div>
+  <div class="time t plate">02:14.3</div>
+  <div class="esc t plate" title="только первые ~10 с">&nbsp;<span class="k s">Esc</span> пауза</div>
+ </div></div>
+<p class="note">Только деньги и время. «Esc пауза» — только первые 10 с после старта (потом гаснет и не возвращается). R нет — вернуться некуда.</p></div>
+
+<div><p class="cap"><b>2.</b> После флажка: тост + R, рядом с телом альпиниста — F</p>
+<div class="f rock"><div class="hero"></div><div class="body2"></div>
+ <div class="hud">
+  <div class="money t plate">Деньги 120</div>
+  <div class="time t plate">04:51.0</div>
+  <div class="rhint t plate"><span class="k s">R</span> к отметке</div>
+  <div class="toast t">Отметка: уступ у водопада</div>
+  <div class="col">
+   <div class="t plate"><span class="k">F</span> на спину</div>
+  </div>
+ </div></div>
+<p class="note">R — под временем, только пока есть сохранение. Тост («Отметка: …») как был, зелёный, над слотом подсказок. F — у самого тела, «на спину» / «отцепить».</p></div>
+
+<div><p class="cap"><b>3.</b> Рядом с подъёмником: Q/E + состояние стрелкой (кабина внизу, едет вверх)</p>
+<div class="f rock"><div class="lift"><i style="top:60px"></i></div><div class="hero" style="left:640px"></div><div class="body2" style="left:725px"></div>
+ <div class="hud">
+  <div class="money t plate">Деньги 120</div>
+  <div class="time t plate">07:03.8</div>
+  <div class="rhint t plate"><span class="k s">R</span> к отметке</div>
+  <div class="col">
+   <div class="t plate"><span class="k">F</span> на спину</div>
+   <div class="t plate">
+     <span class="k">E</span><span class="ar mv">▲</span>
+     <span class="div"></span>
+     <span class="k off">Q</span><span class="ar off">▼</span>
+     <span style="font-size:calc(18*var(--u));opacity:.8;margin-left:calc(4*var(--u))">подъёмник</span>
+   </div>
+  </div>
+ </div></div>
+<p class="note">E ▲ жёлтая и подпрыгивает — кабина едет вверх. Стоит внизу: E ▲ яркая, Q ▼ тусклая. Стоит наверху: наоборот. Едет вниз: ▼ подпрыгивает вниз, ▲ тусклая. Клавиша, которая сейчас ничего не даст, тусклая, но не пропадает — ряд не прыгает.</p></div>
+
+<div><p class="cap"><b>4.</b> Пауза: раздел «Управление»</p>
+<div class="f rock"><div class="dim"></div>
+ <div class="hud"><div class="menu t">
+  <div>
+   <h2>Пауза</h2>
+   <div class="sub">Время 07:03.8</div>
+   <div class="btn p">Продолжить</div>
+   <div class="btn">Вернуться на отметку<small>уступ у водопада</small></div>
+   <div class="btn">Начать заново</div>
+   <div class="btn">Выход</div>
+  </div>
+  <div>
+   <div class="sec">Управление — схема</div>
+   <div class="opt"><span class="chip sel">Жест</span><span class="chip">Держу — тянет</span><span class="chip">Клик — подтяг</span><span class="chip">Клавиши W A D</span><span class="chip">Джойстик мышью</span></div>
+   <div class="expl"><span class="k">ЛКМ</span> тянуть мышью в сторону — рука цепляется и подтягивает тело.</div>
+   <div class="sec">Ощущение</div>
+   <div class="opt"><span class="chip sel">Как сейчас</span><span class="chip">Сильный</span><span class="chip">Слабый, точный</span><span class="chip">Тяжёлый, плавный</span><span class="chip">Резкий</span></div>
+   <div class="expl" style="margin-bottom:0">Выбор действует сразу и запоминается.</div>
+  </div>
+ </div></div></div>
+<p class="note">Строка «Монеты 0/0» убрана. Выбранная схема подсвечена; под рядом — одно предложение, как ею пользоваться (меняется вместе с выбором). Выбор сохраняется сразу — кнопки «Применить» нет. «Вернуться на отметку» — только если есть сохранение, иначе «Вернуться на старт».</p></div>
+
+</div>
+
+<table class="spec">
+<tr><th>Элемент</th><th>Позиция (u = H/1080)</th><th>Размер</th><th>Появление / гашение</th></tr>
+<tr><td>Деньги</td><td>слева 32u, сверху 28u</td><td>26u bold, жёлтый на плашке</td><td>всегда</td></tr>
+<tr><td>Время</td><td>справа 32u, сверху 28u</td><td>24u, табличные цифры</td><td>всегда</td></tr>
+<tr><td>R к отметке</td><td>справа 32u, сверху 84u (под временем)</td><td>значок 28u + 20u текст</td><td>fade-in 0.25 с, когда PfRun.Last != null (первый раз вместе с тостом «Отметка»); при R/Esc остаётся; без сохранения не показывается</td></tr>
+<tr><td>Esc пауза</td><td>слева 32u, снизу 28u</td><td>значок 28u + 20u</td><td>через 1.5 с после старта сцены, держится 8 с, fade-out 0.6 с; после этого или после первого открытия паузы — никогда (флаг в PlayerPrefs не нужен: сцена — демо)</td></tr>
+<tr><td>Тост</td><td>по центру, низ 250u от нижнего края</td><td>24u, зелёный</td><td>как сейчас: 1.5 с + 0.6 с гаснет</td></tr>
+<tr><td>Слот подсказок (F, радио)</td><td>центр, низ 130u; F сверху, радио под ним, зазор 10u; одна строка = 48u высотой</td><td>значок 36u, текст 22u</td><td>fade-in 0.25 с (ease-out), fade-out 0.4 с; минимум 1.2 с на экране; гистерезис, чтобы не мигало на границе</td></tr>
+<tr><td>Пауза</td><td>центр, ширина 1100u, колонки 380u + остальное, зазор 48u</td><td>заголовок 40u, кнопки 22u, чипы 20u, пояснение 19u</td><td>оверлей 72% чёрного как сейчас, без анимации</td></tr>
+</table>
+
+<table class="spec">
+<tr><th>Дыхание и контраст</th></tr>
+<tr><td>Единственное «живое» движение — стрелка едущей кабины (подскок 4u, период 1 с). Всё остальное статично. Подсказки не пульсируют; одновременно на экране не больше двух подсказок в слоте + R.</td></tr>
+<tr><td>Контраст: каждая подсказка — на тёмной плашке (чёрный 60%, радиус 10u, рамка белая 14%) + тень текста 2u. Значок — светлый (#eef1f4) с тёмной гранью (#15181c): контраст не меньше 12:1 к любому фону. Белый текст на плашке над снегом — не меньше 9:1 (проверить на ярком снегу в Play). В IMGUI плашка = GUI.DrawTexture 1×1 + рамка 1u, радиус — спрайтом 9-slice; без радиуса допустимо.</td></tr>
+<tr><td>Радио (предложение): показывать, когда тело ближе 7 u (метров) до кабины или до любой из двух остановок, скрывать на 9 м (гистерезис); при едущей кабине — 12 / 14 м. Всё по дистанции + состоянию подъёмника, без новых данных. Вместо скобок «(внизу/наверху/едет)» — стрелки: яркая = доступно, тусклая = нет, жёлтая с подскоком = едет в эту сторону.</td></tr>
+<tr><td>F-подсказка при наложении: если у тела и радио одновременно — в одном столбце, F выше. «крюк тянет…» занимает тот же слот F, не отдельный.</td></tr>
+</table>
+</body></html>

@@ -289,12 +289,15 @@ namespace Fortress.Platformer
 
         void OnGUI()
         {
-            if (Arm2Hero.Manual) return;
-            string text = Hooked ? (Seated ? "F — отцепить альпиниста" : "крюк тянет…") : InRange ? "F — зацепить альпиниста на спину" : null;
-            if (text == null) return;
-            if (hintStyle == null) { hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.LowerCenter }; hintStyle.normal.textColor = new Color(1f, 0.82f, 0.45f); }
-            GUI.Label(new Rect(0, Screen.height - 96, Screen.width, 34), text, hintStyle);
+            // значок F (макет 2026-12-12), стоит над радио подъёмника в слоте внизу; «крюк тянет…» — без клавиши. Текст держим, пока гаснет.
+            bool want = !Arm2Hero.Manual && (Hooked || InRange);
+            if (want) hookText = Hooked ? (Seated ? "отцепить" : "крюк тянет…") : "на спину";
+            hookKey = !(Hooked && !Seated);
+            float al = PfHints.Alpha(200, want);
+            if (hookText == null) return;
+            if (hookKey) PfHints.Row(0f, true, PfHints.SlotHookY, al, hookText, new PfHints.Item { key = "F" });
+            else PfHints.Row(0f, true, PfHints.SlotHookY, al, hookText);
         }
-        static GUIStyle hintStyle;   // стиль подсказки один на всё время, не каждый кадр
+        string hookText; bool hookKey;
     }
 }

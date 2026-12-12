@@ -85,6 +85,7 @@ namespace Fortress.Platformer
 
         void Update()
         {
+            UpdateHintNear();
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb == null || Arm2Hero.Manual || Time.timeScale <= 0f) return;
             if (kb.eKey.wasPressedThisFrame) Radio(true);
@@ -93,15 +94,26 @@ namespace Fortress.Platformer
 
         void OnGUI()
         {
-            if (Arm2Hero.Manual || !InRadio) return;
-            if (hintStyle == null) { hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.LowerCenter }; hintStyle.normal.textColor = new Color(1f, 0.82f, 0.45f); }
-            string text = S < 0.02f ? HintDown : S > 0.98f ? HintUp : (Dir > 0 ? HintRising : HintFalling);
-            GUI.Label(new Rect(0, Screen.height - 64, Screen.width, 34), text, hintStyle);
+            // только рядом с подъёмником (макет 2026-12-12): 7 м до кабины или любой из двух остановок, гаснет с 9 м; пока кабина едет — окно шире, 12 / 14 м.
+            // Сами клавиши работают дальше (radioRange) — это только показ.
+            bool near = !Arm2Hero.Manual && hintNear;
+            float al = PfHints.Alpha(hintId, near);
+            if (al <= 0f) return;
+            bool movingUp = Dir > 0 && S < 0.98f, movingDown = Dir < 0 && S > 0.02f;
+            var up = new PfHints.Item { key = "E", arrow = "▲", arrowColor = movingUp ? PfHints.Moving : Dir < 0 ? PfHints.Bright : PfHints.Dim, bob = movingUp };
+            var dn = new PfHints.Item { key = "Q", arrow = "▼", arrowColor = movingDown ? PfHints.Moving : Dir > 0 ? PfHints.Bright : PfHints.Dim, bob = movingDown };
+            PfHints.Row(0f, true, PfHints.SlotRadioY, al, "подъёмник", up, dn);
         }
-        // подсказка без выделений памяти каждый кадр: стиль и строки готовые
-        static GUIStyle hintStyle;
-        const string HintDown = "Радио подъёмнику:  E — вверх,  Q — вниз   (внизу)", HintUp = "Радио подъёмнику:  E — вверх,  Q — вниз   (наверху)",
-            HintRising = "Радио подъёмнику:  E — вверх,  Q — вниз   (едет вверх)", HintFalling = "Радио подъёмнику:  E — вверх,  Q — вниз   (едет вниз)";
+        static int nextHintId = 1000; readonly int hintId = nextHintId++;
+        bool hintNear;
+        void UpdateHintNear()
+        {
+            var h = Arm2Hero.Live; if (!h || !h.body || !h.body.Rb) { hintNear = false; return; }
+            Vector3 p = h.body.Rb.position;
+            float d = Mathf.Min(Vector3.Distance(p, rb.position), Vector3.Distance(p, a), Vector3.Distance(p, b));
+            bool moving = Velocity.sqrMagnitude > 0.0004f;
+            hintNear = d < (hintNear ? (moving ? 14f : 9f) : (moving ? 12f : 7f));
+        }
         void FixedUpdate() { if (!Arm2Hero.Manual) FixedStep(Time.fixedDeltaTime); }
 
         public void FixedStep(float dt)
