@@ -9,3 +9,14 @@
 - «Doctor» и «Construction Worker» by vinish.dev (https://vinish.dev/free-3d-models/people) — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
   Изменено: GLB → FBX (Блендер), убрана заглушка Icosphere, материалы переназначены на HDRP, оставлена анимация Idle, масштаб 0.62.
   Файлы: `MetroidvanyGame/Assets/Characters/Medics/`; исходные GLB — `assets_ext/VinishPeople` (не в git).
+
+## Звук «Горы 01» (OpenGameArt.org, скачано 12.12.2026; исходники — `assets_ext/MountainSound`, не в git)
+
+Требуют указания (CC BY):
+- «Ambient Mountain, River, Wind and Forest and Waterfall» by Blender Foundation (https://opengameart.org/content/ambient-mountain-river-wind-and-forest-and-waterfall) — CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Используются `amb_wind_1`, `amb_mountains` без изменений формата (в `Assets/Resources/MountainSound`).
+- «Perpetual Tension» by Zander Noriega (https://opengameart.org/content/perpetual-tension) — CC BY 3.0. Ближний музыкальный слой.
+- «12 Player Movement SFX» by leohpaz (https://opengameart.org/content/12-player-movement-sfx) — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- «Thud Underfoot» by spookymodem (https://opengameart.org/content/thud-underfoot) — CC BY 3.0.
+- «Rock/Metal Slide» by Varkalandar (https://opengameart.org/content/rockmetal-slide) — CC BY 4.0.
+
+CC0 (указание не требуется, перечислено для учёта): wind whoosh loop (SketchMan3), Cold Silence (Eponasoft), Horror Atmosphere (SubspaceAudio; трек Juhani Junkala), Lonely Night (Centurion_of_war), снег/гравий (Corsica_S, qubodup, IgnasD), Scrapes и Tree Creaking (AntumDeluge), Cave In, 10 Clicks (StarNinjas), Metal Impact и Mechanical Sounds, Electricity (BMacZero), Chain winch (bart), Radio Noise, Static, Radio Death, Iron Door, Gold Coin, 80 CC0 RPG SFX и 75 CC0 breaking/falling (rubberduck), Bell dings (PWL), motor loop (qubodup), Generator loop (YCbCr), Swishes (artisticdude), Breathing Tired (mikeask), Wood Wobbling (qubodup), 35 wooden cracks (Independent.nu).
