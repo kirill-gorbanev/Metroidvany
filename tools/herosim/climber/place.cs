@@ -1,4 +1,4 @@
-// ШАГ 1: открыть «Гору 01», заменить альпиниста моделью «Traveler» (MountainBuilder.PlaceClimber), сохранить сцену
+// ШАГ 1–2: открыть «Гору 01», заменить альпиниста моделью «Traveler» (MountainBuilder.PlaceClimber), сохранить сцену
 if (UnityEditor.EditorApplication.isPlaying) return "PLAYING — ничего не делаю";
 var act = UnityEngine.SceneManagement.SceneManager.GetActiveScene(); if (act.isDirty) return "открытая сцена " + act.path + " не сохранена — не трогаю";
 UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Mountain01.unity");

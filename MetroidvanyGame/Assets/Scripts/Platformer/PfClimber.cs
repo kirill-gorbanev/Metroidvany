@@ -14,9 +14,10 @@ namespace Fortress.Platformer
     ///   можно зацепиться им за выступ.
     /// · ОТОРВАТЬСЯ: сила в сочленении выше breakForce (удар, рывок) — сочленение рвётся, альпинист улетает.
     /// · ОТЦЕПИТЬ: F ещё раз.</summary>
-    [RequireComponent(typeof(Rigidbody))]
     public class PfClimber : MonoBehaviour
     {
+        [Tooltip("Тело, которое крюк сажает на спину: таз рэгдолла (ClimberBuilder). Пусто — тело на этом же объекте (одна коробка).")]
+        public Rigidbody root;
         [Tooltip("Насколько близко (по горизонтали, от центра тела героя до альпиниста) надо быть, чтобы зацепить, м.")]
         public float hookRange = 0.75f;
         [Tooltip("Предел сочленения, Н: выше — альпинист отрывается.")]
@@ -44,7 +45,27 @@ namespace Fortress.Platformer
         Rigidbody rb, heroRb; ConfigurableJoint pull; FixedJoint seat; float limit, pullTime, collideAfter;
         Collider[] mine; readonly List<Collider> heroCols = new List<Collider>(); bool ignoring;
 
-        void Awake() { rb = GetComponent<Rigidbody>(); mine = GetComponentsInChildren<Collider>(); }
+        void Awake()
+        {
+            rb = root ? root : GetComponent<Rigidbody>(); mine = GetComponentsInChildren<Collider>();
+            SelfIgnored = IgnoreOverlaps(mine);
+        }
+        /// <summary>РЭГДОЛЛ: части, которые в позе покоя заходят друг в друга (голова и плечи в пуховике, бёдра между собой, грудь и бёдра),
+        /// друг с другом не сталкиваются — иначе в первый же шаг их расталкивало бы и поза ломалась. Соседи по суставу и так не
+        /// сталкиваются (enableCollision выкл.). Остальные пары — сталкиваются: рука не проходит сквозь ногу. Зовёт и сборщик (укладка).</summary>
+        public static int IgnoreOverlaps(Collider[] cols)
+        {
+            int n = 0;
+            for (int i = 0; i < cols.Length; i++)
+                for (int k = i + 1; k < cols.Length; k++)
+                {
+                    var a = cols[i]; var b = cols[k]; if (!a || !b || a.attachedRigidbody == b.attachedRigidbody) continue;
+                    if (Physics.ComputePenetration(a, a.transform.position, a.transform.rotation, b, b.transform.position, b.transform.rotation, out _, out _)) { Physics.IgnoreCollision(a, b, true); n++; }
+                }
+            return n;
+        }
+        /// <summary>Сколько пар частей рэгдолла друг с другом не сталкиваются (для замеров).</summary>
+        public int SelfIgnored { get; private set; }
         void OnEnable() { Live = this; }
         void OnDisable() { if (Live == this) Live = null; }
 
