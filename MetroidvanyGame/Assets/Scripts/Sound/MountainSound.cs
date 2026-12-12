@@ -73,6 +73,7 @@ namespace Fortress.Sound
             Pool = new SoundPool(transform, 24, null);
             gameObject.AddComponent<HeroSound>();
             gameObject.AddComponent<BodySound>();
+            gameObject.AddComponent<MechSound>();
             atmo = FindFirstObjectByType<MountainAtmosphere>();
             if (atmo) heights = atmo.lightHeights;
         }

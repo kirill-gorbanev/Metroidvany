@@ -22,7 +22,9 @@ namespace Fortress.Sound
         }
 
         /// <summary>Играет клип; возвращает номер голоса или -1, если все заняты и вытеснять некого (громче новых).</summary>
-        public int Play(AudioClip clip, float volume, float pitch = 1f, float pan = 0f)
+        public int Play(AudioClip clip, float volume, float pitch = 1f, float pan = 0f) { return Play(clip, volume, pitch, pan, false, default); }
+
+        int Play(AudioClip clip, float volume, float pitch, float pan, bool at, Vector3 pos)
         {
             if (!clip || volume <= 0.001f) return -1;
             int pick = -1; float worst = float.MaxValue;
@@ -34,9 +36,13 @@ namespace Fortress.Sound
             }
             if (src[pick].isPlaying && vol[pick] > volume * 1.5f) return -1;
             var a = src[pick];
+            if (at) { a.transform.position = pos; a.spatialBlend = 1f; a.minDistance = 3f; a.maxDistance = 45f; a.rolloffMode = AudioRolloffMode.Linear; } else a.spatialBlend = 0f;
             a.clip = clip; a.volume = volume; a.pitch = pitch; a.panStereo = pan; a.Play();
             vol[pick] = volume; startedAt[pick] = Time.unscaledTime;
             return pick;
         }
+
+        /// <summary>То же, но звук стоит в точке мира (3D): тише с расстоянием.</summary>
+        public int PlayAt(AudioClip clip, Vector3 pos, float volume, float pitch = 1f) { return Play(clip, volume, pitch, 0f, true, pos); }
     }
 }
