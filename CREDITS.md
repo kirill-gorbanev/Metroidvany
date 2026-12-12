@@ -20,3 +20,5 @@
 - «Rock/Metal Slide» by Varkalandar (https://opengameart.org/content/rockmetal-slide) — CC BY 4.0.
 
 CC0 (указание не требуется, перечислено для учёта): wind whoosh loop (SketchMan3), Cold Silence (Eponasoft), Horror Atmosphere (SubspaceAudio; трек Juhani Junkala), Lonely Night (Centurion_of_war), снег/гравий (Corsica_S, qubodup, IgnasD), Scrapes и Tree Creaking (AntumDeluge), Cave In, 10 Clicks (StarNinjas), Metal Impact и Mechanical Sounds, Electricity (BMacZero), Chain winch (bart), Radio Noise, Static, Radio Death, Iron Door, Gold Coin, 80 CC0 RPG SFX и 75 CC0 breaking/falling (rubberduck), Bell dings (PWL), motor loop (qubodup), Generator loop (YCbCr), Swishes (artisticdude), Breathing Tired (mikeask), Wood Wobbling (qubodup), 35 wooden cracks (Independent.nu).
+
+- «Robotic Transformations» by Mekaal (https://opengameart.org/content/robotic-transformations) — на странице несколько лицензий, в том числе CC0; используется под CC0 (серво руки, `Servos_Clicks` 01–03). Указание не требуется, приведено для учёта.

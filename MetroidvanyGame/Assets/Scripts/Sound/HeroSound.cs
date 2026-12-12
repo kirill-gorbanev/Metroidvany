@@ -7,24 +7,26 @@ namespace Fortress.Sound
     /// Только читает Arm2 снаружи (положение кисти, угловые скорости звеньев, st.gripped) — контроллер не меняется.</summary>
     public sealed class HeroSound : MonoBehaviour
     {
-        [Header("Серво")]
-        [Range(0f, 1f)] public float servoGain = 0f;       // 12.12: клип-вентилятор звучал как двигатель и шумел при каждом движении — выключен до настоящего серво-клипа
+        [Header("Серво — короткие вставки при рывке сустава (не петля)")]
+        [Range(0f, 1f)] public float servoGain = 0.30f;
         public float handSpeedFull = 0.8f, jointSpeedFull = 8f;
         [Range(0f, 0.5f)] public float idleDead = 0.2f;
-        public Vector2 servoPitch = new Vector2(0.7f, 1.6f);
+        public Vector2 servoPitch = new Vector2(0.85f, 1.25f);
+        [Tooltip("Вставка играет, когда уровень движения поднялся выше этого после покоя ниже servoRest, и не чаще, чем раз в servoGap с")]
+        public float servoTrigger = 0.45f, servoRest = 0.2f, servoGap = 0.7f;
         [Header("Хват")]
         [Range(0f, 1f)] public float gripGain = 0.8f;
         [Range(0f, 1f)] public float releaseGain = 0.35f;
 
         const int Kinds = 5;
         readonly AudioClip[][] grip = new AudioClip[Kinds][];
-        AudioSource servo;
+        AudioClip[] servoClips; bool servoArmed = true; float servoLast = -9f;
         Arm2Hero hero;
         Vector3 prevHand; bool havePrev, wasGripped;
         float speed, peak, level;
         public float Level => level;
         /// <summary>Счётчики для проверки в Play: хватов и отпусканий, максимум уровня серво, последний материал.</summary>
-        public int Grips, Releases; public float MaxLevel, LastVol; public Surface LastSurface;
+        public int Grips, Releases, Servos; public float MaxLevel, LastVol; public Surface LastSurface;
 
         void Awake()
         {
@@ -38,11 +40,8 @@ namespace Fortress.Sound
             }
             // тела (альпиниста) своих клипов пока нет — берём глухой камень
             if (grip[(int)Surface.Body].Length == 0) grip[(int)Surface.Body] = grip[(int)Surface.Rock];
-            var go = new GameObject("серво руки"); go.transform.SetParent(transform, false);
-            servo = go.AddComponent<AudioSource>();
-            servo.clip = System.Array.Find(all, c => c.name == "servo");
-            servo.loop = true; servo.playOnAwake = false; servo.spatialBlend = 0f; servo.volume = 0f;
-            if (servo.clip) servo.Play();
+            int ns = 0; foreach (var c in all) if (c.name.StartsWith("servo_")) ns++;
+            servoClips = new AudioClip[ns]; ns = 0; foreach (var c in all) if (c.name.StartsWith("servo_")) servoClips[ns++] = c;
         }
 
         void Update()
@@ -50,7 +49,7 @@ namespace Fortress.Sound
             var h = Arm2Hero.Live;
             if (h != hero) { hero = h; havePrev = false; wasGripped = false; }
             float dt = Time.deltaTime;
-            if (!hero || !hero.arm || dt <= 0f) { servo.volume = 0f; return; }
+            if (!hero || !hero.arm || dt <= 0f) return;
 
             Vector3 hand = hero.arm.HandPos;
             if (havePrev)
@@ -68,9 +67,14 @@ namespace Fortress.Sound
             target = Mathf.Clamp01((target - idleDead) / (1f - idleDead));        // дрожь в покое серво не включает
             level += (target - level) * (1f - Mathf.Exp(-dt / (target > level ? 0.08f : 0.25f)));
             float m = Time.timeScale > 0f ? MountainSound.Master : 0f;
-            servo.volume = servoGain * Mathf.Pow(level, 0.8f) * m;
-            servo.pitch = Mathf.Lerp(servoPitch.x, servoPitch.y, level);
-            if (level > MaxLevel) MaxLevel = level; LastVol = servo.volume;
+            if (level > MaxLevel) MaxLevel = level;
+            if (level < servoRest) servoArmed = true;
+            else if (servoArmed && level > servoTrigger && Time.unscaledTime - servoLast > servoGap && servoClips.Length > 0 && MountainSound.Live)
+            {
+                servoArmed = false; servoLast = Time.unscaledTime; Servos++;
+                LastVol = servoGain * Mathf.Clamp01(0.4f + level) * m;
+                MountainSound.Live.Pool.Play(servoClips[Random.Range(0, servoClips.Length)], LastVol, Mathf.Lerp(servoPitch.x, servoPitch.y, level) * Random.Range(0.96f, 1.04f));
+            }
 
             bool g = hero.state.gripped;
             if (g != wasGripped)
