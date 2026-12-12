@@ -13,6 +13,7 @@ namespace Fortress.Rendering
     ///  • у камеры выключены экранные эффекты: SSAO, SSR, контактные тени, объёмный свет, подповерхностное рассеяние, просвет, искажения;
     ///  • полноэкранная «грязь в стыках» (Custom Pass «Crease Grime») выключена;
     ///  • террейн рисуется грубее вдали (pixel error 2 → 8: треугольников в кадре в 4–6 раз меньше);
+    ///  • текстуры на мип ниже (половина стороны): память текстур −120 МБ, при 720p на глаз не отличить;
     ///  • в сборке — разрешение рендера renderScale от экрана (в редакторе не действует: окно Game задаёт размер само).
     /// Работает в Play (в редакторе вне Play не пишет в сцену). Цена — design/mountain_01.md, «Оптимизация под слабое устройство».</summary>
     [DisallowMultipleComponent]
@@ -26,6 +27,8 @@ namespace Fortress.Rendering
         [Range(0.5f, 1f)] public float renderScale = 0.67f;
         [Tooltip("Слабое устройство: pixel error террейна (было 2)")]
         [Range(1f, 16f)] public float terrainPixelError = 8f;
+        [Tooltip("Слабое устройство: на сколько мипов уменьшить все текстуры (0 — как есть, 1 — половина стороны)")]
+        [Range(0, 3)] public int textureMipLimit = 1;
 
         static readonly FrameSettingsField[] OffFields =
         {
@@ -39,7 +42,7 @@ namespace Fortress.Rendering
         Terrain terrain; float terrainWas;
         readonly List<CustomPassVolume> passesOff = new List<CustomPassVolume>();
         HDAdditionalCameraData camHd; bool camCustomWas; FrameSettingsOverrideMask camMaskWas; FrameSettings camFsWas;
-        Vector2Int screenWas;
+        Vector2Int screenWas; int mipWas;
 
         void OnDisable() { if (applied == Device.Weak) Restore(); }
 
@@ -64,6 +67,8 @@ namespace Fortress.Rendering
             }
             terrain = Terrain.activeTerrain;
             if (terrain) { terrainWas = terrain.heightmapPixelError; terrain.heightmapPixelError = Mathf.Max(terrainWas, terrainPixelError); }
+            mipWas = QualitySettings.globalTextureMipmapLimit;
+            QualitySettings.globalTextureMipmapLimit = Mathf.Max(mipWas, textureMipLimit);
             passesOff.Clear();
             foreach (var v in FindObjectsByType<CustomPassVolume>(FindObjectsInactive.Exclude)) if (v.enabled) { v.enabled = false; passesOff.Add(v); }
             var c = Camera.main; ApplyCamera(c ? c.GetComponent<HDAdditionalCameraData>() : null);
@@ -101,6 +106,7 @@ namespace Fortress.Rendering
                 atmo.Apply();
             }
             if (terrain) terrain.heightmapPixelError = terrainWas;
+            QualitySettings.globalTextureMipmapLimit = mipWas;
             foreach (var v in passesOff) if (v) v.enabled = true;
             passesOff.Clear();
             RestoreCamera();

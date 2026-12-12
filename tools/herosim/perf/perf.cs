@@ -100,6 +100,7 @@ var undo = new List<System.Action>();
             var was = new[] { at.lightSky, at.fogAir, at.post, at.snow, at.wind };
             at.lightSky = (Fortress.Rendering.MountainAtmosphere.Level)(v[4] - '0'); at.fogAir = (Fortress.Rendering.MountainAtmosphere.Level)(v[5] - '0'); at.post = (Fortress.Rendering.MountainAtmosphere.Level)(v[6] - '0'); at.snow = (Fortress.Rendering.MountainAtmosphere.Level)(v[7] - '0'); at.wind = (Fortress.Rendering.MountainAtmosphere.Level)(v[8] - '0'); at.Apply();
             undo.Add(() => { at.lightSky = was[0]; at.fogAir = was[1]; at.post = was[2]; at.snow = was[3]; at.wind = was[4]; at.Apply(); }); } }
+        else if (v.StartsWith("mip")) { int was = QualitySettings.globalTextureMipmapLimit; QualitySettings.globalTextureMipmapLimit = int.Parse(v.Substring(3)); undo.Add(() => QualitySettings.globalTextureMipmapLimit = was); }
         else if (v.StartsWith("lod")) { float was = QualitySettings.lodBias; QualitySettings.lodBias = float.Parse(v.Substring(3)); undo.Add(() => QualitySettings.lodBias = was); }
         else if (v == "rockShadowLod") { foreach (var g in Object.FindObjectsByType<LODGroup>()) { var lods = g.GetLODs(); for (int li = 1; li < lods.Length; li++) foreach (var r in lods[li].renderers) if (r) { var rr = r; var was = rr.shadowCastingMode; rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; undo.Add(() => rr.shadowCastingMode = was); } } }
         else return "неизвестный вариант " + v;
