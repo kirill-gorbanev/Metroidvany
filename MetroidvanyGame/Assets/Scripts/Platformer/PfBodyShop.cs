@@ -37,6 +37,8 @@ namespace Fortress.Platformer
             return Mathf.Abs(l.x) <= h.x && Mathf.Abs(l.y) <= h.y && Mathf.Abs(l.z) <= h.z;
         }
 
+        void Awake() { if (!GetComponent<PfRobotBreak>()) gameObject.AddComponent<PfRobotBreak>(); }      // поломка робота при большом падении живёт рядом (в сцену руками не кладётся)
+
         void FixedUpdate()
         {
             if (Delivered) return;
