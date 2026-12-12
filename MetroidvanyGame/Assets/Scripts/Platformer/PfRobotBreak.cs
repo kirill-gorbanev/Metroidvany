@@ -11,6 +11,7 @@ namespace Fortress.Platformer
     public class PfRobotBreak : MonoBehaviour
     {
         [Tooltip("Скорость падения ВНИЗ при ударе, м/с (замер: обычная игра ≤ 1.7 вниз, большое падение ≥ 7.8)")] public float breakImpact = 5.0f;
+        [Tooltip("То же по полной скорости, м/с (падение/съезд по крутому склону)")] public float breakImpactTotal = 5.5f;
         [Tooltip("Сколько секунд робот лежит после удара, прежде чем вернуться к отметке")] public float lieFor = 1.2f;
         public static int Breaks { get; private set; }
         public static float LastImpactSpeed { get; private set; }
@@ -23,7 +24,7 @@ namespace Fortress.Platformer
         void FixedUpdate()
         {
             var h = Arm2Hero.Live; if (!h || !h.body) return;
-            float hit = impact.Read(h.body.Rb, breakImpact);
+            float hit = impact.Read(h.body.Rb, breakImpact, breakImpactTotal);
             if (returnAt >= 0f || hit <= 0f) return;
             LastImpactSpeed = hit; Breaks++; returnAt = Time.time + lieFor;
             Debug.Log($"[Падение] робот сломан: удар вниз {hit:F1} м/с в {h.body.Rb.position:F1}, возврат к сейву через {lieFor:F1} с");

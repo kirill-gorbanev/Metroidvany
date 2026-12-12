@@ -45,6 +45,7 @@ namespace Fortress.Platformer
         // Смертелен только удар, пока альпинист на спине или в руке героя.
         public bool Alive { get; private set; } = true;
         [Tooltip("Скорость падения героя ВНИЗ, м/с, при ударе о которую альпинист (на спине или в руке) погибает")] public float deadlyImpact = 5.0f;
+        [Tooltip("То же по полной скорости, м/с (падение/съезд по крутому склону)")] public float deadlyImpactTotal = 5.5f;
         public float LastImpactSpeed { get; private set; }
         readonly PfImpactReader impact = new PfImpactReader(); float carriedAt = -10f;
 
@@ -57,7 +58,7 @@ namespace Fortress.Platformer
         void WatchImpact()
         {
             var hb = HeroBody(); if (!hb) return;
-            float hit = impact.Read(hb, deadlyImpact);
+            float hit = impact.Read(hb, deadlyImpact, deadlyImpactTotal);
             if (!Alive) return;
             if (Seated || Hooked || HeldByHero()) carriedAt = Time.time;
             // «несли» — до 0.3 с назад: при самом ударе сочленение рвётся и тело уже не на спине в следующем шаге
