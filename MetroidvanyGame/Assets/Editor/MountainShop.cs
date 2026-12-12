@@ -184,10 +184,10 @@ namespace Fortress.EditorTools
             var zo = new GameObject("зона сдачи"); zo.transform.SetParent(shopRoot, false);
             zo.transform.localPosition = new Vector3(0f, 0f, frontHalf + ZoneDepth * 0.5f);
             var box = zo.AddComponent<BoxCollider>(); box.isTrigger = true; box.center = new Vector3(0, 1.0f, 0); box.size = new Vector3(6.4f, 2.0f, ZoneDepth);
-            var shop = shopRoot.gameObject.AddComponent<PfBodyShop>(); shop.zone = box;
+            var shop = shopRoot.gameObject.AddComponent<PfBodyShop>();
             var price = AssetDatabase.LoadAssetAtPath<PfBodyPrice>(PricePath);
             if (!price) { price = ScriptableObject.CreateInstance<PfBodyPrice>(); price.amount = 1000; AssetDatabase.CreateAsset(price, PricePath); }
-            shop.price = price;
+            shop.dropoffs = new[] { new PfBodyShop.Dropoff { name = "сдать труп", zone = box, price = price } };       // дальше — Fortress/Mountain/Add Shop Interior
             EditorSceneManager.MarkSceneDirty(shopRoot.gameObject.scene);
             return $"[Shop] медпункт в {centre:F1}, склон под ним {lo:F2}..{hi:F2} м, масштаб {Scale}, цена {price.amount}";
         }

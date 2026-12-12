@@ -76,11 +76,32 @@ namespace Fortress.EditorTools
             if (WithStaff) Staff("doctor", grp, new Vector3(-0.8f, 0f, 0.55f), 0f);
             if (WithStaff) Staff("construction-worker", grp, tableW + new Vector3(-0.95f, 0f, 0f), 90f);
 
-            // зона сдачи — на столе и вокруг него, внутри здания
-            var zt = shop.zone.transform; zt.SetParent(root, false); zt.localPosition = tableW; zt.localRotation = Quaternion.identity;
-            shop.zone.center = new Vector3(0f, 0.55f, 0f); shop.zone.size = new Vector3(1.9f, 1.1f, 1.7f);
-            EditorUtility.SetDirty(shop.zone); EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
-            return $"[Shop] интерьер: стол в {tableW:F2}, два человека, зона на столе; " + FlattenUnder(root);
+            // два места сдачи (автор 12.12: «стол — на лечение или сдать труп»): стол внутри — лечение, перед витриной снаружи — сдать труп
+            string pdir = "Assets/Location/Mountain/";
+            var treat = AssetDatabase.LoadAssetAtPath<PfBodyPrice>(pdir + "BodyPrice_Treatment.asset");
+            if (!treat && AssetDatabase.LoadAssetAtPath<PfBodyPrice>(pdir + "BodyPrice.asset")) { AssetDatabase.RenameAsset(pdir + "BodyPrice.asset", "BodyPrice_Treatment"); treat = AssetDatabase.LoadAssetAtPath<PfBodyPrice>(pdir + "BodyPrice_Treatment.asset"); }
+            if (!treat) { treat = ScriptableObject.CreateInstance<PfBodyPrice>(); treat.amount = 1000; AssetDatabase.CreateAsset(treat, pdir + "BodyPrice_Treatment.asset"); }
+            var corpse = AssetDatabase.LoadAssetAtPath<PfBodyPrice>(pdir + "BodyPrice_Corpse.asset");
+            if (!corpse) { corpse = ScriptableObject.CreateInstance<PfBodyPrice>(); corpse.amount = 300; AssetDatabase.CreateAsset(corpse, pdir + "BodyPrice_Corpse.asset"); }
+
+            BoxCollider Zone(string name, Vector3 lp, Vector3 center, Vector3 size)
+            {
+                Transform zt = null; for (int i = 0; i < root.childCount; i++) if (root.GetChild(i).name == name) zt = root.GetChild(i);
+                if (!zt) zt = new GameObject(name).transform;
+                zt.SetParent(root, false); zt.localPosition = lp; zt.localRotation = Quaternion.identity;
+                var b = zt.GetComponent<BoxCollider>(); if (!b) b = zt.gameObject.AddComponent<BoxCollider>(); b.isTrigger = true; b.center = center; b.size = size; return b;
+            }
+            // старая единственная зона "зона сдачи" (если есть) — переименовывается в зону лечения
+            var oldZone = root.Find("зона сдачи"); if (oldZone) oldZone.name = "зона: на лечение (стол)";
+            var zTreat = Zone("зона: на лечение (стол)", tableW, new Vector3(0f, 0.55f, 0f), new Vector3(1.9f, 1.1f, 1.7f));
+            var zCorpse = Zone("зона: сдать труп (витрина)", new Vector3(-0.8f, 0f, 1.6f + 0.7f), new Vector3(0f, 0.5f, 0f), new Vector3(1.8f, 1.0f, 1.4f));
+            shop.dropoffs = new[]
+            {
+                new PfBodyShop.Dropoff { name = "на лечение", zone = zTreat, price = treat },
+                new PfBodyShop.Dropoff { name = "сдать труп", zone = zCorpse, price = corpse },
+            };
+            EditorUtility.SetDirty(shop); EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+            return $"[Shop] интерьер: стол в {tableW:F2}, два человека, два места сдачи: на лечение (стол) и сдать труп (витрина); " + FlattenUnder(root);
         }
     }
 }
