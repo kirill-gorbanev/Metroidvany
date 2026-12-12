@@ -122,8 +122,9 @@ namespace Fortress.EditorTools
             Vector3 centre = G + outward * (GateGap + frontHalf);
             float Hgt(Vector3 p) => terrain.SampleHeight(p) + terrain.transform.position.y;
             float lo = 1e9f, hi = -1e9f;
-            for (int ix = -3; ix <= 3; ix++) for (int iz = -2; iz <= 2; iz++) { float h = Hgt(centre + new Vector3(ix, 0, iz)); lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); }
-            centre.y = lo;
+            Quaternion fq = Quaternion.LookRotation(toGate, Vector3.up);
+            for (float ix = -3.4f; ix <= 3.4f; ix += 0.2f) for (float iz = -1.8f; iz <= 1.8f; iz += 0.2f) { float h = Hgt(centre + fq * new Vector3(ix, 0, iz)); lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h); }
+            centre.y = hi + 0.01f;          // пол выше самой высокой точки рельефа под зданием (раньше бугры торчали сквозь пол)
 
             var shopRoot = new GameObject(Root).transform;
             shopRoot.SetPositionAndRotation(centre, Quaternion.LookRotation(toGate, Vector3.up));   // локальный +z — к калитке
@@ -134,7 +135,7 @@ namespace Fortress.EditorTools
             foreach (float x in xs) foreach (float z in zs)
             {
                 Piece(mats, "Platforms/Platform_Metal", bld, "пол", new Vector3(x, 0.02f, z), 0f);
-                Piece(mats, "Platforms/Platform_Simple", bld, "потолок", new Vector3(x, 5f, z), 0f, false, 180f);
+                Piece(mats, "Platforms/Platform_Simple", bld, "потолок", new Vector3(x, 5.06f, z), 0f, false, 180f);
             }
             // углы: (знак x, знак z) → поворот; угловой модуль стоит на углу клетки (+x и −z рёбра при повороте 0)
             void Corner(float x, float z, float yaw)
@@ -158,8 +159,16 @@ namespace Fortress.EditorTools
             // фасад (z = +4): слева витрина, справа дверной проём
             Piece(mats, "Walls/WallAstra_Straight_Window", bld, "фасад: витрина", new Vector3(-2f, 0, 2f), -90f);
             Piece(mats, "Walls/TopWindow_Straight", bld, "фасад: витрина верх", new Vector3(-2f, 0, 2f), -90f, false);
+            foreach (float x in new[] { -6f, 6f })
+            {
+                Piece(mats, "Walls/WallAstra_Straight", bld, "фасад: боковой модуль", new Vector3(x, 0, 2f), -90f);
+                Piece(mats, "Walls/TopPlastic_Straight", bld, "фасад: боковой модуль верх", new Vector3(x, 0, 2f), -90f, false);
+            }
             Piece(mats, "Platforms/Door_Frame_Square", bld, "фасад: вход", new Vector3(2f, 0, 4f), 0f);
 
+            // угловые столбы: стены-листы сходятся клином, в стыке была щель
+            foreach (float cx in new[] { -8f, 8f }) foreach (float cz in new[] { -4f, 4f })
+                Piece(mats, "Columns/Column_Round", bld, "угловой столб", new Vector3(cx, 0, cz), 0f);
             // начинка: приёмная стойка за витриной, аптечки, шкафы, стеллаж (готовые модели Sci-Fi Essentials, тот же набор текстур)
             Prop(mats, "Prop_Desk_Medium", bld, new Vector3(-2f, 0, 2.9f), 0f);
             Prop(mats, "Prop_HealthPack", bld, new Vector3(-2.8f, 0.94f, 2.9f), 0f);
