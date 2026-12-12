@@ -56,40 +56,14 @@ namespace Fortress.EditorTools
         }
 
         public const string ClimberName = "Альпинист";
-        /// <summary>АЛЬПИНИСТ — тот же, что на горе (MountainBuilder.PlaceClimber): та же модель и поза, рост 0.85 м, коробка по модели,
-        /// 12 кг, блок PfClimber («на спину» по F), рюкзак и верёвка. Лежит на полу у старта: зацепить (F) и клавишей стенда
+        /// <summary>АЛЬПИНИСТ — тот же, что на горе (MountainBuilder.PlaceClimber): одна сборка ClimberBuilder (модель «Traveler»,
+        /// лежит ничком, рост 0.85 м), 12 кг, блок PfClimber («на спину» по F). Лежит на полу у старта: зацепить (F) и клавишей стенда
         /// переехать на площадку вместе с ним.</summary>
-        static string Climber(Vector3 at, float yaw)
+        public static string Climber(Vector3 at, float yaw)
         {
-            const string ClimberPrefab = "Assets/Characters/Assembled/Ranger_Male.prefab", ClimberPose = "Assets/Characters/Mixamo/Anim/Sleep_Laying.fbx";
-            const float ClimberHeight = 0.85f, ClimberMass = 12f;
-            var pf = AssetDatabase.LoadAssetAtPath<GameObject>(ClimberPrefab); if (!pf) return "нет модели человека " + ClimberPrefab;
             var holder = new GameObject(ClimberName).transform;
             holder.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
-            var body = (GameObject)PrefabUtility.InstantiatePrefab(pf, holder); body.name = "тело";
-            foreach (var c in body.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
-            foreach (var mb in body.GetComponentsInChildren<MonoBehaviour>()) mb.enabled = false;
-            Bounds B() { var rs = body.GetComponentsInChildren<Renderer>(); var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds); return b; }
-            body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity;
-            body.transform.localScale *= ClimberHeight / Mathf.Max(0.1f, B().size.y);
-            var anim = body.GetComponentInChildren<Animator>();
-            AnimationClip clip = null; foreach (var o in AssetDatabase.LoadAllAssetsAtPath(ClimberPose)) if (o is AnimationClip ac && !ac.name.StartsWith("__preview")) clip = ac;
-            if (anim && clip) clip.SampleAnimation(anim.gameObject, 0f);
-            if (anim) anim.enabled = false;
-            if (B().size.y > ClimberHeight * 0.6f) body.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-            var bb = B(); body.transform.position += new Vector3(at.x - bb.center.x, at.y - bb.min.y + 0.01f, at.z - bb.center.z);
-            bb = B(); var cc = holder.gameObject.AddComponent<BoxCollider>();
-            cc.center = holder.InverseTransformPoint(bb.center); cc.size = new Vector3(Mathf.Abs(Vector3.Dot(holder.right, bb.size)), bb.size.y, Mathf.Abs(Vector3.Dot(holder.forward, bb.size)));
-            cc.size = new Vector3(Mathf.Max(0.15f, Mathf.Min(cc.size.x, bb.size.x)), bb.size.y, Mathf.Max(0.15f, Mathf.Min(cc.size.z, bb.size.z)));
-            // коробка — ровно как у альпиниста в сцене «Гора 01» (замер 10.12: 0.34 × 0.27 × 0.74 м, длинная сторона вдоль Z): там она
-            // посчитана при другом повороте модели, а для замеров нужен тот же груз
-            cc.size = new Vector3(0.34f, cc.size.y, 0.74f);
-            var crb = holder.gameObject.AddComponent<Rigidbody>(); crb.mass = ClimberMass; crb.interpolation = RigidbodyInterpolation.Interpolate;
-            crb.linearDamping = 0.2f; crb.angularDamping = 1.5f;
-            var pc = holder.gameObject.AddComponent<PfClimber>(); pc.longAlongX = cc.size.x >= cc.size.z;
-            pc.backSlot = new Vector3(0f, Fortress.Hero.Arm2.Arm2Body.Height * 0.5f + cc.size.y * 0.5f + 0.01f, -0.03f);
-            MountainBuilder.DressClimber(holder);
-            return $"альпинист: коробка {cc.size.x:F2} × {cc.size.y:F2} × {cc.size.z:F2} м, {ClimberMass} кг";
+            return ClimberBuilder.Build(holder);
         }
 
         [MenuItem("Fortress/Platform Lab/Build Platform Lab (лаборатория площадок)")]

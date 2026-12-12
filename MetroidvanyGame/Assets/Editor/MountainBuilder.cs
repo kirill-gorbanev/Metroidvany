@@ -927,7 +927,6 @@ namespace Fortress.EditorTools
         // В конце зоны из горы выступает ровный уступ: рельеф под ним насыпан, сзади — подрезан в склон (ниша). Конечный
         // настил ложится краем на уступ, столб из-под него убирается. Делается один раз (метка — пустой объект уступа).
         public const string LedgeRoot = "Гора: уступ альпиниста", ClimberName = "Альпинист";
-        const string ClimberPrefab = "Assets/Characters/Assembled/Ranger_Male.prefab", ClimberPose = "Assets/Characters/Mixamo/Anim/Sleep_Laying.fbx";
         const float LedgeAlong = 1.7f, LedgeDeep = 1.9f, LedgeEdge = 0.55f, LedgeSkirt = 1.25f, ClimberHeight = 0.85f, ClimberMass = 12f;   // откос ≈ 51°
 
         [MenuItem("Fortress/Mountain/Sculpt Climber Ledge (уступ альпиниста, один раз)")]
@@ -1041,37 +1040,14 @@ namespace Fortress.EditorTools
         {
             var terrain = Terrain.activeTerrain; var mark = GameObject.Find(LedgeRoot); if (!terrain || !mark) return "нет уступа";
             var old = GameObject.Find(ClimberName); if (old) Object.DestroyImmediate(old);
-            var pf = AssetDatabase.LoadAssetAtPath<GameObject>(ClimberPrefab); if (!pf) return "нет модели человека " + ClimberPrefab;
+            // ep10 (12.12): готовая модель «Traveler» (ClimberBuilder) вместо рейнджера-заглушки; поза ничком — в самой модели
             var holder = new GameObject(ClimberName).transform; holder.SetParent(mark.transform, false);
             Vector3 at = mark.transform.position + mark.transform.right * 0.6f + mark.transform.forward * 0.5f;
             at.y = terrain.SampleHeight(at) + terrain.transform.position.y;
             holder.SetPositionAndRotation(at, Quaternion.Euler(0f, mark.transform.eulerAngles.y + 70f, 0f));
-            var body = (GameObject)PrefabUtility.InstantiatePrefab(pf, holder); body.name = "тело";
-            foreach (var c in body.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
-            foreach (var mb in body.GetComponentsInChildren<MonoBehaviour>()) mb.enabled = false;
-            // рост под героя и поза «лежит»: кадр анимации сна, если она ложится на этот скелет; иначе — просто на спину
-            Bounds B() { var rs = body.GetComponentsInChildren<Renderer>(); var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds); return b; }
-            body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity;
-            body.transform.localScale *= ClimberHeight / Mathf.Max(0.1f, B().size.y);
-            string pose = "на спине";
-            var anim = body.GetComponentInChildren<Animator>();
-            AnimationClip clip = null; foreach (var o in AssetDatabase.LoadAllAssetsAtPath(ClimberPose)) if (o is AnimationClip ac && !ac.name.StartsWith("__preview")) clip = ac;
-            if (anim && clip) { clip.SampleAnimation(anim.gameObject, 0f); if (B().size.y < ClimberHeight * 0.6f) pose = "поза сна из анимации"; }
-            if (anim) anim.enabled = false;
-            if (B().size.y > ClimberHeight * 0.6f) body.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);     // всё ещё стоит — уложить на спину
-            var bb = B(); body.transform.position += new Vector3(at.x - bb.center.x, at.y - bb.min.y + 0.01f, at.z - bb.center.z);
-            // твёрдый: сквозь лежащего не проползти
-            bb = B(); var cc = holder.gameObject.AddComponent<BoxCollider>();
-            cc.center = holder.InverseTransformPoint(bb.center); cc.size = new Vector3(Mathf.Abs(Vector3.Dot(holder.right, bb.size)), bb.size.y, Mathf.Abs(Vector3.Dot(holder.forward, bb.size)));
-            cc.size = new Vector3(Mathf.Max(0.15f, Mathf.Min(cc.size.x, bb.size.x)), bb.size.y, Mathf.Max(0.15f, Mathf.Min(cc.size.z, bb.size.z)));
-            // физическое тело и блок «на спину» (PfClimber): 12 кг при теле героя 40 кг
-            var crb = holder.gameObject.AddComponent<Rigidbody>(); crb.mass = ClimberMass; crb.interpolation = RigidbodyInterpolation.Interpolate;
-            crb.linearDamping = 0.2f; crb.angularDamping = 1.5f;
-            var pc = holder.gameObject.AddComponent<PfClimber>(); pc.longAlongX = cc.size.x >= cc.size.z;
-            pc.backSlot = new Vector3(0f, Fortress.Hero.Arm2.Arm2Body.Height * 0.5f + cc.size.y * 0.5f + 0.01f, -0.03f);
-            DressClimber(holder);      // снаряжение — после расчёта коробки: коллайдер остаётся прежним
+            string built = ClimberBuilder.Build(holder);
             EditorSceneManager.MarkSceneDirty(holder.gameObject.scene);
-            return $"альпинист на уступе у {at:F1}: длина {Mathf.Max(bb.size.x, bb.size.z):F2} м, высота лёжа {bb.size.y:F2} м, {pose}";
+            return $"альпинист на уступе у {at:F1}: {built}";
         }
 
         // ---------- ep10: снаряжение альпиниста (рюкзак и бухта верёвки из набора QProps; дети костей — при рэгдолле едут с телом) ----------
