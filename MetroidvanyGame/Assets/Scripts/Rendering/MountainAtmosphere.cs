@@ -25,6 +25,17 @@ namespace Fortress.Rendering
         public Level post = Level.Off;
         [Tooltip("4. Снегопад у камеры, гуще с высотой")]
         public Level snow = Level.Off;
+        [Tooltip("5. Ветер: порывы в снегу, позёмка у земли, облака")]
+        public Level wind = Level.Off;
+
+        [Header("Ветер — один на сцену (снег, позёмка, облака)")]
+        [Tooltip("Откуда дует, градусы по компасу: 0 — с севера (от вершины), 90 — с востока")]
+        [Range(0f, 360f)] public float windFrom = 300f;
+        [Tooltip("Средняя скорость, м/с")]
+        [Range(0f, 20f)] public float windSpeed = 6f;
+        [Tooltip("Порывистость: 0 — ровный, 1 — порывы до двух средних")]
+        [Range(0f, 1f)] public float gustiness = 0.6f;
+
         [Header("Снегопад")]
         [Tooltip("Высоты (м, мир), между которыми плотность растёт от «внизу» до «наверху»")]
         public Vector2 snowHeights = new Vector2(0f, 100f);
@@ -35,6 +46,12 @@ namespace Fortress.Rendering
         public Light sun;
         public Texture2D cloudMap;
         public Material flakeMaterial;
+        public Material driftMaterial;
+
+        /// <summary>Текущий ветер в мире (м/с, с порывом) — для всех, кто от него зависит.</summary>
+        public static Vector3 Wind { get; private set; }
+        /// <summary>0..1 — сила порыва сейчас.</summary>
+        public static float Gust { get; private set; }
 
         [System.Serializable]
         struct SunBase
@@ -49,8 +66,9 @@ namespace Fortress.Rendering
         [SerializeField, HideInInspector] SunBase sunBase;
 
         Volume vol; VolumeProfile prof;
-        ParticleSystem flakes;
+        ParticleSystem flakes, drift;
         bool dirty = true;
+        static readonly int WindId = Shader.PropertyToID("_FortWind");
 
         // ------------------------------------------------------------------ жизнь
 
@@ -66,7 +84,8 @@ namespace Fortress.Rendering
         {
             RestoreSun();
             Kill(ref vol); if (prof) { DestroyImmediate(prof); prof = null; }
-            KillPs(ref flakes);
+            KillPs(ref flakes); KillPs(ref drift);
+            Wind = Vector3.zero; Gust = 0f; Shader.SetGlobalVector(WindId, Vector4.zero);
         }
 
         void OnValidate() { dirty = true; }
@@ -74,6 +93,7 @@ namespace Fortress.Rendering
         void Update()
         {
             if (dirty) Apply();
+            UpdateWind();
         }
 
         void LateUpdate()
@@ -82,6 +102,7 @@ namespace Fortress.Rendering
             var cam = Camera.main;
             if (!cam) return;
             UpdateSnow(cam);
+            UpdateDrift(cam);
         }
 
         /// <summary>Пересобрать всё по текущим уровням (зовётся само при правке в инспекторе).</summary>
@@ -96,7 +117,7 @@ namespace Fortress.Rendering
             ApplyLightSky();
             ApplyFog();
             ApplyPost();
-            if (Application.isPlaying) ApplySnow();
+            if (Application.isPlaying) { ApplySnow(); ApplyDrift(); }
         }
 
         void EnsureVolume()
@@ -291,6 +312,33 @@ namespace Fortress.Rendering
             }
         }
 
+        // ------------------------------------------------------------------ 5. ветер (общий)
+
+        void UpdateWind()
+        {
+            float t = Application.isPlaying ? Time.time : (float)Time.realtimeSinceStartupAsDouble;
+            Vector3 dir = Quaternion.Euler(0f, windFrom + 180f, 0f) * Vector3.forward;   // куда дует
+            float gust = 0f, speed = 0f;
+            if (wind != Level.Off)
+            {
+                // порыв: медленный шум (раз в 4–8 с) с резким нарастанием, поверх — мелкая дрожь
+                float n = Mathf.PerlinNoise(t * 0.18f, 0.37f);
+                gust = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.8f, n)) * gustiness;
+                float jitter = (Mathf.PerlinNoise(t * 1.3f, 5.1f) - 0.5f) * 0.3f;
+                speed = windSpeed * (1f - 0.35f * gustiness + gust + jitter * gustiness);
+                float swing = (Mathf.PerlinNoise(t * 0.07f, 9.3f) - 0.5f) * 30f * gustiness;   // направление гуляет ±15°
+                dir = Quaternion.Euler(0f, swing, 0f) * dir;
+            }
+            Wind = dir * Mathf.Max(0f, speed); Gust = gust;
+            Shader.SetGlobalVector(WindId, new Vector4(Wind.x, Wind.z, Wind.magnitude, gust));
+            if (prof && prof.TryGet(out VisualEnvironment ve))
+            {
+                // облака плывут по тому же ветру (у облаков он сильнее — наверху)
+                ve.windOrientation.Override(Mathf.Repeat(windFrom + 90f, 360f));
+                ve.windSpeed.Override(wind == Level.Off ? 0f : windSpeed * 3.6f * 2f);
+            }
+        }
+
         // ------------------------------------------------------------------ 4. снегопад
 
         float SnowRadius => snow == Level.Low ? 7f : snow == Level.Medium ? 8f : 9f;
@@ -334,6 +382,59 @@ namespace Fortress.Rendering
             float h = Mathf.InverseLerp(snowHeights.x, snowHeights.y, cam.transform.position.y);
             var em = flakes.emission;
             em.rateOverTime = SnowMax / 7.5f * Mathf.Lerp(snowDensityLow, snowDensityHigh, h) / Mathf.Max(snowDensityLow, snowDensityHigh);
+            var vel = flakes.velocityOverLifetime;
+            vel.x = Wind.x * 0.9f; vel.z = Wind.z * 0.9f;                           // хлопья сносит почти со скоростью ветра
+            // при сильном ветре облако спавна сдвигается навстречу ветру, чтобы у камеры снег не кончался
+            var sh = flakes.shape; sh.position = new Vector3(-Wind.x * 2.5f, 3f, -Wind.z * 2.5f);
+        }
+
+        // ------------------------------------------------------------------ 5. позёмка
+
+        int DriftRate => wind == Level.Low ? 50 : wind == Level.Medium ? 140 : 280;
+        float driftAcc;
+
+        void ApplyDrift()
+        {
+            if (wind == Level.Off || snow == Level.Off || !driftMaterial) { KillPs(ref drift); return; }
+            if (!drift) drift = NewPs("_ground drift", driftMaterial);
+            var main = drift.main;
+            main.loop = true; main.playOnAwake = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.8f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.22f);
+            main.startColor = new Color(1f, 1f, 1f, 0.5f);
+            main.maxParticles = DriftRate * 2;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            var em = drift.emission; em.enabled = false;                              // выпуск — из кода, у самой земли
+            var sh = drift.shape; sh.enabled = false;
+            var col = drift.colorOverLifetime; col.enabled = true; col.color = new ParticleSystem.MinMaxGradient(Fade(0.25f, 0.6f));
+            var noise = drift.noise; noise.enabled = wind == Level.High; noise.strength = 0.25f; noise.frequency = 0.8f;
+            var r = drift.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.06f; r.lengthScale = 2.5f; r.maxParticleSize = 0.12f;
+            if (!drift.isPlaying) drift.Play();
+        }
+
+        void UpdateDrift(Camera cam)
+        {
+            if (!drift) return;
+            var terrain = Terrain.activeTerrain;
+            float w = Wind.magnitude;
+            if (!terrain || w < 1.5f) return;
+            // позёмку поднимает только ветер: чем сильнее порыв, тем больше
+            driftAcc += DriftRate * Mathf.Clamp01((w - 1.5f) / 8f) * (0.8f + Gust) * Time.deltaTime;
+            int n = (int)driftAcc; driftAcc -= n;
+            var ep = new ParticleSystem.EmitParams();
+            Vector3 c = cam.transform.position, tp = terrain.transform.position;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 d = Random.insideUnitCircle * 14f;
+                var p = new Vector3(c.x + d.x - Wind.x * 0.6f, 0f, c.z + d.y - Wind.z * 0.6f);
+                p.y = terrain.SampleHeight(p) + tp.y + Random.Range(0.02f, 0.25f);
+                ep.position = p;
+                ep.velocity = Wind * Random.Range(1.0f, 1.5f) + Vector3.up * Random.Range(0.05f, 0.5f);
+                drift.Emit(ep, 1);
+            }
         }
 
         // ------------------------------------------------------------------ служебное

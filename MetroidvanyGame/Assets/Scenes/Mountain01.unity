@@ -7656,12 +7656,17 @@ MonoBehaviour:
   fogAir: 3
   post: 3
   snow: 3
+  wind: 3
+  windFrom: 300
+  windSpeed: 6
+  gustiness: 0.6
   snowHeights: {x: 0, y: 100}
   snowDensityLow: 0.6
   snowDensityHigh: 1.4
   sun: {fileID: 1159397169}
   cloudMap: {fileID: 2800000, guid: 57a33fc2476a01644865bfde5f06e2f4, type: 3}
   flakeMaterial: {fileID: 2100000, guid: 6b4fd9968f960884fbdb236668ac24e7, type: 2}
+  driftMaterial: {fileID: 2100000, guid: 5c606c45e2f9e914880ca78f30a8d1aa, type: 2}
   sunBase:
     captured: 1
     rotation: {x: 0.14454396, y: 0.8516508, z: -0.39713126, w: 0.30997553}

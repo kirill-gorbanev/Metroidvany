@@ -27,6 +27,7 @@ namespace Fortress.EditorTools
             if (!a.sun) foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude)) if (l.type == LightType.Directional) { a.sun = l; break; }
             a.cloudMap = AssetDatabase.LoadAssetAtPath<Texture2D>(CloudMapPath);
             a.flakeMaterial = ParticleMat("Снежинка", 0.95f, new Vector2(0.5f, 1.4f));
+            a.driftMaterial = ParticleMat("Позёмка", 0.8f, new Vector2(0.3f, 1.0f));
             EditorUtility.SetDirty(a);
             a.Apply();
             EditorSceneManager.MarkSceneDirty(go.scene);
