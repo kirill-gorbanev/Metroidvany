@@ -108,7 +108,8 @@ var undo = new List<System.Action>();
 }
 var sb = new System.Text.StringBuilder($"{System.DateTime.Now:yyyy-MM-dd HH:mm} {tag} {mode} {RW}x{RH} [{variants}] q={QualitySettings.GetQualityLevel()}");
 var atmo = Object.FindAnyObjectByType<Fortress.Rendering.MountainAtmosphere>();
-if (atmo) sb.Append($" atmo[{(int)atmo.lightSky}{(int)atmo.fogAir}{(int)atmo.post}{(int)atmo.snow}{(int)atmo.wind}]");
+if (atmo) sb.Append($" atmo[{(int)atmo.lightSky}{(int)atmo.fogAir}{(int)atmo.post}{(int)atmo.snow}{(int)atmo.wind}{(int)atmo.heightLight}{(int)atmo.heroLight}{(int)atmo.cloudsBelow}{(int)atmo.frost}]");
+{ int src = 0, play = 0; foreach (var a in Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Exclude)) { src++; if (a.isPlaying) play++; } var ac = AudioSettings.GetConfiguration(); sb.Append($" audio src {src} playing {play} voices {ac.numRealVoices}/{ac.numVirtualVoices}"); }
 try {
     if (mode == "points") {
         var terrain = Terrain.activeTerrain;

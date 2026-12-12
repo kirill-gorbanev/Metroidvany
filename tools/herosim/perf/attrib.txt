@@ -171,3 +171,44 @@
     128  Inl_RecordRenderGraph
     120  Assembly-CSharp.dll!Fortress.Platformer::PfBodyShop.OnGUI() [Invoke]
     54  UnityEngine.InputModule.dll!UnityEngineInternal.Input::NativeInputSystem.NotifyBeforeUpdate() [Invoke]
+2026-12-12 23:17 weak9_attrib: кадров 60
+  self-время, мс/кадр:
+    0.209 (всего 0.211)  Inl_RecordRenderGraph
+    0.154 (всего 0.163)  Assembly-CSharp.dll!Fortress.Hero.Arm2::Arm2Hero.Update() [Invoke]
+    0.099 (всего 1.416)  UnityEngine.CoreModule.dll!UnityEngine.Rendering::RenderPipelineManager.DoRenderLoop_Internal() [Invoke]
+    0.085 (всего 0.085)  Compute.Dispatch
+    0.071 (всего 0.634)  Inl_HDRenderPipelineRenderCamera
+    0.042 (всего 0.067)  WaitForJobGroupID
+    0.038 (всего 1.130)  Inl_HDRenderPipelineAllRenderRequest
+    0.035 (всего 0.035)  AssetDatabase.GetAssetPathToGUIDV2
+    0.030 (всего 0.411)  ExecuteRenderGraph
+    0.029 (всего 0.181)  Inl_ExecuteRenderGraph
+    0.028 (всего 0.045)  Assembly-CSharp.dll!Fortress.Platformer::PfClimber.OnGUI() [Invoke]
+    0.028 (всего 0.073)  UnityEngine.IMGUIModule.dll!UnityEngine::GUIUtility.BeginGUI() [Invoke]
+    0.027 (всего 0.039)  VolumeManager.Update
+    0.027 (всего 0.108)  PxScene.simulate
+    0.026 (всего 0.733)  UpdateScene
+    0.022 (всего 0.022)  Inl_NRPRGComp_ExecuteInitializeResources
+    0.022 (всего 0.022)  Inl_NRPRGComp_ExecuteDestroyResources
+    0.021 (всего 0.026)  UnityEngine.CoreModule.dll!::ExecuteJobFunction.Invoke() [Invoke]
+    0.020 (всего 0.020)  PostLateUpdate.MemoryFrameMaintenance
+    0.019 (всего 0.085)  RenderDeferredLightingCompute
+    0.019 (всего 0.019)  PxsDynamics.solverSetupSolve
+    0.019 (всего 0.120)  Inl_PrepareLightsForGPU
+    0.017 (всего 0.017)  Inl_UpdateGlobalConstantBuffers
+    0.016 (всего 0.029)  RenderLoop.ScheduleDraw
+    0.016 (всего 0.016)  Terrain.Heightmap.RenderStep1
+    0.016 (всего 0.016)  Terrain.Heightmap.RenderStep3
+    0.015 (всего 0.015)  Physics.OverlapSphereNonAlloc
+    0.015 (всего 0.169)  GUI.Repaint
+    0.015 (всего 0.050)  EditorResources.Load
+    0.014 (всего 0.434)  HDRenderPipelineRenderCamera
+  GC, байт/кадр (по маркеру-родителю):
+    2944  UnityEngine.IMGUIModule.dll!UnityEngine::GUIUtility.BeginGUI() [Invoke]
+    672  Assembly-CSharp.dll!Fortress.Hero.Arm2::Arm2Tuning.OnGUI() [Invoke]
+    454  Assembly-CSharp.dll!Fortress.Platformer::PfClimber.OnGUI() [Invoke]
+    438  Assembly-CSharp.dll!Fortress.Platformer::PfRun.OnGUI() [Invoke]
+    304  UnityEngine.CoreModule.dll!UnityEngine::UnitySynchronizationContext.ExecuteTasks() [Invoke]
+    120  Assembly-CSharp.dll!Fortress.Platformer::PfBodyShop.OnGUI() [Invoke]
+    46  UnityEngine.InputModule.dll!UnityEngineInternal.Input::NativeInputSystem.NotifyBeforeUpdate() [Invoke]
+    44  Assembly-CSharp.dll!Fortress.Platformer::PfLift.Update() [Invoke]
