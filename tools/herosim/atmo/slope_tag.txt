@@ -1,1 +1,1 @@
-D1_albedo
+L7_c4000 heroLight=3

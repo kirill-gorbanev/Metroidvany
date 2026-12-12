@@ -17,11 +17,11 @@ var atmo = Object.FindAnyObjectByType<Fortress.Rendering.MountainAtmosphere>();
 string levels = "";
 if (atmo && args.Length > 1) {
     var f = typeof(Fortress.Rendering.MountainAtmosphere);
-    string[] fields = { "lightSky", "fogAir", "post", "snow", "wind", "heightLight" };
+    string[] fields = { "lightSky", "fogAir", "post", "snow", "wind", "heightLight", "heroLight" };
     for (int i = 1; i < args.Length && i <= fields.Length; i++) { var fi = f.GetField(fields[i - 1]); if (fi != null) fi.SetValue(atmo, (Fortress.Rendering.MountainAtmosphere.Level)int.Parse(args[i])); }
     atmo.Apply();
 }
-if (atmo) foreach (var fn in new[] { "lightSky", "fogAir", "post", "snow", "wind", "heightLight" }) { var fi = typeof(Fortress.Rendering.MountainAtmosphere).GetField(fn); levels += fi != null ? ((int)(Fortress.Rendering.MountainAtmosphere.Level)fi.GetValue(atmo)).ToString() : "-"; }
+if (atmo) foreach (var fn in new[] { "lightSky", "fogAir", "post", "snow", "wind", "heightLight", "heroLight" }) { var fi = typeof(Fortress.Rendering.MountainAtmosphere).GetField(fn); levels += fi != null ? ((int)(Fortress.Rendering.MountainAtmosphere.Level)fi.GetValue(atmo)).ToString() : "-"; }
 string dir = "D:/Metroidvany/design/mountain_atmo"; System.IO.Directory.CreateDirectory(dir);
 Application.runInBackground = true;
 

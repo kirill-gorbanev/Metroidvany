@@ -4,7 +4,12 @@
 using UnityEngine; using UnityEditor; using System.Collections.Generic;
 if (!EditorApplication.isPlaying) return "not playing";
 var hero = Fortress.Hero.Arm2.Arm2Hero.Live; if (!hero || !hero.body || !hero.body.Rb) return "hero not started";
-string tag = System.IO.File.ReadAllText("D:/Metroidvany/tools/herosim/atmo/slope_tag.txt").Trim();
+// slope_tag.txt: «тег [поле=уровень ...]», напр. «L7_high heroLight=3» — уровни слоёв на время кадра
+var targs = System.IO.File.ReadAllText("D:/Metroidvany/tools/herosim/atmo/slope_tag.txt").Trim().Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
+string tag = targs[0];
+var atmo = Object.FindAnyObjectByType<Fortress.Rendering.MountainAtmosphere>();
+for (int i = 1; i < targs.Length; i++) { var kv = targs[i].Split('='); typeof(Fortress.Rendering.MountainAtmosphere).GetField(kv[0]).SetValue(atmo, (Fortress.Rendering.MountainAtmosphere.Level)int.Parse(kv[1])); }
+if (targs.Length > 1) atmo.Apply();
 var main = Camera.main; var terrain = Terrain.activeTerrain;
 float H(float x, float z) => terrain.SampleHeight(new Vector3(x, 0f, z)) + terrain.transform.position.y;
 Vector3 hp = hero.body.Rb.worldCenterOfMass, off = main.transform.position - hp; var rot = main.transform.rotation;
@@ -14,6 +19,7 @@ var go = new GameObject("_slopecam"); go.tag = "MainCamera";
 var cam = go.AddComponent<Camera>(); cam.fieldOfView = main.fieldOfView; cam.nearClipPlane = main.nearClipPlane; cam.farClipPlane = main.farClipPlane;
 var hd = go.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>(); var mhd = main.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>(); if (mhd) mhd.CopyTo(hd);
 go.transform.position = P + off; go.transform.rotation = rot;
+Fortress.Rendering.MountainAtmosphere.LampAnchorOverride = P + Vector3.up * 0.2f;   // фонарь — как у робота, стоящего у этих камней
 var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = rt; main.enabled = false;
 string res;
 try {
@@ -27,5 +33,5 @@ try {
     Vector3 n = td.GetInterpolatedNormal((P.x - tp.x) / td.size.x, (P.z - tp.z) / td.size.z), toSun = -sun.transform.forward;
     bool shadow = Physics.Raycast(P + n * 0.2f, toSun, 2000f);
     res = $"{tag}: кадр ср {m / l.Count:F2} p10 {l[l.Count / 10]:F2} p50 {l[l.Count / 2]:F2} p90 {l[l.Count * 9 / 10]:F2} | склон: нормаль {n:F2}, к солнцу cos {Vector3.Dot(n, toSun):F2} (угол солнца над склоном {90f - Vector3.Angle(n, toSun):F0}°), в тени горы {shadow} | солнце {sun.transform.eulerAngles:F0}, {sun.intensity:F0} лк, {sun.colorTemperature:F0} K | смещение камеры {off:F1}";
-} finally { main.enabled = true; cam.targetTexture = null; Object.Destroy(go); rt.Release(); }
+} finally { Fortress.Rendering.MountainAtmosphere.LampAnchorOverride = null; main.enabled = true; cam.targetTexture = null; Object.Destroy(go); rt.Release(); }
 return res;

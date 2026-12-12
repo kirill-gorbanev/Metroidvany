@@ -7659,6 +7659,7 @@ MonoBehaviour:
   snow: 3
   wind: 3
   heightLight: 3
+  heroLight: 3
   lightHeights: {x: 0, y: 100}
   windFrom: 300
   windSpeed: 6
@@ -7682,6 +7683,7 @@ MonoBehaviour:
     shadowLevel: 0
     shadowOverride: 512
     shadowUseOverride: 1
+  HeroLampCandela: 1500
 --- !u!4 &636212877
 Transform:
   m_ObjectHideFlags: 0

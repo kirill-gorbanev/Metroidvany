@@ -29,6 +29,8 @@ namespace Fortress.Rendering
         public Level wind = Level.Off;
         [Tooltip("6. Свет по высоте: у подножия мягче, теплее, дымка гуще; к вершине — холоднее и ярче, воздух прозрачнее, цвета насыщеннее. Низко — солнце, Средне — + дымка, Высоко — + цвет кадра")]
         public Level heightLight = Level.Off;
+        [Tooltip("7. Свет робота: свой фонарь над корпусом — подсвечивает ближний снег и камни, хват читается и в тени. Низко — без теней, Средне — дальше, Высоко — с мягкими тенями")]
+        public Level heroLight = Level.Off;
 
         [Header("Свет по высоте")]
         [Tooltip("Высоты камеры (м, мир): подножие и вершина — между ними свет меняется плавно")]
@@ -77,6 +79,7 @@ namespace Fortress.Rendering
         // свет по высоте: значения слоёв 1–3 до сдвига по высоте и сглаженная высота камеры (0 — подножие, 1 — вершина)
         float hlSunIntensity, hlSunTemp, hlFogPath, hlExposure, hlContrast, hlSaturation; Color hlFogColor; float hlT = -1f; Vector3 hlCamPrev;
         Fog hlFog; ColorAdjustments hlCa;
+        Light heroLamp;
         static readonly int WindId = Shader.PropertyToID("_FortWind");
 
         // ------------------------------------------------------------------ жизнь
@@ -93,7 +96,7 @@ namespace Fortress.Rendering
         {
             RestoreSun();
             Kill(ref vol); if (prof) { DestroyImmediate(prof); prof = null; }
-            KillPs(ref flakes); KillPs(ref drift);
+            KillPs(ref flakes); KillPs(ref drift); Kill(ref heroLamp);
             Wind = Vector3.zero; Gust = 0f; Shader.SetGlobalVector(WindId, Vector4.zero);
         }
 
@@ -113,6 +116,7 @@ namespace Fortress.Rendering
             UpdateSnow(cam);
             UpdateDrift(cam);
             UpdateHeightLight(cam);
+            UpdateHeroLight(cam);
         }
 
         /// <summary>Пересобрать всё по текущим уровням (зовётся само при правке в инспекторе).</summary>
@@ -128,6 +132,7 @@ namespace Fortress.Rendering
             ApplyFog();
             ApplyPost();
             ApplyHeightLight();
+            if (Application.isPlaying) ApplyHeroLight();
             if (Application.isPlaying) { ApplySnow(); ApplyDrift(); }
         }
 
@@ -371,6 +376,47 @@ namespace Fortress.Rendering
                 hlCa.contrast.Override(hlContrast + Mathf.Lerp(-3f, 10f, t));
                 hlCa.saturation.Override(hlSaturation + Mathf.Lerp(-6f, 12f, t));
             }
+        }
+
+        // ------------------------------------------------------------------ 7. свет робота
+
+        void ApplyHeroLight()
+        {
+            if (heroLight == Level.Off) { Kill(ref heroLamp); return; }
+            if (!heroLamp)
+            {   // отдельный объект, не ребёнок героя: свет только идёт следом, контроллер и физику героя не трогает
+                var go = new GameObject("_hero lamp") { hideFlags = HideFlags.DontSave };
+                go.transform.SetParent(transform, false);
+                heroLamp = go.AddComponent<Light>(); heroLamp.type = LightType.Point;
+                go.AddComponent<HDAdditionalLightData>();
+            }
+            heroLamp.useColorTemperature = true; heroLamp.colorTemperature = 5200f; heroLamp.color = Color.white;   // тёплый фонарь против синей тени
+            heroLamp.range = heroLight == Level.Low ? 7f : heroLight == Level.Medium ? 10f : 12f;
+            heroLamp.lightUnit = UnityEngine.Rendering.LightUnit.Candela;
+            heroLamp.intensity = HeroLampCandela;
+            heroLamp.shadows = heroLight == Level.High ? LightShadows.Soft : LightShadows.None;
+            if (heroLamp.TryGetComponent(out HDAdditionalLightData hd))
+            {
+                heroLamp.shapeRadius = 0.15f;                                                // мягкий край бликов
+                if (heroLight == Level.High) { hd.SetShadowResolutionOverride(true); hd.SetShadowResolution(256); hd.shadowNearPlane = 0.3f; }
+                hd.affectsVolumetric = false;
+            }
+        }
+        [Tooltip("Сила фонаря робота, кд (днём — лёгкая подсветка у робота, в тени — тёплое пятно света)")]
+        public float HeroLampCandela = 1500f;
+
+        /// <summary>Для замеров: фонарь светит от этой точки вместо героя (кадр склона с камнями без переноса героя).</summary>
+        public static Vector3? LampAnchorOverride;
+
+        void UpdateHeroLight(Camera cam)
+        {
+            if (!heroLamp) return;
+            var hero = Fortress.Hero.Arm2.Arm2Hero.Live;
+            if (!hero || !hero.body || !hero.body.Rb) { heroLamp.enabled = false; return; }
+            heroLamp.enabled = true;
+            // над корпусом и чуть к камере: светит на то, что игрок видит вокруг робота, не слепит из-за корпуса
+            Vector3 p = LampAnchorOverride ?? hero.body.Rb.worldCenterOfMass, toCam = cam.transform.position - p; toCam.y = 0f;
+            heroLamp.transform.position = p + Vector3.up * 0.9f + toCam.normalized * 0.4f;
         }
 
         void UpdateWind()
