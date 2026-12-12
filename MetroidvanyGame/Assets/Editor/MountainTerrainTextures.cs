@@ -15,6 +15,9 @@ namespace Fortress.EditorTools
         const string Dir = "Assets/Location/Mountain";
 
         // размер плитки, м: крупная и мелкая с некратным отношением — их сетки не совпадают
+        // яркость альбедо (множитель цвета слоя): у Cliff Side после холодной перекраски средняя 0.07 (уголь), у Snow 02 — 0.38;
+        // живой гранит ≈ 0.2, свежий снег ≈ 0.7 — иначе склон тёмный при любом свете (замер с игровой камеры 12.12: кадр 0.17)
+        public static float RockAlbedo = 2.8f, SnowAlbedo = 1.8f;
         public static float SnowBig = 11f, SnowFine = 2.6f, RockBig = 17f, RockFine = 4.3f;
 
         [MenuItem("Fortress/Mountain/Terrain Look (готовые текстуры Poly Haven)")]
@@ -27,8 +30,8 @@ namespace Fortress.EditorTools
             var td = terrain.terrainData;
             td.terrainLayers = new[]
             {
-                Layer("Layer_Snow", snow, SnowBig, 0.8f), Layer("Layer_Rock", rock, RockBig, 1.0f),
-                Layer("Layer_SnowFine", snow, SnowFine, 0.8f), Layer("Layer_RockFine", rock, RockFine, 1.0f),
+                Layer("Layer_Snow", snow, SnowBig, 0.8f, SnowAlbedo), Layer("Layer_Rock", rock, RockBig, 1.0f, RockAlbedo),
+                Layer("Layer_SnowFine", snow, SnowFine, 0.8f, SnowAlbedo), Layer("Layer_RockFine", rock, RockFine, 1.0f, RockAlbedo),
             };
             var tm = terrain.materialTemplate;
             if (tm)
@@ -90,7 +93,7 @@ namespace Fortress.EditorTools
             ti.SaveAndReimport();
         }
 
-        static TerrainLayer Layer(string name, (Texture2D albedo, Texture2D normal, Texture2D mask) t, float tile, float normalScale)
+        static TerrainLayer Layer(string name, (Texture2D albedo, Texture2D normal, Texture2D mask) t, float tile, float normalScale, float albedo)
         {
             string p = $"{Dir}/{name}.terrainlayer";
             var l = AssetDatabase.LoadAssetAtPath<TerrainLayer>(p);
@@ -98,6 +101,7 @@ namespace Fortress.EditorTools
             l.diffuseTexture = t.albedo; l.normalMapTexture = t.normal; l.maskMapTexture = t.mask;
             l.tileSize = new Vector2(tile, tile); l.normalScale = normalScale; l.metallic = 0f; l.smoothness = 0.5f;
             l.maskMapRemapMin = Vector4.zero; l.maskMapRemapMax = Vector4.one;
+            l.diffuseRemapMin = Vector4.zero; l.diffuseRemapMax = new Vector4(albedo, albedo, albedo, 1f);
             EditorUtility.SetDirty(l);
             return l;
         }
