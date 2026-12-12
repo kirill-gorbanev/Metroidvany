@@ -71,6 +71,7 @@ namespace Fortress.Sound
             aBed = Loop("подложка горы", "mountain_bed", 1f, 1f, out unused);
             Destroy(unused);                                                     // подложке фильтр не нужен
             Pool = new SoundPool(transform, 24, null);
+            gameObject.AddComponent<HeroSound>();
             atmo = FindFirstObjectByType<MountainAtmosphere>();
             if (atmo) heights = atmo.lightHeights;
         }
