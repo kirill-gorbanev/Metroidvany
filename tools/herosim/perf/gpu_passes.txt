@@ -1,0 +1,31 @@
+2026-12-12 20:51 base 1920x1080 2rocks: GPU камеры 3.25 мс; проходы (мс GPU, медиана):
+   3.351  FrameTime.GPU
+   3.254  HDRenderPipelineRenderCamera
+   3.244  ExecuteRenderGraph
+   0.509  CreaseGrime
+   0.420  AmbientOcclusion
+   0.323  RenderDeferredLightingCompute
+   0.323  Deferred Lighting
+   0.306  RenderShadowMaps
+   0.264  HorizonSSAO
+   0.207  GBuffer
+   0.144  ColorPyramid
+   0.138  PostProcessing
+   0.101  Render SSR
+   0.087  DeferredDepthPrepass
+   0.077  Bloom
+   0.057  CopyDepthBuffer
+   0.055  OpaqueAtmosphericScattering
+   0.044  Temporal Denoise GTAO
+   0.039  UberPost
+   0.037  Spatial Denoise GTAO
+   0.034  RenderSky
+   0.030  SubsurfaceScattering
+   0.030  CombineAndUpsampleTransparent
+   0.027  SsrTracing
+   0.026  RenderClouds
+   0.024  CopyDepthInTargetTexture
+   0.024  Set Final Target
+   0.023  FinalPost
+   0.022  DuplicateDepthBuffer
+   0.020  BuildLightList

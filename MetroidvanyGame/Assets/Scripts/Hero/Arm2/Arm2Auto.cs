@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Fortress.Hero.Arm2
 {
@@ -47,7 +48,8 @@ namespace Fortress.Hero.Arm2
         const string PrefKey = "Arm2.AutoOff2";
         void Awake() { Off = PlayerPrefs.GetInt(PrefKey, 1) != 0; }
         public static void SetOff(bool off) { Off = off; PlayerPrefs.SetInt(PrefKey, off ? 1 : 0); PlayerPrefs.Save(); }
-        void Update() { if (!Arm2Hero.Manual && Input.GetKeyDown(KeyCode.F2)) SetOff(!Off); }
+        // клавиша — через Input System (активен только он): старый Input.GetKeyDown бросал исключение каждый кадр
+        void Update() { var kb = Keyboard.current; if (!Arm2Hero.Manual && kb != null && kb.f2Key.wasPressedThisFrame) SetOff(!Off); }
         /// <summary>Джойстик сейчас ведёт героя (тянет или перехватывается).</summary>
         public bool Active { get; private set; }
         /// <summary>Джойстик включён этим нажатием (до отпускания ЛКМ).</summary>
