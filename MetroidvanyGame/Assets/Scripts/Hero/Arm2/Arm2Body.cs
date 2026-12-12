@@ -190,10 +190,14 @@ namespace Fortress.Hero.Arm2
             else hasPlatformYaw = false;
             // ТЯГА: рука тянет тело вдоль поверхности хвата — сила через центр масс (величину считает блок «Рука»).
             // Отдача — на то, за что держится кисть (платформа, предмет), в точке хвата; у неподвижного мира её некуда прикладывать.
+            // ТОЧКА ОТДАЧИ — где кисть держит тело СЕЙЧАС (кисть сцеплена с ним суставом), а не мировая точка хвата st.gripPoint:
+            // она запоминается в момент хвата и за подвижным телом не едет. Альпиниста (рэгдолл, 12.12) хват тащит, и отдача до 595 Н
+            // ложилась в 30–98 см от кисти — лишний момент раскручивал схваченную часть (замер: предплечье 0.3 кг без жестов —
+            // 14 оборотов за 10 с, лишний момент совершил +450 Дж). У неподвижного мира и кинематики отдачи нет — как было.
             if (st.pullVec.sqrMagnitude > 1e-6f)
             {
                 Rb.AddForce(st.pullVec, ForceMode.Force);
-                if (st.gripBody && !st.gripBody.isKinematic) st.gripBody.AddForceAtPosition(-st.pullVec, st.gripPoint, ForceMode.Force);
+                if (st.gripBody && !st.gripBody.isKinematic) st.gripBody.AddForceAtPosition(-st.pullVec, hero.arm.HandPos, ForceMode.Force);
             }
             // подъём на ступень: рука поднимает тело — сила через центр масс (не опрокидывает); величину считает блок «Рука»
             if (st.liftForce > 0f) Rb.AddForce(st.gripNormal * st.liftForce, ForceMode.Force);
@@ -201,7 +205,7 @@ namespace Fortress.Hero.Arm2
             if (st.carryForce > 0f)
             {
                 Rb.AddForce(Vector3.up * st.carryForce, ForceMode.Force);
-                if (st.gripBody && !st.gripBody.isKinematic) st.gripBody.AddForceAtPosition(Vector3.down * st.carryForce, st.gripPoint, ForceMode.Force);
+                if (st.gripBody && !st.gripBody.isKinematic) st.gripBody.AddForceAtPosition(Vector3.down * st.carryForce, hero.arm.HandPos, ForceMode.Force);
             }
             {
                 // РОВНОЕ ТЕЛО ПРИ ХВАТЕ: рука держит корпус — верх тела по нормали поверхности хвата. Иначе при подъёме на ступень
