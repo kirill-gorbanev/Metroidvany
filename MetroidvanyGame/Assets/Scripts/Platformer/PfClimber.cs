@@ -44,8 +44,8 @@ namespace Fortress.Platformer
         // ~0.1 с упала вдвое — это удар. Порог 5.5 м/с (замер по 27 записям автора: обычная игра ≤ 2.5 м/с, большое падение ≥ 8; design/mountain_01.md).
         // Смертелен только удар, пока альпинист на спине или в руке героя.
         public bool Alive { get; private set; } = true;
-        [Tooltip("Скорость падения героя ВНИЗ, м/с, при ударе о которую альпинист (на спине или в руке) погибает")] public float deadlyImpact = 5.0f;
-        [Tooltip("То же по полной скорости, м/с (падение/съезд по крутому склону)")] public float deadlyImpactTotal = 5.5f;
+        [Tooltip("Скорость падения героя ВНИЗ, м/с, при ударе о которую альпинист (на спине или в руке) погибает")] public float deadlyImpact = 4.0f;
+        [Tooltip("То же по полной скорости, м/с (падение/съезд по крутому склону)")] public float deadlyImpactTotal = 4.3f;
         public float LastImpactSpeed { get; private set; }
         readonly PfImpactReader impact = new PfImpactReader(); float carriedAt = -10f;
 

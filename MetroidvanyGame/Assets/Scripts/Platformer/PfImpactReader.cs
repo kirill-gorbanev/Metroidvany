@@ -11,6 +11,8 @@ namespace Fortress.Platformer
         readonly float[] sp = new float[6], down = new float[6]; int i;
         public float PeakDown { get; private set; }
         public float PeakTotal { get; private set; }
+        /// <summary>Резкая остановка была, но порог не набран (для журнала подбора порога).</summary>
+        public bool NearMiss { get; private set; }
 
         /// <summary>Вызывать каждый FixedUpdate. Возвращает скорость удара, м/с (&gt; 0), в шаг удара, иначе 0.</summary>
         public float Read(Rigidbody rb, float downThreshold, float totalThreshold)
@@ -19,6 +21,7 @@ namespace Fortress.Platformer
             float pk = 0f, pd = 0f; for (int k = 0; k < sp.Length; k++) { pk = Mathf.Max(pk, sp[k]); pd = Mathf.Max(pd, down[k]); }
             PeakDown = pd; PeakTotal = pk;
             bool stopped = now < pk * 0.5f || pk - now >= 4f;
+            NearMiss = stopped && (pd >= downThreshold || pk >= totalThreshold) == false;
             return stopped && (pd >= downThreshold || pk >= totalThreshold) ? Mathf.Max(pd, pk) : 0f;
         }
 
