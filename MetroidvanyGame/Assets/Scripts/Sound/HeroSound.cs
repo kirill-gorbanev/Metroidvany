@@ -8,7 +8,7 @@ namespace Fortress.Sound
     public sealed class HeroSound : MonoBehaviour
     {
         [Header("Серво")]
-        [Range(0f, 1f)] public float servoGain = 0.20f;
+        [Range(0f, 1f)] public float servoGain = 0f;       // 12.12: клип-вентилятор звучал как двигатель и шумел при каждом движении — выключен до настоящего серво-клипа
         public float handSpeedFull = 0.8f, jointSpeedFull = 8f;
         [Range(0f, 0.5f)] public float idleDead = 0.2f;
         public Vector2 servoPitch = new Vector2(0.7f, 1.6f);
@@ -23,6 +23,8 @@ namespace Fortress.Sound
         Vector3 prevHand; bool havePrev, wasGripped;
         float speed, peak, level;
         public float Level => level;
+        /// <summary>Счётчики для проверки в Play: хватов и отпусканий, максимум уровня серво, последний материал.</summary>
+        public int Grips, Releases; public float MaxLevel, LastVol; public Surface LastSurface;
 
         void Awake()
         {
@@ -68,6 +70,7 @@ namespace Fortress.Sound
             float m = Time.timeScale > 0f ? MountainSound.Master : 0f;
             servo.volume = servoGain * Mathf.Pow(level, 0.8f) * m;
             servo.pitch = Mathf.Lerp(servoPitch.x, servoPitch.y, level);
+            if (level > MaxLevel) MaxLevel = level; LastVol = servo.volume;
 
             bool g = hero.state.gripped;
             if (g != wasGripped)
@@ -81,6 +84,7 @@ namespace Fortress.Sound
                     if (bank.Length > 0)
                     {
                         var clip = bank[Random.Range(0, bank.Length)];
+                        if (g) Grips++; else Releases++; LastSurface = SurfaceKind.Of(col);
                         float p = Mathf.Clamp01(peak / 1.0f);
                         if (g) pool.Play(clip, gripGain * (0.3f + 0.7f * p) * m, Random.Range(0.92f, 1.08f));
                         else pool.Play(clip, releaseGain * (0.5f + 0.5f * p) * m, Random.Range(1.2f, 1.35f));
