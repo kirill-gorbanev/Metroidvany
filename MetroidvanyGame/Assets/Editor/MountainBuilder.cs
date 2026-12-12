@@ -1439,7 +1439,7 @@ namespace Fortress.EditorTools
                 l.maskMapRemapMin = Vector4.zero; l.maskMapRemapMax = Vector4.one;
                 EditorUtility.SetDirty(l);
             }
-            Set(ls, snow, 2.0f, 0.7f); Set(lr, rock, 2.5f, 1.2f);
+            Set(ls, snow, 3.5f, 0.7f); Set(lr, rock, 5.0f, 1.2f);
             td.terrainLayers = new[] { ls, lr };
             var tm = terrain.materialTemplate;
             if (tm)
@@ -1456,10 +1456,10 @@ namespace Fortress.EditorTools
         static float SnowAt(float steep, float hh, float u, float v)
         {
             float Sm(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
-            float n = Fbm(u * 8f % 1f, v * 8f % 1f, 8, 4, 51, false) - 0.5f;
+            float n = Fbm(u, v, 64, 4, 51, false) - 0.5f;        // раньше u*8%1: шум повторялся 8×8 раз по карте — квадратные «клоны» пятен снега (автор 12.12)
             float hold = Mathf.Lerp(SnowHoldFoot, SnowHoldTop, Sm(SnowRampLo, SnowRampHi, hh));
             float rockBySteep = Mathf.InverseLerp(hold - 6f, hold + 6f, steep + n * 14f);
-            float patch = Fbm(u * 5f % 1f, v * 5f % 1f, 5, 3, 77, false);
+            float patch = Fbm(u, v, 25, 3, 77, false);
             float cover = Mathf.Lerp(SnowFootPatch * Sm(0.45f, 0.7f, patch), 1f, Sm(SnowLineLo, SnowLineHi, hh + n * 0.15f));
             return (1f - rockBySteep) * cover;
         }

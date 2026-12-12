@@ -16,7 +16,7 @@ namespace Fortress.EditorTools
     {
         public const string Root = "Гора: медпункт (приёмная тел)";
         const string K = "Assets/Kits/QSciFi/", PricePath = "Assets/Location/Mountain/BodyPrice.asset";
-        public static float Scale = 0.4f, GateGap = 4.0f, ZoneDepth = 2.6f;
+        public static float Scale = 0.4f, GateGap = 2.0f, ZoneDepth = 1.8f;
 
         // ---------- материалы по именам из FBX ----------
         static Texture2D Tex(string n, bool normal = false, bool srgb = true)
@@ -119,7 +119,9 @@ namespace Fortress.EditorTools
             Vector3 G = gate.transform.position; G.y = 0f; Vector3 Cc = hero.transform.position; Cc.y = 0f;
             Vector3 outward = (G - Cc).normalized, toGate = -outward;
             float frontHalf = 4f * Scale;                                        // от центра здания до фасада (z-полуразмер 4 модуля-метра)
-            Vector3 centre = G + outward * (GateGap + frontHalf);
+            Quaternion fq0 = Quaternion.LookRotation(toGate, Vector3.up);
+            // дверной проём (локальный x = +2 м набора) — на оси калитки: выйти из калитки — прямо ко входу
+            Vector3 centre = G + outward * (GateGap + frontHalf) - fq0 * Vector3.right * (2f * Scale);
             float Hgt(Vector3 p) => terrain.SampleHeight(p) + terrain.transform.position.y;
             float lo = 1e9f, hi = -1e9f;
             Quaternion fq = Quaternion.LookRotation(toGate, Vector3.up);
