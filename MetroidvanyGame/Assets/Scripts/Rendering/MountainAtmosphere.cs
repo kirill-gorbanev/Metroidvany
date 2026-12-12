@@ -21,6 +21,8 @@ namespace Fortress.Rendering
         public Level lightSky = Level.Off;
         [Tooltip("2. Туман и воздух: высотный туман цвета неба, объёмная дымка")]
         public Level fogAir = Level.Off;
+        [Tooltip("3. Постэффекты: тонмаппинг, цветокоррекция, мягкое свечение, виньетка")]
+        public Level post = Level.Off;
         [Header("Ссылки (ставит сборщик)")]
         public Light sun;
         public Texture2D cloudMap;
@@ -74,6 +76,7 @@ namespace Fortress.Rendering
             ApplySun();
             ApplyLightSky();
             ApplyFog();
+            ApplyPost();
         }
 
         void EnsureVolume()
@@ -224,6 +227,48 @@ namespace Fortress.Rendering
             fog.baseHeight.Override(0f);                                          // старт — y 0, земля вокруг — y −2
             fog.maximumHeight.Override(50f);                                      // выше — воздух прозрачнее
             fog.maxFogDistance.Override(5000f);
+        }
+
+        // ------------------------------------------------------------------ 3. постэффекты
+
+        void ApplyPost()
+        {
+            if (post == Level.Off) return;
+            var mb = Add<MotionBlur>(); mb.intensity.Override(0f);                   // наведение руки: без размытия движения
+            var dof = Add<DepthOfField>(); dof.focusMode.Override(DepthOfFieldMode.Off);   // и без глубины резкости
+
+            // ACES даёт снегу мягкий «плечевой» уход в белое вместо плоской засветки; чуть выше экспозиция кадра, чтобы
+            // снег был белым, а не серым
+            var tm = Add<Tonemapping>(); tm.mode.Override(TonemappingMode.ACES);
+            var ca = Add<ColorAdjustments>();
+            ca.postExposure.Override(0.35f);
+            ca.contrast.Override(8f);
+            ca.saturation.Override(-8f);                                            // суровый воздух: цвета приглушены
+            var wb = Add<WhiteBalance>(); wb.temperature.Override(-7f); wb.tint.Override(2f);
+            var smh = Add<ShadowsMidtonesHighlights>();
+            smh.shadows.Override(new Vector4(0.88f, 0.95f, 1.12f, 0f));            // тени — синие
+            smh.midtones.Override(new Vector4(1f, 1f, 1f, 0f));
+            smh.highlights.Override(new Vector4(1.04f, 1.02f, 0.98f, 0f));         // солнечный снег — чуть тёплый
+
+            var bloom = Add<Bloom>();
+            if (post == Level.Low) bloom.intensity.Override(0f);
+            else
+            {
+                Q(bloom, post);
+                bloom.threshold.Override(1.1f);
+                bloom.intensity.Override(post == Level.High ? 0.14f : 0.1f);
+                bloom.scatter.Override(0.6f);
+                bloom.tint.Override(new Color(0.92f, 0.96f, 1f));
+            }
+            var vg = Add<Vignette>();
+            vg.intensity.Override(post == Level.Low ? 0f : 0.22f);
+            vg.smoothness.Override(0.45f);
+            vg.color.Override(new Color(0.02f, 0.03f, 0.05f));
+            if (post == Level.High)
+            {
+                var fg = Add<FilmGrain>();                                          // датчик камеры робота: едва заметное зерно
+                fg.type.Override(FilmGrainLookup.Thin1); fg.intensity.Override(0.12f); fg.response.Override(0.85f);
+            }
         }
 
         // ------------------------------------------------------------------ служебное
