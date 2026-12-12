@@ -29,3 +29,18 @@
    0.023  FinalPost
    0.022  DuplicateDepthBuffer
    0.020  BuildLightList
+2026-12-12 21:14 weak 1280x720 2rocks: GPU камеры 0.92 мс; проходы (мс GPU, медиана):
+   1.006  FrameTime.GPU
+   0.919  HDRenderPipelineRenderCamera
+   0.911  ExecuteRenderGraph
+   0.118  RenderDeferredLightingCompute
+   0.118  Deferred Lighting
+   0.086  GBuffer
+   0.052  ColorPyramid
+   0.043  RenderShadowMaps
+   0.031  CopyDepthBuffer
+   0.031  DeferredDepthPrepass
+   0.027  OpaqueAtmosphericScattering
+   0.026  PostProcessing
+   0.026  RenderSky
+   0.022  ForwardTransparent
