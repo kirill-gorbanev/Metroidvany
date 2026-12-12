@@ -421,7 +421,8 @@ namespace Fortress.Rendering
             var sh = flakes.shape; sh.enabled = true; sh.shapeType = ParticleSystemShapeType.Box;
             sh.scale = new Vector3(SnowRadius * 2f, 8f, SnowRadius * 2f); sh.position = new Vector3(0f, 3f, 0f);
             var vel = flakes.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
-            vel.x = 0f; vel.z = 0f; vel.y = new ParticleSystem.MinMaxCurve(-1.4f, -0.7f);
+            vel.x = new ParticleSystem.MinMaxCurve(0f, 0f); vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);   // все три оси — «две константы»: Unity требует один режим кривых
+            vel.y = new ParticleSystem.MinMaxCurve(-1.4f, -0.7f);
             var noise = flakes.noise; noise.enabled = snow != Level.Low;               // кружение хлопьев
             noise.strength = 0.35f; noise.frequency = 0.35f; noise.scrollSpeed = 0.3f; noise.quality = snow == Level.High ? ParticleSystemNoiseQuality.Medium : ParticleSystemNoiseQuality.Low;
             var col = flakes.colorOverLifetime; col.enabled = true;
@@ -442,7 +443,7 @@ namespace Fortress.Rendering
             var em = flakes.emission;
             em.rateOverTime = SnowMax / 7.5f * Mathf.Lerp(snowDensityLow, snowDensityHigh, h) / Mathf.Max(snowDensityLow, snowDensityHigh);
             var vel = flakes.velocityOverLifetime;
-            vel.x = Wind.x * 0.9f; vel.z = Wind.z * 0.9f;                           // хлопья сносит почти со скоростью ветра
+            vel.x = new ParticleSystem.MinMaxCurve(Wind.x * 0.8f, Wind.x); vel.z = new ParticleSystem.MinMaxCurve(Wind.z * 0.8f, Wind.z);                           // хлопья сносит почти со скоростью ветра
             // при сильном ветре облако спавна сдвигается навстречу ветру, чтобы у камеры снег не кончался
             var sh = flakes.shape; sh.position = new Vector3(-Wind.x * 2.5f, 3f, -Wind.z * 2.5f);
         }
