@@ -13,7 +13,7 @@ namespace Fortress.EditorTools
     {
         const string Group = "интерьер: стол и персонал";
         /// <summary>Персонал включён: современные люди из Assets/Characters/Medics (база Quaternius — в нижнем белье, «Assembled» — средневековье; автор 12.12: «уже не средние века»).</summary>
-        public static bool WithStaff = true;
+        public static bool WithStaff = false;
         const float S = 0.4f, StaffScale = 0.62f;
 
         /// <summary>Современный персонал (vinish.dev, CC BY 4.0): врач в халате и спасатель в светоотражающем жилете — Medic_doctor / Medic_construction-worker.</summary>
