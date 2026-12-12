@@ -1,0 +1,58 @@
+using Fortress.Platformer;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Fortress.EditorTools
+{
+    /// <summary>НАЧИНКА МЕДПУНКТА (автор 2026-12-12: «дальше надо людей и внутрь — стол, куда сложить тела — на лечение или сдать труп»).
+    /// Кусок 1: стол для тел и два человека-персонала (готовые персонажи Quaternius из Assets/Characters/Assembled, стоят в позе покоя);
+    /// зона сдачи переехала на стол внутри здания. Здание и его место НЕ трогаются (автор двигал его сам) — добавляется только группа «интерьер».
+    /// Размеры: герой 0.55 м, тело 1 м → люди 1.1 м (масштаб 0.58), стол 1.1 × 0.8 м высотой 0.38 м (две стойки набора).</summary>
+    public static class MountainShopInterior
+    {
+        const string Group = "интерьер: стол и персонал";
+        const float S = 0.4f, StaffScale = 0.58f;
+
+        static GameObject Staff(string name, Transform parent, Vector3 lp, float yaw)
+        {
+            var pf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Characters/Assembled/" + name + ".prefab");
+            var g = (GameObject)PrefabUtility.InstantiatePrefab(pf, parent);
+            g.name = "персонал: " + name; g.transform.localPosition = lp; g.transform.localRotation = Quaternion.Euler(0f, yaw, 0f); g.transform.localScale = Vector3.one * StaffScale;
+            var an = g.GetComponentInChildren<Animator>();
+            if (an) { an.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Rig/Anim/HumanNPC.controller"); an.applyRootMotion = false; }
+            return g;
+        }
+
+        [MenuItem("Fortress/Mountain/Add Shop Interior (стол и персонал)")]
+        public static void Menu() { Debug.Log(Add()); }
+
+        public static string Add()
+        {
+            var shop = Object.FindAnyObjectByType<PfBodyShop>(); if (!shop) return "[Shop] нет медпункта в сцене";
+            var root = shop.transform; var bld = root.Find("здание"); if (!bld) return "[Shop] нет здания";
+            var old = root.Find(Group); if (old) Object.DestroyImmediate(old.gameObject);
+            var grp = new GameObject(Group).transform; grp.SetParent(root, false);
+
+            // стол для тел: две стойки набора рядом (метры набора, внутри здания; центр стола (4, −0.5))
+            var table = new GameObject("стол для тел").transform; table.SetParent(bld, false);
+            foreach (float z in new[] { -1.0f, 0.03f })
+            {
+                var g = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Kits/QSciFi/Essentials/Models/Prop_Desk_Medium.fbx"), table);
+                g.name = "стол: плита"; g.transform.localPosition = new Vector3(4f, 0f, z); g.transform.localRotation = Quaternion.identity;
+                foreach (var r in g.GetComponentsInChildren<Renderer>()) if (r.GetComponent<Collider>() == null) r.gameObject.AddComponent<MeshCollider>();
+            }
+            Vector3 tableW = new Vector3(4f, 0f, -0.485f) * S;                         // центр стола в осях корня (метры мира)
+
+            // персонал: у витрины (лицом к ней, к калитке) и у стола (лицом к столу)
+            Staff("Ranger_Female", grp, new Vector3(-0.8f, 0f, 0.55f), 0f);
+            Staff("Ranger_Male", grp, tableW + new Vector3(-0.95f, 0f, 0f), 90f);
+
+            // зона сдачи — на столе и вокруг него, внутри здания
+            var zt = shop.zone.transform; zt.SetParent(root, false); zt.localPosition = tableW; zt.localRotation = Quaternion.identity;
+            shop.zone.center = new Vector3(0f, 0.55f, 0f); shop.zone.size = new Vector3(1.9f, 1.1f, 1.7f);
+            EditorUtility.SetDirty(shop.zone); EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+            return $"[Shop] интерьер: стол в {tableW:F2}, два человека, зона на столе";
+        }
+    }
+}
