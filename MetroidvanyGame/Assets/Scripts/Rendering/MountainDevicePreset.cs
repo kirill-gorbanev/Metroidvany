@@ -60,9 +60,10 @@ namespace Fortress.Rendering
             atmo = GetComponent<MountainAtmosphere>(); if (!atmo) atmo = FindAnyObjectByType<MountainAtmosphere>();
             if (atmo)
             {
-                atmoWas = new[] { atmo.lightSky, atmo.fogAir, atmo.post, atmo.snow, atmo.wind };
+                atmoWas = new[] { atmo.lightSky, atmo.fogAir, atmo.post, atmo.snow, atmo.wind, atmo.heightLight };
                 atmo.lightSky = Low(atmo.lightSky); atmo.fogAir = Low(atmo.fogAir); atmo.post = Low(atmo.post);
                 atmo.snow = Low(atmo.snow); atmo.wind = Low(atmo.wind);
+                atmo.heightLight = Low(atmo.heightLight);   // слой 6: на Низко — только температура и сила солнца (сессия атмосферы: цена в шуме)
                 atmo.Apply();
             }
             terrain = Terrain.activeTerrain;
@@ -102,7 +103,7 @@ namespace Fortress.Rendering
             applied = Device.Normal;
             if (atmo && atmoWas != null)
             {
-                atmo.lightSky = atmoWas[0]; atmo.fogAir = atmoWas[1]; atmo.post = atmoWas[2]; atmo.snow = atmoWas[3]; atmo.wind = atmoWas[4];
+                atmo.lightSky = atmoWas[0]; atmo.fogAir = atmoWas[1]; atmo.post = atmoWas[2]; atmo.snow = atmoWas[3]; atmo.wind = atmoWas[4]; atmo.heightLight = atmoWas[5];
                 atmo.Apply();
             }
             if (terrain) terrain.heightmapPixelError = terrainWas;
