@@ -7655,8 +7655,13 @@ MonoBehaviour:
   lightSky: 3
   fogAir: 3
   post: 3
+  snow: 3
+  snowHeights: {x: 0, y: 100}
+  snowDensityLow: 0.6
+  snowDensityHigh: 1.4
   sun: {fileID: 1159397169}
   cloudMap: {fileID: 2800000, guid: 57a33fc2476a01644865bfde5f06e2f4, type: 3}
+  flakeMaterial: {fileID: 2100000, guid: 6b4fd9968f960884fbdb236668ac24e7, type: 2}
   sunBase:
     captured: 1
     rotation: {x: 0.14454396, y: 0.8516508, z: -0.39713126, w: 0.30997553}

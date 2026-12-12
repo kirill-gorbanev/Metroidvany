@@ -11,6 +11,7 @@ namespace Fortress.EditorTools
     {
         public const string ObjName = "Атмосфера (слои)";
         const string CloudMapPath = "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Texture/DefaultCloudMap.png";
+        const string MatDir = "Assets/Location/Mountain/Materials";
 
         [MenuItem("Fortress/Mountain/Atmosphere (слои: свет, туман, пост, снег, ветер)")]
         public static void Menu() { Debug.Log(Place()); }
@@ -25,10 +26,27 @@ namespace Fortress.EditorTools
             if (!a) { a = go.AddComponent<MountainAtmosphere>(); a.lightSky = MountainAtmosphere.Level.High; }
             if (!a.sun) foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude)) if (l.type == LightType.Directional) { a.sun = l; break; }
             a.cloudMap = AssetDatabase.LoadAssetAtPath<Texture2D>(CloudMapPath);
+            a.flakeMaterial = ParticleMat("Снежинка", 0.95f, new Vector2(0.5f, 1.4f));
             EditorUtility.SetDirty(a);
             a.Apply();
             EditorSceneManager.MarkSceneDirty(go.scene);
             return $"[Atmo] {(created ? "создан" : "обновлён")} «{ObjName}»: солнце {(a.sun ? a.sun.name : "нет")}, облака {(a.cloudMap ? "есть" : "НЕТ")}, свет {a.lightSky}";
+        }
+
+        /// <summary>Материал частиц атмосферы (Fortress/SnowFlake) с мягкой точкой из встроенных ресурсов Unity.</summary>
+        static Material ParticleMat(string name, float brightness, Vector2 nearFade)
+        {
+            string path = $"{MatDir}/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            var sh = Shader.Find("Fortress/SnowFlake");
+            if (!m) { m = new Material(sh) { name = name }; AssetDatabase.CreateAsset(m, path); }
+            m.shader = sh;
+            m.SetTexture("_MainTex", AssetDatabase.GetBuiltinExtraResource<Texture2D>("Default-Particle.psd"));
+            m.SetFloat("_Brightness", brightness);
+            m.SetVector("_NearFade", new Vector4(nearFade.x, nearFade.y, 0f, 0f));
+            m.renderQueue = 3000;
+            EditorUtility.SetDirty(m);
+            return m;
         }
     }
 }

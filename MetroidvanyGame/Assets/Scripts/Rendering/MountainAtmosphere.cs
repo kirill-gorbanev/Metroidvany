@@ -23,9 +23,18 @@ namespace Fortress.Rendering
         public Level fogAir = Level.Off;
         [Tooltip("3. Постэффекты: тонмаппинг, цветокоррекция, мягкое свечение, виньетка")]
         public Level post = Level.Off;
+        [Tooltip("4. Снегопад у камеры, гуще с высотой")]
+        public Level snow = Level.Off;
+        [Header("Снегопад")]
+        [Tooltip("Высоты (м, мир), между которыми плотность растёт от «внизу» до «наверху»")]
+        public Vector2 snowHeights = new Vector2(0f, 100f);
+        [Range(0f, 2f)] public float snowDensityLow = 0.6f;
+        [Range(0f, 2f)] public float snowDensityHigh = 1.4f;
+
         [Header("Ссылки (ставит сборщик)")]
         public Light sun;
         public Texture2D cloudMap;
+        public Material flakeMaterial;
 
         [System.Serializable]
         struct SunBase
@@ -40,6 +49,7 @@ namespace Fortress.Rendering
         [SerializeField, HideInInspector] SunBase sunBase;
 
         Volume vol; VolumeProfile prof;
+        ParticleSystem flakes;
         bool dirty = true;
 
         // ------------------------------------------------------------------ жизнь
@@ -56,6 +66,7 @@ namespace Fortress.Rendering
         {
             RestoreSun();
             Kill(ref vol); if (prof) { DestroyImmediate(prof); prof = null; }
+            KillPs(ref flakes);
         }
 
         void OnValidate() { dirty = true; }
@@ -63,6 +74,14 @@ namespace Fortress.Rendering
         void Update()
         {
             if (dirty) Apply();
+        }
+
+        void LateUpdate()
+        {
+            if (!Application.isPlaying) return;
+            var cam = Camera.main;
+            if (!cam) return;
+            UpdateSnow(cam);
         }
 
         /// <summary>Пересобрать всё по текущим уровням (зовётся само при правке в инспекторе).</summary>
@@ -77,6 +96,7 @@ namespace Fortress.Rendering
             ApplyLightSky();
             ApplyFog();
             ApplyPost();
+            if (Application.isPlaying) ApplySnow();
         }
 
         void EnsureVolume()
@@ -271,12 +291,79 @@ namespace Fortress.Rendering
             }
         }
 
+        // ------------------------------------------------------------------ 4. снегопад
+
+        float SnowRadius => snow == Level.Low ? 7f : snow == Level.Medium ? 8f : 9f;
+        int SnowMax => snow == Level.Low ? 2000 : snow == Level.Medium ? 4500 : 8000;
+
+        void ApplySnow()
+        {
+            if (snow == Level.Off || !flakeMaterial) { KillPs(ref flakes); return; }
+            if (!flakes) flakes = NewPs("_snowfall", flakeMaterial);
+            var main = flakes.main;
+            main.loop = true; main.playOnAwake = true; main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(6f, 9f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.08f);           // хлопья 3–8 см: на 1080p видны с 10 м
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new Color(1f, 1f, 1f, 0.9f);
+            main.maxParticles = SnowMax;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = 0f;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            var sh = flakes.shape; sh.enabled = true; sh.shapeType = ParticleSystemShapeType.Box;
+            sh.scale = new Vector3(SnowRadius * 2f, 8f, SnowRadius * 2f); sh.position = new Vector3(0f, 3f, 0f);
+            var vel = flakes.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = 0f; vel.z = 0f; vel.y = new ParticleSystem.MinMaxCurve(-1.4f, -0.7f);
+            var noise = flakes.noise; noise.enabled = snow != Level.Low;               // кружение хлопьев
+            noise.strength = 0.35f; noise.frequency = 0.35f; noise.scrollSpeed = 0.3f; noise.quality = snow == Level.High ? ParticleSystemNoiseQuality.Medium : ParticleSystemNoiseQuality.Low;
+            var col = flakes.colorOverLifetime; col.enabled = true;
+            col.color = new ParticleSystem.MinMaxGradient(Fade(0.12f, 0.88f));
+            var r = flakes.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Billboard; r.maxParticleSize = 0.025f;    // у самой камеры хлопья не раздуваются (и гаснут в шейдере)
+            if (!flakes.isPlaying) flakes.Play();
+        }
+
+        void UpdateSnow(Camera cam)
+        {
+            if (!flakes) return;
+            // скачок камеры (возврат к флажку по R, телепорт) — снег сразу заполняет объём вокруг нового места
+            bool jump = (cam.transform.position - flakes.transform.position).sqrMagnitude > SnowRadius * SnowRadius;
+            flakes.transform.position = cam.transform.position;
+            if (jump) { flakes.Simulate(7f, true, true); flakes.Play(); }
+            float h = Mathf.InverseLerp(snowHeights.x, snowHeights.y, cam.transform.position.y);
+            var em = flakes.emission;
+            em.rateOverTime = SnowMax / 7.5f * Mathf.Lerp(snowDensityLow, snowDensityHigh, h) / Mathf.Max(snowDensityLow, snowDensityHigh);
+        }
+
         // ------------------------------------------------------------------ служебное
+
+        ParticleSystem NewPs(string name, Material m)
+        {
+            var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            var col = ps.collision; col.enabled = false;                       // без столкновений: физику не трогает
+            return ps;
+        }
+
+        static Gradient Fade(float inEnd, float outStart)
+        {
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, inEnd), new GradientAlphaKey(1f, outStart), new GradientAlphaKey(0f, 1f) });
+            return g;
+        }
 
         static void Kill<T>(ref T c) where T : Component
         {
             if (c) { if (Application.isPlaying) Destroy(c.gameObject); else DestroyImmediate(c.gameObject); }
             c = null;
         }
+        static void KillPs(ref ParticleSystem ps) => Kill(ref ps);
     }
 }
