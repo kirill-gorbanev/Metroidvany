@@ -292,9 +292,9 @@ namespace Fortress.Platformer
             if (Arm2Hero.Manual) return;
             string text = Hooked ? (Seated ? "F — отцепить альпиниста" : "крюк тянет…") : InRange ? "F — зацепить альпиниста на спину" : null;
             if (text == null) return;
-            var st = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.LowerCenter };
-            st.normal.textColor = new Color(1f, 0.82f, 0.45f);
-            GUI.Label(new Rect(0, Screen.height - 96, Screen.width, 34), text, st);
+            if (hintStyle == null) { hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.LowerCenter }; hintStyle.normal.textColor = new Color(1f, 0.82f, 0.45f); }
+            GUI.Label(new Rect(0, Screen.height - 96, Screen.width, 34), text, hintStyle);
         }
+        static GUIStyle hintStyle;   // стиль подсказки один на всё время, не каждый кадр
     }
 }

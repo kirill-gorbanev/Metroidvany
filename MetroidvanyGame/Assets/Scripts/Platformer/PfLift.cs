@@ -94,11 +94,14 @@ namespace Fortress.Platformer
         void OnGUI()
         {
             if (Arm2Hero.Manual || !InRadio) return;
-            var st = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.LowerCenter };
-            st.normal.textColor = new Color(1f, 0.82f, 0.45f);
-            string where = S < 0.02f ? "внизу" : S > 0.98f ? "наверху" : (Dir > 0 ? "едет вверх" : "едет вниз");
-            GUI.Label(new Rect(0, Screen.height - 64, Screen.width, 34), $"Радио подъёмнику:  E — вверх,  Q — вниз   ({where})", st);
+            if (hintStyle == null) { hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.LowerCenter }; hintStyle.normal.textColor = new Color(1f, 0.82f, 0.45f); }
+            string text = S < 0.02f ? HintDown : S > 0.98f ? HintUp : (Dir > 0 ? HintRising : HintFalling);
+            GUI.Label(new Rect(0, Screen.height - 64, Screen.width, 34), text, hintStyle);
         }
+        // подсказка без выделений памяти каждый кадр: стиль и строки готовые
+        static GUIStyle hintStyle;
+        const string HintDown = "Радио подъёмнику:  E — вверх,  Q — вниз   (внизу)", HintUp = "Радио подъёмнику:  E — вверх,  Q — вниз   (наверху)",
+            HintRising = "Радио подъёмнику:  E — вверх,  Q — вниз   (едет вверх)", HintFalling = "Радио подъёмнику:  E — вверх,  Q — вниз   (едет вниз)";
         void FixedUpdate() { if (!Arm2Hero.Manual) FixedStep(Time.fixedDeltaTime); }
 
         public void FixedStep(float dt)

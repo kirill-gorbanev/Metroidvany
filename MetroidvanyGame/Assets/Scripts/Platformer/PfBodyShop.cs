@@ -58,10 +58,12 @@ namespace Fortress.Platformer
         }
 
         GUIStyle style;
+        int moneyShown = -1; string moneyText;
         void OnGUI()
         {
             if (style == null) style = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, 0.85f, 0.3f) } };
-            GUI.Label(new Rect(16, 12, 320, 34), "Деньги " + Money, style);
+            if (Money != moneyShown || moneyText == null) { moneyShown = Money; moneyText = "Деньги " + Money; }   // строка — только при смене суммы
+            GUI.Label(new Rect(16, 12, 320, 34), moneyText, style);
         }
 
         void OnDrawGizmosSelected()

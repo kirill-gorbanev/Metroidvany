@@ -107,6 +107,7 @@ namespace Fortress.Platformer
 
         public bool coinsHud = true;   // уровень 2 без монет: строку «Монеты» не показывать
         GUIStyle style, small, big;
+        int coinsShown = -1, coinsTotalShown = -1, timeShown = -1; string coinsText, timeText;
         void OnGUI()
         {
             if (style == null)
@@ -115,8 +116,10 @@ namespace Fortress.Platformer
                 small = new GUIStyle(GUI.skin.label) { fontSize = 15, normal = { textColor = new Color(0.85f, 0.88f, 0.9f) } };
                 big = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             }
-            if (coinsHud) GUI.Label(new Rect(Screen.width - 330, 12, 320, 34), $"Монеты {Coins} / {CoinsTotal}", style);
-            GUI.Label(new Rect(Screen.width - 330, coinsHud ? 44 : 12, 320, 34), "Время " + Clock(RunTime), style);
+            // строки пересобираются только когда меняется то, что в них видно (время — раз в 0.1 с), а не каждый кадр
+            if (coinsHud) { if (Coins != coinsShown || CoinsTotal != coinsTotalShown) { coinsShown = Coins; coinsTotalShown = CoinsTotal; coinsText = $"Монеты {Coins} / {CoinsTotal}"; } GUI.Label(new Rect(Screen.width - 330, 12, 320, 34), coinsText, style); }
+            int tenths = Mathf.FloorToInt(RunTime * 10f); if (tenths != timeShown || timeText == null) { timeShown = tenths; timeText = "Время " + Clock(RunTime); }
+            GUI.Label(new Rect(Screen.width - 330, coinsHud ? 44 : 12, 320, 34), timeText, style);
             GUI.Label(new Rect(Screen.width - 330, 78, 320, 24), "R — назад к отметке    Esc — пауза", small);
             if (toast != null)
             {
