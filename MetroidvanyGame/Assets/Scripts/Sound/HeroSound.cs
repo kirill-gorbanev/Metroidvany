@@ -66,7 +66,7 @@ namespace Fortress.Sound
             float target = Mathf.Clamp01(Mathf.Clamp01(speed / handSpeedFull) * 0.6f + Mathf.Clamp01(rot / jointSpeedFull) * 0.6f);
             target = Mathf.Clamp01((target - idleDead) / (1f - idleDead));        // дрожь в покое серво не включает
             level += (target - level) * (1f - Mathf.Exp(-dt / (target > level ? 0.08f : 0.25f)));
-            float m = Time.timeScale > 0f ? MountainSound.Master : 0f;
+            float m = Time.timeScale > 0f ? MountainSound.SfxVol : 0f;
             if (level > MaxLevel) MaxLevel = level;
             if (level < servoRest) servoArmed = true;
             else if (servoArmed && level > servoTrigger && Time.unscaledTime - servoLast > servoGap && servoClips.Length > 0 && MountainSound.Live)

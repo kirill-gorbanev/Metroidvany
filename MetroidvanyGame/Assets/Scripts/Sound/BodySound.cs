@@ -55,7 +55,7 @@ namespace Fortress.Sound
                 bcs = src.GetComponent<BodyContactSound>();
                 if (!bcs) { bcs = src.gameObject.AddComponent<BodyContactSound>(); bcs.heroRoot = src.heroRoot; }
             }
-            float m = Time.timeScale > 0f ? MountainSound.Master : 0f;
+            float m = Time.timeScale > 0f ? MountainSound.SfxVol : 0f;
             float now = Time.unscaledTime;
 
             // удар

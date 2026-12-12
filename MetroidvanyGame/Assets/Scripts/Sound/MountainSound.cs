@@ -13,6 +13,11 @@ namespace Fortress.Sound
         public const string SceneName = "Mountain01";
         /// <summary>Общая громкость всего звука горы (позже — ползунок микшера).</summary>
         public static float Master = 1f;
+        /// <summary>Общие ползунки по группам (0..1): музыка, атмосфера (ветер, подложка), эффекты. Каждый множится на Master.</summary>
+        public static float MusicLevel = 1f, AmbienceLevel = 1f, SfxLevel = 1f;
+        public static float MusicVol => Master * MusicLevel;
+        public static float AmbienceVol => Master * AmbienceLevel;
+        public static float SfxVol => Master * SfxLevel;
         public static MountainSound Live { get; private set; }
 
         [Header("Высоты камеры (м): низ и верх — ветер и подложка меняются плавно")]
@@ -64,7 +69,7 @@ namespace Fortress.Sound
 
         void Awake()
         {
-            Live = this;
+            Live = this; Master = 1f;
             aWind = Loop("ветер: ровный", "wind_low", 0.97f, 1.03f, out fWind);
             aWhoosh = Loop("ветер: порывы", "wind_whoosh", 0.97f, 1.0f, out fWhoosh);
             AudioLowPassFilter unused;
@@ -74,6 +79,8 @@ namespace Fortress.Sound
             gameObject.AddComponent<HeroSound>();
             gameObject.AddComponent<BodySound>();
             gameObject.AddComponent<MechSound>();
+            gameObject.AddComponent<ClimberSound>();
+            gameObject.AddComponent<MusicLayers>();
             atmo = FindFirstObjectByType<MountainAtmosphere>();
             if (atmo) heights = atmo.lightHeights;
         }
@@ -115,7 +122,7 @@ namespace Fortress.Sound
             float tBed = Mathf.Lerp(bedLow, bedHigh, h);
 
             vWind = Follow(vWind, tWind, dt, smooth); vWhoosh = Follow(vWhoosh, tWhoosh, dt, smooth); vBed = Follow(vBed, tBed, dt, smooth);
-            float m = Master;
+            float m = AmbienceVol;
             aWind.volume = VolWind = vWind * m; aWhoosh.volume = VolWhoosh = vWhoosh * m; aBed.volume = VolBed = vBed * m;
 
             float cut = Mathf.Lerp(cutoffLowHigh.x, cutoffLowHigh.y, h);

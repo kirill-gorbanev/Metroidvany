@@ -81,7 +81,7 @@ namespace Fortress.Sound
             var pool = ms.Pool;
             if (!cam) { var c = Camera.main; if (c) cam = c.transform; }
             if ((rescanIn -= Time.unscaledDeltaTime) <= 0f) { rescanIn = 3f; Scan(); }
-            float m = Time.timeScale > 0f ? MountainSound.Master : 0f;
+            float m = Time.timeScale > 0f ? MountainSound.SfxVol : 0f;
             float now = Time.unscaledTime;
             var hero = Arm2Hero.Live;
 
