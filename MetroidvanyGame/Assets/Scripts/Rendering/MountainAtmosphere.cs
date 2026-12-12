@@ -19,9 +19,12 @@ namespace Fortress.Rendering
         [Header("Слои (Выкл = как было до атмосферы)")]
         [Tooltip("1. Свет и небо: солнце, физическое небо, облака, непрямой свет, тени")]
         public Level lightSky = Level.Off;
+        [Tooltip("2. Туман и воздух: высотный туман цвета неба, объёмная дымка")]
+        public Level fogAir = Level.Off;
         [Header("Ссылки (ставит сборщик)")]
         public Light sun;
         public Texture2D cloudMap;
+
         [System.Serializable]
         struct SunBase
         {
@@ -70,6 +73,7 @@ namespace Fortress.Rendering
             prof.isDirty = true;
             ApplySun();
             ApplyLightSky();
+            ApplyFog();
         }
 
         void EnsureVolume()
@@ -133,6 +137,7 @@ namespace Fortress.Rendering
                 hd.angularDiameter = 0.53f;
                 hd.SetShadowResolutionOverride(true);
                 hd.SetShadowResolution(lightSky == Level.Low ? 1024 : 2048);
+                if (fogAir == Level.Off) hd.volumetricDimmer = sunBase.volumetricDimmer;
             }
         }
 
@@ -197,6 +202,28 @@ namespace Fortress.Rendering
             m.steps.Override(lighting ? 6 : 2);
             m.thickness.Override(0.4f);
             m.tint.Override(new Color(0.96f, 0.97f, 1f));
+        }
+
+        // ------------------------------------------------------------------ 2. туман и воздух
+
+        void ApplyFog()
+        {
+            if (sun && sun.TryGetComponent(out HDAdditionalLightData hd) && sunBase.captured) hd.volumetricDimmer = sunBase.volumetricDimmer;
+            if (fogAir == Level.Off) return;
+            // воздух — светлая голубоватая дымка, гуще у подножия: глядя с высоты вниз, земля уходит в дымку, у вершины
+            // прозрачно. Туман аналитический (почти бесплатный). Объёмный туман HDRP пробовался: в ясный день он даёт
+            // тёмную «грозовую» мглу и стоит +2.8 мс (среднее качество) … +6 мс (высокое) — выключен на всех уровнях
+            // (у базового профиля он был включён). Уровни — плотность дымки, цена у всех одна.
+            var fog = Add<Fog>();
+            fog.enabled.Override(true);
+            fog.enableVolumetricFog.Override(false);
+            // цвет постоянный, как у неба над горизонтом: «цвет неба» при взгляде с высоты вниз брал тёмную землю под горизонтом
+            fog.colorMode.Override(FogColorMode.ConstantColor);
+            fog.color.Override(new Color(0.60f, 0.68f, 0.80f) * FortRender.NitsScale);
+            fog.meanFreePath.Override(fogAir == Level.Low ? 150f : fogAir == Level.Medium ? 110f : 80f);
+            fog.baseHeight.Override(0f);                                          // старт — y 0, земля вокруг — y −2
+            fog.maximumHeight.Override(50f);                                      // выше — воздух прозрачнее
+            fog.maxFogDistance.Override(5000f);
         }
 
         // ------------------------------------------------------------------ служебное
