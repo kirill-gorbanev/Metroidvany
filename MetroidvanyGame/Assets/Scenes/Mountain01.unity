@@ -7633,6 +7633,7 @@ GameObject:
   m_Component:
   - component: {fileID: 636212877}
   - component: {fileID: 636212876}
+  - component: {fileID: 636212878}
   m_Layer: 0
   m_Name: "\u0410\u0442\u043C\u043E\u0441\u0444\u0435\u0440\u0430 (\u0441\u043B\u043E\u0438)"
   m_TagString: Untagged
@@ -7696,6 +7697,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &636212878
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 636212875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d9b334376b106d44a259c971f4b3977, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fortress.Rendering.MountainDevicePreset
+  device: 0
+  renderScale: 0.67
+  terrainPixelError: 8
 --- !u!1001 &639844910
 PrefabInstance:
   m_ObjectHideFlags: 0
