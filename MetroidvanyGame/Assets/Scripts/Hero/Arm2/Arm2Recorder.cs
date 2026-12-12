@@ -109,14 +109,15 @@ namespace Fortress.Hero.Arm2
             Vector3 b = h.body.Rb.position, hd = h.arm.HandPos, e = h.arm.ElbowPos, c = st.cursorPoint, tg = st.handTarget, g = h.arm.GhostPos, gp = st.gripPoint;
             trace.AppendFormat(TInv, "{0:F3};{1:F3};{2:F3};{3:F3};{4:F1};{5:F1};{6:F3};{7:F3};{8:F3};{9:F3};{10:F3};{11:F3};{12:F3};{13:F3};{14:F3};{15:F3};{16:F3};{17:F3};{18:F3};{19:F3};{20:F3};",
                 traceT, b.x, b.y, b.z, h.body.Yaw(0f), Vector3.Angle(h.body.Rb.rotation * Vector3.up, Vector3.up), hd.x, hd.y, hd.z, e.x, e.y, e.z, c.x, c.y, c.z, tg.x, tg.y, tg.z, g.x, g.y, g.z);
-            trace.AppendFormat(TInv, "{0};{1};{2};{3};{4};{5};{6};{7:F3};{8:F3};{9:F3};{10:F2};{11:F3};{12};{13};{14:F3};{15:F3};{16:F3};{17:F0}\n",
+            trace.AppendFormat(TInv, "{0};{1};{2};{3};{4};{5};{6};{7:F3};{8:F3};{9:F3};{10:F2};{11:F3};{12};{13};{14:F3};{15:F3};{16:F3};{17:F0};{18};{19};{20}\n",
                 st.frame.lmb ? 1 : 0, st.wantGrip ? 1 : 0, st.gripped ? 1 : 0, st.gripOnHold ? 1 : 0, st.hanging ? 1 : 0, h.grip.Slipping ? 1 : 0, h.arm.Climbing ? 1 : 0,
                 gp.x, gp.y, gp.z, st.gripped ? st.gripNormal.y : 0f, st.pullLength, st.heldItem ? st.heldItem.name.Replace(';', ' ') : "-", Arm2Grip.Last,
                 st.heldItem ? st.heldItem.position.x : 0f, st.heldItem ? st.heldItem.position.y : 0f, st.heldItem ? st.heldItem.position.z : 0f,
-                st.heldItem ? Vector3.Angle(st.heldItem.rotation * Vector3.up, Vector3.up) : 0f);
+                st.heldItem ? Vector3.Angle(st.heldItem.rotation * Vector3.up, Vector3.up) : 0f,
+                h.arm.bodyContact ? h.arm.bodyContact.lastCount : 0, h.arm.bodyContact ? h.arm.bodyContact.lastUp : 0, h.arm.bodyContact ? h.arm.bodyContact.lastFlipped : 0);
             Arm2Grip.Last = "-";
         }
-        const string TraceHead = "t;bx;by;bz;yaw;tilt;hx;hy;hz;ex;ey;ez;cx;cy;cz;tx;ty;tz;gx;gy;gz;lmb;want;grip;hold;hang;slip;climb;px;py;pz;pn;plen;item;why;ix;iy;iz;itilt\n";
+        const string TraceHead = "t;bx;by;bz;yaw;tilt;hx;hy;hz;ex;ey;ez;cx;cy;cz;tx;ty;tz;gx;gy;gz;lmb;want;grip;hold;hang;slip;climb;px;py;pz;pn;plen;item;why;ix;iy;iz;itilt;bc;bcup;bcflip\n";   // bc — касаний тела, bcup — из них опорных, bcflip — нормалей пришло наоборот
 
         void Begin()
         {

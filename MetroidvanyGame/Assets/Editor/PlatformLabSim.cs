@@ -372,7 +372,7 @@ namespace Fortress.EditorTools
         {
             var bc = H.arm.bodyContact; if (!bc) return "нет"; int up = 0; var names = new System.Collections.Generic.HashSet<string>();
             for (int i = 0; i < bc.count; i++) { if (bc.normals[i].y > 0.3f) up++; names.Add(bc.bodies[i] ? bc.bodies[i].name : "мир"); }
-            return $"{bc.count} (опорных {up}; {string.Join(", ", names)})";
+            return $"{bc.count} (опорных {up}, развёрнуто нормалей {bc.flipped}; {string.Join(", ", names)})";
         }
 
         /// <summary>СТРОКА И: С АЛЬПИНИСТОМ НА СПИНЕ. Тот же сценарий, что строка Г (хват перед собой, «на себя» 120 px на разгоне площадки,
@@ -420,6 +420,189 @@ namespace Fortress.EditorTools
             catch (System.Exception e) { sb.Append("ошибка: " + e + "\n"); }
             finally { End(); }
             return Save("I", sb.ToString());
+        }
+
+        // ================= ЖИВОЙ БОТ =================
+        // Ручной шаг (всё выше) не повторил жалобу автора 10.12 («с человеком на спине на движущейся платформе — торможение»): значит,
+        // дело в том, чем живая игра отличается от ручного шага. Этот бот ничего не шагает сам: игра идёт своим ходом (Update,
+        // FixedUpdate, сон тел, схема управления), бот только кладёт кадры ввода в очередь повтора (Arm2Input.StartPlayback) и
+        // смотрит состояние раз в кадр редактора. Сценарий — как строка Г: хват перед собой за 0.3 с до хода площадки, «на себя»
+        // 120 px, удержание, отпустил. Результат — LiveResult (и файл platform_lab_live.txt).
+        public static string LiveResult = "";
+        public static bool LiveBusy;
+        static int lvPhase; static float lvT0; static bool lvLoad; static Rigidbody lvF; static Vector3 lvLocal, lvR0; static float lvYaw; static string lvName;
+        static int lvFrames, lvGrip, lvHang, lvNoSupport, lvMinTouch; static float lvTilt, lvPulled, lvLift; static bool lvGot; static string lvTouch;
+
+        /// <summary>Сколько раз перед замером альпинист срывается со спины (рывок сверх предела сочленения) и цепляется заново.</summary>
+        public static int LiveBreaks;
+        /// <summary>Альпиниста не переносить: героя поставить рядом с ним там, где он лежит в сцене (как подходит игрок).</summary>
+        public static bool LiveHookInPlace;
+        /// <summary>Перед замером добиться ПЕРЕВЁРНУТЫХ нормалей касаний тела с опорой: коллайдеры тела и плиты по очереди выключаются
+        /// и включаются (заново вставляются в сцену физики), пока порядок пары не перевернётся. Так в лаборатории повторяется
+        /// состояние из записей автора («опоры нет» у лежащего тела).</summary>
+        public static bool LiveFlip;
+        static int lvFlipTries; static bool lvFlipped;
+        static bool FlippedNow() { var bc = H.arm.bodyContact; int up = 0; for (int i = 0; i < bc.count; i++) if (bc.normals[i].y > 0.3f) up++; return bc.count > 0 && (bc.flipped > 0 || up == 0); }
+        static int lvBreaksLeft; static float lvBreakT;
+        static int LoadBoxes() { int n = 0; foreach (var c in H.body.GetComponentsInChildren<Collider>()) if (c.name.StartsWith("груз")) n++; return n; }
+        public static string LiveStart(string mover, Vector3 local, float yaw, bool load)
+        {
+            if (!EditorApplication.isPlaying) return "нужен Play (сцена PlatformLab)";
+            if (LiveBusy) return "живой замер уже идёт";
+            H = Arm2Hero.Live; if (!H || !H.body || !H.body.Rb) return "героя нет";
+            var cl = PfClimber.Live; if (load && !cl) return "нет альпиниста";
+            Application.runInBackground = true;
+            lvF = mover != null ? Mv(mover).Rb : null; lvLocal = local; lvYaw = yaw; lvLoad = load; lvName = (mover ?? "пол") + (load ? " С ГРУЗОМ" : " без груза");
+            if (cl && cl.Hooked) cl.Unhook(null);
+            if (LiveHookInPlace && cl) { var cp = cl.GetComponent<Rigidbody>().worldCenterOfMass; H.PlaceAtStart(new Vector3(cp.x - 0.55f, cp.y + 0.05f, cp.z), Quaternion.identity); }
+            else
+            {
+                H.PlaceAtStart(new Vector3(0f, Arm2Body.Height * 0.5f + 0.01f, 0f), Quaternion.identity);
+                if (cl) { var crb = cl.GetComponent<Rigidbody>(); crb.position = ClimberHome; crb.rotation = Quaternion.identity; crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero; }
+            }
+            lvPhase = 0; lvT0 = Time.time; LiveBusy = true; LiveResult = ""; lvBreaksLeft = load ? LiveBreaks : 0;
+            lvFrames = lvGrip = lvHang = lvNoSupport = 0; lvMinTouch = 99; lvTilt = lvPulled = lvLift = 0f; lvGot = false; lvTouch = "";
+            EditorApplication.update -= LiveTick; EditorApplication.update += LiveTick;
+            return "живой замер начат: " + lvName;
+        }
+
+        static void LiveDone(string text)
+        {
+            EditorApplication.update -= LiveTick; LiveBusy = false; LiveResult = text; Save("live", text);
+            var cl = PfClimber.Live; if (cl && cl.Hooked) cl.Unhook(null);
+        }
+
+        static void LiveTick()
+        {
+            if (!EditorApplication.isPlaying || !H) { EditorApplication.update -= LiveTick; LiveBusy = false; return; }
+            float t = Time.time - lvT0; var cl = PfClimber.Live; var st = H.state;
+            Vector3 Rel() => Local(lvF, H.body.Rb.position);
+            switch (lvPhase)
+            {
+                case 0:     // лёг на пол; с грузом — зацепить крюком, как по F
+                    if (t < 0.5f) return;
+                    if (lvLoad) { if (!cl.Hook()) { LiveDone(lvName + ": крюк не зацепил\n"); return; } }
+                    lvPhase = 1; lvT0 = Time.time; return;
+                case 1:     // ждём, пока альпинист сядет
+                    if (lvLoad && !cl.Seated) { if (t > 6f || !cl.Hooked) LiveDone(lvName + ": альпинист не сел на спину\n"); return; }
+                    if (t < 0.5f) return;
+                    if (lvBreaksLeft > 0)
+                    {   // СРЫВ: рывок альпиниста вверх сверх предела сочленения (как удар или рывок площадки), потом зацепить заново
+                        lvBreaksLeft--; cl.GetComponent<Rigidbody>().AddForce(Vector3.up * 120f, ForceMode.Impulse);
+                        lvPhase = 10; lvT0 = Time.time; return;
+                    }
+                    foreach (var m in PfMover.All) m.ResetPhase();
+                    PfLab.Place(H, lvF ? lvF.transform : null, lvF ? lvLocal : new Vector3(0f, 0f, -3f), lvYaw);
+                    lvPhase = LiveFlip && lvF ? 20 : 2; lvT0 = Time.time; lvFlipTries = 0; lvFlipped = false; return;
+                case 20:    // перевставка коллайдеров, пока нормали касаний с плитой не придут перевёрнутыми
+                    if (t < 0.4f) return;
+                    if (FlippedNow()) { lvFlipped = true; foreach (var m in PfMover.All) m.ResetPhase(); lvPhase = 2; lvT0 = Time.time; return; }
+                    if (lvFlipTries >= 12) { LiveDone(lvName + ": перевернуть порядок пары не вышло за 12 попыток\n"); return; }
+                    if ((lvFlipTries++ & 1) == 0) foreach (var c in H.body.GetComponents<Collider>()) { c.enabled = false; c.enabled = true; }
+                    else { var pc = lvF.GetComponent<Collider>(); pc.enabled = false; pc.enabled = true; }
+                    lvT0 = Time.time; return;
+                case 10:    // сорвался? подождать, положить рядом, зацепить снова
+                    if (t < 1.5f) return;
+                    if (cl.Hooked) { LiveDone(lvName + $": рывок не сорвал альпиниста (сила до {cl.PeakForce:F0} Н)\n"); return; }
+                    {
+                        var crb = cl.GetComponent<Rigidbody>(); crb.position = H.body.Rb.position + new Vector3(0.75f, 0.1f, 0.1f); crb.rotation = Quaternion.identity; crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero;
+                    }
+                    lvPhase = 11; lvT0 = Time.time; return;
+                case 11:
+                    if (t < 0.8f) return;
+                    if (!cl.Hook()) { LiveDone(lvName + ": после срыва крюк не зацепил\n"); return; }
+                    lvPhase = 1; lvT0 = Time.time; return;
+                case 2:     // стоянка площадки 3 с: за 0.7 с до хода — нажать ЛКМ перед собой (кадры ввода — в очередь повтора)
+                    if (t < PlatformLabBuilder.Dwell - 1.1f) return;
+                    {
+                        Vector3 fw = H.body.Rb.rotation * Vector3.forward; fw.y = 0f; fw.Normalize();
+                        Vector3 p = H.intent.ShoulderWorld() + fw * 0.45f; p.y = H.body.Rb.position.y - Arm2Body.Height * 0.5f;
+                        Vector3 vp = H.intent.cam.WorldToViewportPoint(p); int w = H.intent.cam.pixelWidth, hh = H.intent.cam.pixelHeight;   // Screen.* здесь — окно редактора, а не игры
+                        var fr = new System.Collections.Generic.List<Arm2InputFrame>();
+                        for (int i = 0; i < 300; i++)      // 0.4 с — кисть идёт к точке (до этого рукой водила настоящая мышь); 0.4 с — хват; 0.6 с — «на себя» 120 px; 1.2 с — держит; 0.4 с — отпустил
+                            fr.Add(new Arm2InputFrame { dt = 0.01f, pos = new Vector2(vp.x * w, vp.y * hh), screenW = w, screenH = hh, lmb = i >= 40 && i < 260, lmbDown = i == 40,
+                                                        delta = i >= 80 && i < 140 ? new Vector2(0f, -2f) : Vector2.zero });
+                        H.input.StartPlayback(fr);
+                        lvR0 = Rel(); lvLift = H.body.Rb.position.y - (lvF ? lvF.position.y + Top : 0f) - Arm2Body.Height * 0.5f;
+                    }
+                    lvPhase = 3; lvT0 = Time.time; return;
+                case 3:     // смотрим раз в кадр
+                    if (t < 2.6f)
+                    {
+                        lvFrames++; var bc = H.arm.bodyContact; int up = 0; for (int i = 0; i < bc.count; i++) if (bc.normals[i].y > 0.3f) up++;
+                        if (st.gripped)
+                        {
+                            lvGrip++; if (st.hanging) lvHang++; if (!H.arm.Supported) lvNoSupport++; lvMinTouch = Mathf.Min(lvMinTouch, up);
+                            if (!lvGot) { lvGot = true; lvTouch = Contacts() + "; кисть держит: " + (st.gripBody ? st.gripBody.name : "мир") + (st.gripWall ? " (упор)" : ""); }
+                        }
+                        lvTilt = Mathf.Max(lvTilt, Vector3.Angle(H.body.Rb.rotation * Vector3.up, Vector3.up));
+                        lvPulled = (Rel() - lvR0).magnitude; return;
+                    }
+                    if (t < 3.2f) return;
+                    LiveDone($"{lvName}: {(lvLoad ? $"сила в сочленении до {cl.PeakForce:F0} Н, срывов {cl.Breaks} | " : "")}хват: {(lvGot ? "да" : "НЕТ")} | «на себя» 120 px: тело прошло по опоре {lvPulled * 100f:F1} см | «вис» при хвате: {lvHang} кадров из {lvGrip} | без опоры: {lvNoSupport} | опорных касаний тела при хвате мин {(lvMinTouch == 99 ? 0 : lvMinTouch)}; в момент хвата: {lvTouch} | низ тела над опорой перед хватом {lvLift * 1000f:F0} мм | наклон до {lvTilt:F1}° | нормали перевёрнуты: {(lvFlipped ? "да" : "нет")}, правило «нормаль к своему»: {(Arm2BodyContact.Orient ? "вкл" : "ВЫКЛ")} | срывов до замера {(lvLoad ? LiveBreaks : 0)}, коробок груза на теле героя {LoadBoxes()} | схема {Arm2Scheme.Current} | тело спит: {H.body.Rb.IsSleeping()}\n");
+                    return;
+            }
+        }
+
+        // ---- живой повтор записи автора на площадке: тот же ввод, то же место на площадке, та же фаза её хода ----
+        static Arm2Recording rpRec; static float rpAt, rpDur; static StringBuilder rpLog; static bool rpWasGrip, rpWasHang; static int rpGrip, rpHang;
+        /// <summary>ПОВТОР ЗАПИСИ ВВОДА ВЖИВУЮ с альпинистом на спине (или без). Герой ставится на площадку mover в точку local (в её осях),
+        /// курс yaw — в её осях; фазы площадок сбрасываются; через startAt секунд после сброса (нужная фаза хода) запускается ввод
+        /// записи. Пишет, что касается тела в начале каждого хвата и в момент, когда включился «вис».</summary>
+        public static string LiveReplay(string file, string mover, Vector3 local, float yaw, float startAt, bool load)
+        {
+            if (!EditorApplication.isPlaying) return "нужен Play";
+            if (LiveBusy) return "живой замер уже идёт";
+            H = Arm2Hero.Live; if (!H || !H.body || !H.body.Rb) return "героя нет";
+            var cl = PfClimber.Live; if (load && !cl) return "нет альпиниста";
+            rpRec = Arm2Recording.Load(System.IO.Path.Combine(Arm2Recording.Dir, file)); rpAt = startAt; rpDur = rpRec.Duration;
+            Application.runInBackground = true;
+            lvF = Mv(mover).Rb; lvLocal = local; lvYaw = yaw; lvLoad = load; lvName = $"повтор {file} на «{mover}»" + (load ? " С ГРУЗОМ" : " без груза");
+            if (cl && cl.Hooked) cl.Unhook(null);
+            H.PlaceAtStart(new Vector3(0f, Arm2Body.Height * 0.5f + 0.01f, 0f), Quaternion.identity);
+            if (cl) { var crb = cl.GetComponent<Rigidbody>(); crb.position = ClimberHome; crb.rotation = Quaternion.identity; crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero; }
+            lvPhase = 0; lvT0 = Time.time; LiveBusy = true; LiveResult = ""; rpLog = new StringBuilder(lvName + "\n"); rpWasGrip = rpWasHang = false; rpGrip = rpHang = 0;
+            EditorApplication.update -= ReplayTick; EditorApplication.update += ReplayTick;
+            return "живой повтор начат: " + lvName;
+        }
+        static string ContactsFull()
+        {
+            var bc = H.arm.bodyContact; var sb = new StringBuilder($"{bc.count}:");
+            for (int i = 0; i < bc.count; i++) sb.Append($" [{(bc.bodies[i] ? bc.bodies[i].name : "мир")} n=({bc.normals[i].x:F2},{bc.normals[i].y:F2},{bc.normals[i].z:F2}) y{(bc.points[i].y - H.body.Rb.position.y) * 100f:+0;-0}см]");
+            return sb.ToString();
+        }
+        static void ReplayTick()
+        {
+            if (!EditorApplication.isPlaying || !H) { EditorApplication.update -= ReplayTick; LiveBusy = false; return; }
+            float t = Time.time - lvT0; var cl = PfClimber.Live; var st = H.state;
+            void Done() { EditorApplication.update -= ReplayTick; LiveBusy = false; LiveResult = rpLog.ToString(); Save("replay", LiveResult); if (cl && cl.Hooked) cl.Unhook(null); }
+            switch (lvPhase)
+            {
+                case 0:
+                    if (t < 0.5f) return;
+                    if (lvLoad && !cl.Hook()) { rpLog.Append("крюк не зацепил\n"); Done(); return; }
+                    lvPhase = 1; lvT0 = Time.time; return;
+                case 1:
+                    if (lvLoad && !cl.Seated) { if (t > 6f || !cl.Hooked) { rpLog.Append("альпинист не сел\n"); Done(); } return; }
+                    if (t < 0.5f) return;
+                    foreach (var m in PfMover.All) m.ResetPhase();
+                    PfLab.Place(H, lvF.transform, lvLocal, lvYaw);
+                    lvPhase = 2; lvT0 = Time.time; return;
+                case 2:
+                    if (t < rpAt) return;
+                    if (rpRec.hasCam && H.cam) H.cam.SetView(rpRec.camYaw, rpRec.camPitch, rpRec.camDist);
+                    rpLog.Append($"старт ввода: тело на площадке {Local(lvF, H.body.Rb.position)} (в записи — в мире {rpRec.bodyPos}, сейчас {H.body.Rb.position}), курс {H.body.YawRb(0f):F1}°, наклон {Vector3.Angle(H.body.Rb.rotation * Vector3.up, Vector3.up):F1}°, касания {ContactsFull()}\n");
+                    H.input.StartPlayback(rpRec.frames);
+                    lvPhase = 3; lvT0 = Time.time; return;
+                case 3:
+                    if (st.gripped) { rpGrip++; if (st.hanging) rpHang++; }
+                    if (st.gripped && !rpWasGrip) rpLog.Append($"  {t:F2} ХВАТ за {(st.gripBody ? st.gripBody.name : "мир")}{(st.gripWall ? " (упор)" : "")}: кисть на площадке {Local(lvF, H.arm.HandPos)}, тело {Local(lvF, H.body.Rb.position)}, касания {ContactsFull()}\n");
+                    if (st.hanging && !rpWasHang) rpLog.Append($"  {t:F2} ВИС включился: опора {H.arm.Supported}, касания {ContactsFull()}, несёт {st.carryForce:F0} Н\n");
+                    rpWasGrip = st.gripped; rpWasHang = st.hanging;
+                    if (t < rpDur + 0.3f) return;
+                    rpLog.Append($"ИТОГО: «вис» при хвате {rpHang} кадров из {rpGrip}; тело на площадке в конце {Local(lvF, H.body.Rb.position)}{(lvLoad ? $"; срывов {cl.Breaks}, сила до {cl.PeakForce:F0} Н" : "")}\n");
+                    Done(); return;
+            }
         }
 
         static readonly (string name, string body, string grip)[] Cross = {

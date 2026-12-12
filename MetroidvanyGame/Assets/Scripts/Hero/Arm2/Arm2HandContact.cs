@@ -37,7 +37,10 @@ namespace Fortress.Hero.Arm2
                 if (itemLayer >= 0 && cp.otherCollider.gameObject.layer == itemLayer && (!hasItem || cp.separation < itemSeparation))
                 { hasItem = true; itemPoint = cp.point; itemOther = cp.otherCollider; itemSeparation = cp.separation; }
                 // из нескольких касаний — то, на которое кисть опирается (нормаль выше)
-                if (!has || cp.normal.y > normal.y) { has = true; point = cp.point; normal = cp.normal; other = cp.otherCollider; separation = cp.separation; }
+                // нормаль — от чужого к кисти (см. Arm2BodyContact: порядок пары в физике не гарантирован; кисть — шар, её середина известна)
+                Vector3 n = cp.normal;
+                if (Arm2BodyContact.Orient && Vector3.Dot(n, hand.bounds.center - cp.point) < 0f) n = -n;
+                if (!has || n.y > normal.y) { has = true; point = cp.point; normal = n; other = cp.otherCollider; separation = cp.separation; }
             }
         }
     }

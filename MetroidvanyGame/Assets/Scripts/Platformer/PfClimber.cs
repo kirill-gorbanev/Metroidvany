@@ -101,7 +101,12 @@ namespace Fortress.Platformer
             else
             {
                 Vector3 it = heroRb ? heroRb.inertiaTensor : Vector3.one, com = heroRb ? heroRb.centerOfMass : Vector3.zero; Quaternion ir = heroRb ? heroRb.inertiaTensorRotation : Quaternion.identity;
-                DestroyImmediate(load); load = null;
+                // Срыв приходит из события физики (OnJointBreak), а там DestroyImmediate запрещён: коробка-«груз» оставалась на герое
+                // НАВСЕГДА (замер лаборатории 12.12: после трёх срывов на теле героя четыре коробки 0.34 × 0.27 × 0.74 м) и в тот же
+                // шаг сталкивалась с настоящим альпинистом, которого только что включили на том же месте, — его выбрасывало.
+                // Поэтому: коллайдеры груза выключаются сразу, сам объект убирается обычным Destroy.
+                foreach (var lc in load.GetComponents<Collider>()) lc.enabled = false;
+                load.transform.SetParent(null, true); Destroy(load); load = null;
                 foreach (var c in mine) if (c) c.enabled = true;
                 if (heroRb) { heroRb.centerOfMass = com; heroRb.inertiaTensor = it; heroRb.inertiaTensorRotation = ir; }
             }
