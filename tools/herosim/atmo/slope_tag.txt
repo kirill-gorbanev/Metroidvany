@@ -1,1 +1,1 @@
-L8_high cloudsBelow=3
+L9_slope

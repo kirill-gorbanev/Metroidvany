@@ -33,6 +33,10 @@ namespace Fortress.Rendering
         public Level heroLight = Level.Off;
         [Tooltip("8. Облака ниже вершины: пояс клубов вокруг горы — снизу висят над склоном, с вершины лежат морем, при подъёме проходишь сквозь дымку. Низко 70 клубов, Средне 140, Высоко 220")]
         public Level cloudsBelow = Level.Off;
+        [Tooltip("9. Иней на камере: нарастает от краёв кадра с высотой и ветром — холод виден без шкал; центр с роботом и рукой всегда чистый. Низко — без искажения, Средне — лёгкое, Высоко — заметное искажение сквозь лёд")]
+        public Level frost = Level.Off;
+        [Tooltip("Иней: доля у подножия и у вершины (0–1), прибавка от сильного ветра")]
+        public Vector3 frostAmount = new Vector3(0.15f, 0.32f, 0.12f);
         [Tooltip("Пояс облаков, м над нулём сцены (низ, верх)")]
         public Vector2 cloudBand = new Vector2(36f, 56f);
 
@@ -60,6 +64,7 @@ namespace Fortress.Rendering
         public Material flakeMaterial;
         public Material driftMaterial;
         public Material cloudPuffMaterial;
+        public Material frostMaterial;
 
         /// <summary>Текущий ветер в мире (м/с, с порывом) — для всех, кто от него зависит.</summary>
         public static Vector3 Wind { get; private set; }
@@ -85,6 +90,7 @@ namespace Fortress.Rendering
         float hlSunIntensity, hlSunTemp, hlFogPath, hlExposure, hlContrast, hlSaturation; Color hlFogColor; float hlT = -1f; Vector3 hlCamPrev;
         Fog hlFog; ColorAdjustments hlCa;
         Light heroLamp;
+        CustomPassVolume frostVol; Material frostMat; float frostT = -1f; Vector3 frostCamPrev;
         static readonly int WindId = Shader.PropertyToID("_FortWind");
 
         // ------------------------------------------------------------------ жизнь
@@ -101,7 +107,7 @@ namespace Fortress.Rendering
         {
             RestoreSun();
             Kill(ref vol); if (prof) { DestroyImmediate(prof); prof = null; }
-            KillPs(ref flakes); KillPs(ref drift); Kill(ref heroLamp); KillPs(ref puffs);
+            KillPs(ref flakes); KillPs(ref drift); Kill(ref heroLamp); KillPs(ref puffs); KillFrost();
             Wind = Vector3.zero; Gust = 0f; Shader.SetGlobalVector(WindId, Vector4.zero);
         }
 
@@ -123,6 +129,7 @@ namespace Fortress.Rendering
             UpdateHeightLight(cam);
             UpdateHeroLight(cam);
             UpdateClouds();
+            UpdateFrost(cam);
         }
 
         /// <summary>Пересобрать всё по текущим уровням (зовётся само при правке в инспекторе).</summary>
@@ -139,7 +146,7 @@ namespace Fortress.Rendering
             ApplyPost();
             ApplyHeightLight();
             if (Application.isPlaying) ApplyHeroLight();
-            if (Application.isPlaying) { ApplySnow(); ApplyDrift(); ApplyClouds(); }
+            if (Application.isPlaying) { ApplySnow(); ApplyDrift(); ApplyClouds(); ApplyFrost(); }
         }
 
         void EnsureVolume()
@@ -636,6 +643,61 @@ namespace Fortress.Rendering
                 puffs.SetParticles(arr, c);
             }
         }
+
+        // ------------------------------------------------------------------ 9. иней на камере
+
+        void ApplyFrost()
+        {
+            if (frost == Level.Off || !frostMaterial || !frostMaterial.GetTexture("_BlendTex")) { KillFrost(); return; }
+            if (!frostVol)
+            {
+                var go = new GameObject("_frost pass") { hideFlags = HideFlags.DontSave };
+                go.transform.SetParent(transform, false);
+                frostVol = go.AddComponent<CustomPassVolume>();
+                frostVol.isGlobal = true;
+                frostVol.injectionPoint = CustomPassInjectionPoint.BeforePostProcess;  // буфер уже с экспозицией (1 ≈ белый); после пост-обработки цвет камеры не читается
+                frostMat = new Material(frostMaterial) { hideFlags = HideFlags.DontSave };
+                frostVol.customPasses.Add(new FullScreenCustomPass
+                {
+                    name = "Иней", fullscreenPassMaterial = frostMat, materialPassName = "Frost", fetchColorBuffer = true,
+                    targetColorBuffer = CustomPass.TargetBuffer.Camera, targetDepthBuffer = CustomPass.TargetBuffer.None,
+                    clearFlags = ClearFlag.None,
+                });
+            }
+            frostMat.SetFloat("_EdgeSharpness", 1.6f);
+            frostMat.SetFloat("_SeeThrough", 0.55f);
+            frostMat.SetFloat("_Distortion", frost == Level.Low ? 0f : frost == Level.Medium ? 0.025f : 0.05f);
+            frostMat.SetVector("_ClearCenter", new Vector4(0.30f, 0.33f, 0.35f, 0f));   // эллипс 60 % × 66 % кадра чистый, дальше плавный переход
+            frostT = -1f;
+        }
+
+        void KillFrost()
+        {
+            Kill(ref frostVol);
+            if (frostMat) { DestroyImmediate(frostMat); frostMat = null; }
+        }
+
+        void UpdateFrost(Camera cam)
+        {
+            if (!frostMat) return;
+            // холод — по высоте героя (нет героя — по камере)
+            var hero = Fortress.Hero.Arm2.Arm2Hero.Live;
+            Vector3 at = hero && hero.body && hero.body.Rb ? hero.body.Rb.worldCenterOfMass : cam.transform.position;
+            if (FrostHeightOverride.HasValue) at.y = FrostHeightOverride.Value;
+            float h = Mathf.Clamp01(Mathf.InverseLerp(lightHeights.x, lightHeights.y, at.y));
+            float w = Mathf.Clamp01((Wind.magnitude - 2f) / 8f) * (0.7f + 0.6f * Gust);
+            float target = Mathf.Clamp01(Mathf.Lerp(frostAmount.x, frostAmount.y, h) + frostAmount.z * w);
+            // иней нарастает медленно (~4 с), тает чуть быстрее (~2.5 с); при скачке камеры (возврат к флажку) — сразу
+            bool jump = (at - frostCamPrev).sqrMagnitude > 100f; frostCamPrev = at;
+            if (frostT < 0f || jump) frostT = target;
+            else frostT = Mathf.MoveTowards(frostT, target, Time.deltaTime / (target > frostT ? 4f : 2.5f));
+            frostMat.SetFloat("_FrostAmount", frostT);
+        }
+
+        /// <summary>Для замеров: высота, по которой считается иней, вместо высоты героя.</summary>
+        public static float? FrostHeightOverride;
+        /// <summary>Текущая доля инея (для замеров).</summary>
+        public float FrostNow => frostMat ? frostT : 0f;
 
         // ------------------------------------------------------------------ служебное
 

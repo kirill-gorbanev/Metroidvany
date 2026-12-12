@@ -30,6 +30,7 @@ namespace Fortress.EditorTools
             a.flakeMaterial = ParticleMat("Снежинка", 0.95f, new Vector2(0.5f, 1.4f));
             a.driftMaterial = ParticleMat("Позёмка", 0.8f, new Vector2(0.3f, 1.0f));
             a.cloudPuffMaterial = CloudMat();
+            a.frostMaterial = FrostMat();
             EditorUtility.SetDirty(a);
             a.Apply();
             EditorSceneManager.MarkSceneDirty(go.scene);
@@ -37,6 +38,21 @@ namespace Fortress.EditorTools
         }
 
         /// <summary>Материал клубов облаков ниже вершины (Fortress/CloudPuff) с текстурой клуба из шума.</summary>
+        /// <summary>Иней на камере (Fortress/FrostScreen) на текстурах ассета автора «Frost Effect» (Assets/Frost, в git не лежит);
+        /// нет ассета — материал без текстур, слой сам выключится.</summary>
+        static Material FrostMat()
+        {
+            string path = $"{MatDir}/Иней.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            var sh = Shader.Find("Fortress/FrostScreen");
+            if (!m) { m = new Material(sh) { name = "Иней" }; AssetDatabase.CreateAsset(m, path); }
+            m.shader = sh;
+            m.SetTexture("_BlendTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Frost/Ice.tga"));
+            m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Frost/Ice_N.tga"));
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
         public static bool PuffRebuild;
         static Material CloudMat()
         {

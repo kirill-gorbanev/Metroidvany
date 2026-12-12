@@ -7661,6 +7661,8 @@ MonoBehaviour:
   heightLight: 3
   heroLight: 3
   cloudsBelow: 3
+  frost: 3
+  frostAmount: {x: 0.15, y: 0.32, z: 0.12}
   cloudBand: {x: 36, y: 56}
   lightHeights: {x: 0, y: 100}
   windFrom: 300
@@ -7674,6 +7676,7 @@ MonoBehaviour:
   flakeMaterial: {fileID: 2100000, guid: 6b4fd9968f960884fbdb236668ac24e7, type: 2}
   driftMaterial: {fileID: 2100000, guid: 5c606c45e2f9e914880ca78f30a8d1aa, type: 2}
   cloudPuffMaterial: {fileID: 2100000, guid: d4df83d8a9689494680dc95dc85eb1fe, type: 2}
+  frostMaterial: {fileID: 2100000, guid: cb293a8493209c5488ee6d758161d9cf, type: 2}
   sunBase:
     captured: 1
     rotation: {x: 0.14454396, y: 0.8516508, z: -0.39713126, w: 0.30997553}

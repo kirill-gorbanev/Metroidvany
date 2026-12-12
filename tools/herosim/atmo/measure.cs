@@ -17,11 +17,11 @@ var atmo = Object.FindAnyObjectByType<Fortress.Rendering.MountainAtmosphere>();
 string levels = "";
 if (atmo && args.Length > 1) {
     var f = typeof(Fortress.Rendering.MountainAtmosphere);
-    string[] fields = { "lightSky", "fogAir", "post", "snow", "wind", "heightLight", "heroLight", "cloudsBelow" };
+    string[] fields = { "lightSky", "fogAir", "post", "snow", "wind", "heightLight", "heroLight", "cloudsBelow", "frost" };
     for (int i = 1; i < args.Length && i <= fields.Length; i++) { var fi = f.GetField(fields[i - 1]); if (fi != null) fi.SetValue(atmo, (Fortress.Rendering.MountainAtmosphere.Level)int.Parse(args[i])); }
     atmo.Apply();
 }
-if (atmo) foreach (var fn in new[] { "lightSky", "fogAir", "post", "snow", "wind", "heightLight", "heroLight", "cloudsBelow" }) { var fi = typeof(Fortress.Rendering.MountainAtmosphere).GetField(fn); levels += fi != null ? ((int)(Fortress.Rendering.MountainAtmosphere.Level)fi.GetValue(atmo)).ToString() : "-"; }
+if (atmo) foreach (var fn in new[] { "lightSky", "fogAir", "post", "snow", "wind", "heightLight", "heroLight", "cloudsBelow", "frost" }) { var fi = typeof(Fortress.Rendering.MountainAtmosphere).GetField(fn); levels += fi != null ? ((int)(Fortress.Rendering.MountainAtmosphere.Level)fi.GetValue(atmo)).ToString() : "-"; }
 string dir = "D:/Metroidvany/design/mountain_atmo"; System.IO.Directory.CreateDirectory(dir);
 Application.runInBackground = true;
 
@@ -62,6 +62,7 @@ EditorApplication.CallbackFunction tick = () => {
 try {
     foreach (var p in poses) {
         go.transform.position = p.pos; go.transform.LookAt(p.look);
+        Fortress.Rendering.MountainAtmosphere.FrostHeightOverride = p.pos.y;   // иней — как у героя на этой высоте
         int f0 = Time.frameCount; await Wait.Until(() => Time.frameCount >= f0 + 90);
         acc.Clear(); hdr.Clear(); EditorApplication.update += tick;
         int f1 = Time.frameCount; await Wait.Until(() => Time.frameCount >= f1 + 120);
@@ -85,7 +86,7 @@ try {
         lum.Append($" | {p.name}: земля {St(gl)}; небо {St(sl)}");
         Object.Destroy(tex);
     }
-} finally {
+} finally { Fortress.Rendering.MountainAtmosphere.FrostHeightOverride = null;
     EditorApplication.update -= tick;
     main.enabled = true; cam.targetTexture = null; Object.Destroy(go); rt.Release();
 }
