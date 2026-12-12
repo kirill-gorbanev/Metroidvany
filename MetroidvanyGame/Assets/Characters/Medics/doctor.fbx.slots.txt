@@ -1,0 +1,9 @@
+Skin_3
+Hair_Dark_Brown
+Sneaker_White
+Sole_White
+Steel
+Strap_Black
+Face_Doctor
+Scrubs_Teal
+Coat_White

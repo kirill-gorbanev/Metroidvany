@@ -12,7 +12,7 @@ namespace Fortress.EditorTools
         {
             if (!assetPath.StartsWith(Root)) return;
             var mi = (ModelImporter)assetImporter;
-            bool anims = assetPath.Contains("/Anim/");
+            bool anims = assetPath.Contains("/Anim/") || assetPath.Contains("/Medics/");
             mi.importCameras = false;
             mi.importLights = false;
             mi.globalScale = 1f;

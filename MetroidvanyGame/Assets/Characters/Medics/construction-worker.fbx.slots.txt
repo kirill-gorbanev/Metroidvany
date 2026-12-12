@@ -1,0 +1,10 @@
+Skin_4
+Face_Worker
+Hair_Black
+Shirt_Grey
+Cargo_Khaki
+HiVis
+Reflective
+Hat_Yellow
+Leather_Brown
+Sole_Black

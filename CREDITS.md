@@ -5,3 +5,7 @@
   Файлы: `MetroidvanyGame/Assets/Location/Mountain/Models/Climber_Traveler.fbx`, `T_Climber_*`.
 
 Наборы Quaternius (CC0) указания не требуют.
+
+- «Doctor» и «Construction Worker» by vinish.dev (https://vinish.dev/free-3d-models/people) — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+  Изменено: GLB → FBX (Блендер), убрана заглушка Icosphere, материалы переназначены на HDRP, оставлена анимация Idle, масштаб 0.62.
+  Файлы: `MetroidvanyGame/Assets/Characters/Medics/`; исходные GLB — `assets_ext/VinishPeople` (не в git).

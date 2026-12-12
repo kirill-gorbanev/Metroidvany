@@ -12,36 +12,17 @@ namespace Fortress.EditorTools
     public static class MountainShopInterior
     {
         const string Group = "интерьер: стол и персонал";
-        /// <summary>Люди выключены: в наборах проекта нет одетых современных персонажей (база Quaternius — в нижнем белье, «Assembled» — средневековье; автор 12.12: «уже не средние века»).</summary>
-        public static bool WithStaff = false;
-        const float S = 0.4f, StaffScale = 0.58f;
+        /// <summary>Персонал включён: современные люди из Assets/Characters/Medics (база Quaternius — в нижнем белье, «Assembled» — средневековье; автор 12.12: «уже не средние века»).</summary>
+        public static bool WithStaff = true;
+        const float S = 0.4f, StaffScale = 0.62f;
 
-        static Material SuitMaterial(bool male)
+        /// <summary>Современный персонал (vinish.dev, CC BY 4.0): врач в халате и спасатель в светоотражающем жилете — Medic_doctor / Medic_construction-worker.</summary>
+        static GameObject Staff(string medic, Transform parent, Vector3 lp, float yaw)
         {
-            string path = "Assets/Characters/Quaternius/Base/Medic_" + (male ? "M" : "F") + ".mat";
-            var m = AssetDatabase.LoadAssetAtPath<Material>(path); if (m) return m;
-            string B = "Assets/Characters/Quaternius/Base/Textures/";
-            m = Fortress.Rendering.FortRender.NewLit(Color.white, 0.45f, "Medic_" + (male ? "M" : "F"));
-            m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture>(B + (male ? "T_Superhero_Male_Ligh.png" : "T_Superhero_Female_Light_BaseColor.png")));
-            m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture>(B + (male ? "T_Superhero_Male_Normal.png" : "T_Superhero_Female_Normal.png")));
-            AssetDatabase.CreateAsset(m, path); Fortress.Rendering.FortRender.Validate(m); return m;
-        }
-
-        /// <summary>Современный персонал: базовые тела Quaternius (комбинезон, лицо, причёска) в светлой расцветке — не средневековье. Рейнджеры из «Assembled» не используются.</summary>
-        static GameObject Staff(bool male, Transform parent, Vector3 lp, float yaw)
-        {
-            string n = male ? "Superhero_Male_FullBody" : "Superhero_Female_FullBody";
-            var pf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Characters/Quaternius/Base/" + n + ".fbx");
+            var pf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Characters/Medics/Medic_" + medic + ".prefab");
+            if (!pf) { Debug.LogWarning("[Shop] нет префаба персонала " + medic + " (Fortress/Characters/Build Medics)"); return null; }
             var g = (GameObject)PrefabUtility.InstantiatePrefab(pf, parent);
-            g.name = "персонал: " + (male ? "медик" : "медик (жен.)"); g.transform.localPosition = lp; g.transform.localRotation = Quaternion.Euler(0f, yaw, 0f); g.transform.localScale = Vector3.one * StaffScale;
-            foreach (var r in g.GetComponentsInChildren<SkinnedMeshRenderer>())
-            {
-                var ms = r.sharedMaterials;
-                for (int i = 0; i < ms.Length; i++) if (ms[i] && ms[i].name.Contains("Superhero")) ms[i] = SuitMaterial(male);
-                r.sharedMaterials = ms;
-            }
-            var an = g.GetComponentInChildren<Animator>();
-            if (an) { an.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Rig/Anim/HumanNPC.controller"); an.applyRootMotion = false; }
+            g.name = "персонал: " + medic; g.transform.localPosition = lp; g.transform.localRotation = Quaternion.Euler(0f, yaw, 0f); g.transform.localScale = Vector3.one * StaffScale;
             return g;
         }
 
@@ -92,8 +73,8 @@ namespace Fortress.EditorTools
             Vector3 tableW = new Vector3(4f, 0f, -0.485f) * S;                         // центр стола в осях корня (метры мира)
 
             // персонал: у витрины (лицом к ней, к калитке) и у стола (лицом к столу)
-            if (WithStaff) Staff(false, grp, new Vector3(-0.8f, 0f, 0.55f), 0f);
-            if (WithStaff) Staff(true, grp, tableW + new Vector3(-0.95f, 0f, 0f), 90f);
+            if (WithStaff) Staff("doctor", grp, new Vector3(-0.8f, 0f, 0.55f), 0f);
+            if (WithStaff) Staff("construction-worker", grp, tableW + new Vector3(-0.95f, 0f, 0f), 90f);
 
             // зона сдачи — на столе и вокруг него, внутри здания
             var zt = shop.zone.transform; zt.SetParent(root, false); zt.localPosition = tableW; zt.localRotation = Quaternion.identity;
