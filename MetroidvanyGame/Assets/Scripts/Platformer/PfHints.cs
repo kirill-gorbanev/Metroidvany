@@ -61,11 +61,31 @@ namespace Fortress.Platformer
             return t;
         }
 
+        /// <summary>Графитовая пластина-шильдик: тень, матовый графит, светлая фаска сверху, тонкая обводка. lamp — полоска-индикатор слева (для сообщений).</summary>
+        public static void Plate(Rect r, float a, Color? lamp = null)
+        {
+            float u = U, b = Mathf.Max(1f, u); var old = GUI.color; var wt = Texture2D.whiteTexture;
+            GUI.color = new Color(0f, 0f, 0f, 0.35f * a); GUI.DrawTexture(new Rect(r.x, r.y + 2f * u, r.width, r.height), wt);
+            GUI.color = new Color(0.09f, 0.1f, 0.12f, 0.9f * a); GUI.DrawTexture(r, wt);
+            GUI.color = new Color(1f, 1f, 1f, 0.16f * a); GUI.DrawTexture(new Rect(r.x, r.y, r.width, b), wt);
+            GUI.color = new Color(1f, 1f, 1f, 0.07f * a); GUI.DrawTexture(new Rect(r.x, r.yMax - b, r.width, b), wt); GUI.DrawTexture(new Rect(r.x, r.y, b, r.height), wt); GUI.DrawTexture(new Rect(r.xMax - b, r.y, b, r.height), wt);
+            if (lamp.HasValue) { var l = lamp.Value; GUI.color = new Color(l.r, l.g, l.b, a); GUI.DrawTexture(new Rect(r.x, r.y, 3f * u, r.height), wt); }
+            GUI.color = old;
+        }
+
         public struct Item { public string key, arrow; public Color arrowColor; public bool bob; }
 
         /// <summary>Строка подсказки — «шильдик»: графитовая пластина (матовая, фаска 1u), клавиша-спрайт, 1–2 слова. x — левый край (center — середина экрана, right — правый край), y — верх, a — прозрачность.
         /// Выезжает сверху на 16u вместе с появлением (a: 0→1), уходит обратно вверх.</summary>
         public static void Row(float x, bool center, float y, float a, string text, params Item[] items) => RowAt(x, center ? 1 : 0, y, a, text, items);
+        /// <summary>Сообщение (событие): та же пластина, без клавиши, слева лампа: оранжевая — неудача, зелёно-серая — удача.</summary>
+        public static void Msg(float y, float a, string text, bool ok)
+        {
+            if (a <= 0.003f || Event.current.type != EventType.Repaint) return;
+            Styles(); float u = U, h = 40f * u, w = W(label, text) + 40f * u; y -= (1f - a) * (1f - a) * 16f * u;
+            Plate(new Rect((Screen.width - w) * 0.5f, y, w, h), a, ok ? new Color(0.5f, 0.66f, 0.55f) : new Color(0.79f, 0.38f, 0.17f));
+            label.normal.textColor = new Color(0.9f, 0.92f, 0.94f, a); GUI.Label(new Rect((Screen.width - w) * 0.5f + 20f * u, y, w, h), text, label);
+        }
         public static void RowAt(float x, int mode, float y, float a, string text, params Item[] items)
         {
             if (a <= 0.003f || Event.current.type != EventType.Repaint) return;
@@ -76,11 +96,7 @@ namespace Fortress.Platformer
             float tw = string.IsNullOrEmpty(text) ? 0f : W(label, text) + 4f;
             if (tw > 0f) width += tw; else if (items.Length > 0) width -= gap;
             if (mode == 1) x = (Screen.width - width) * 0.5f; else if (mode == 2) x -= width;
-            var old = GUI.color; var wt = Texture2D.whiteTexture; float b = Mathf.Max(1f, u);
-            GUI.color = new Color(0f, 0f, 0f, 0.35f * a); GUI.DrawTexture(new Rect(x, y + 2f * u, width, h), wt);                        // тень
-            GUI.color = new Color(0.09f, 0.1f, 0.12f, 0.9f * a); GUI.DrawTexture(new Rect(x, y, width, h), wt);                          // графит
-            GUI.color = new Color(1f, 1f, 1f, 0.16f * a); GUI.DrawTexture(new Rect(x, y, width, b), wt);                                 // верхняя фаска
-            GUI.color = new Color(1f, 1f, 1f, 0.07f * a); GUI.DrawTexture(new Rect(x, y + h - b, width, b), wt); GUI.DrawTexture(new Rect(x, y, b, h), wt); GUI.DrawTexture(new Rect(x + width - b, y, b, h), wt);
+            var old = GUI.color; Plate(new Rect(x, y, width, h), a);
             float cx = x + padL, cy = y + (h - ks) * 0.5f;
             foreach (var it in items)
             {

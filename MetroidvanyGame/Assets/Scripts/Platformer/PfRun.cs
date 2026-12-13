@@ -17,7 +17,7 @@ namespace Fortress.Platformer
         public static PfCheckpoint Last { get; private set; }
         public static int Returns { get; private set; }
         static Vector3 startPos; static float startYaw; static bool hasStart;
-        static string toast; static float toastTime;
+        static string toast; static float toastTime; static bool toastOk;
         public static float RunTime { get; private set; }
         public static bool Started { get; private set; }
         public static string Clock(float t) => $"{(int)(t / 60f):00}:{t % 60f:00.0}";
@@ -59,7 +59,6 @@ namespace Fortress.Platformer
             if (Last) Last.Show(false);
             Last = cp; if (!visited.Contains(cp)) visited.Add(cp);
             cp.Show(true);
-            Toast("Отметка: " + cp.title);
         }
 
         /// <summary>Вернуть героя к последней отметке (или к старту уровня, если отметок ещё не было). Только по действию игрока.</summary>
@@ -73,12 +72,11 @@ namespace Fortress.Platformer
             else h.PlaceAtStart(at, face);
             if (h.cam) h.cam.ResetView();
             Returns++;
-            Toast(Last ? "Назад к отметке: " + Last.title : "Назад к старту");
         }
 
-        static void Toast(string s) { toast = s; toastTime = Time.unscaledTime; }
+        static void Toast(string s, bool ok = false) { toast = s; toastTime = Time.unscaledTime; toastOk = ok; }
         /// <summary>Строка посреди экрана на пару секунд (провал уровня 2 и т. п.).</summary>
-        public static void Say(string s) => Toast(s);
+        public static void Say(string s, bool ok = false) => Toast(s, ok);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Clear() { ResetAll(); }
@@ -125,20 +123,27 @@ namespace Fortress.Platformer
                 small = new GUIStyle(GUI.skin.label) { fontSize = 15, normal = { textColor = new Color(0.85f, 0.88f, 0.9f) } };
                 big = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             }
-            // строки пересобираются только когда меняется то, что в них видно (время — раз в 0.1 с), а не каждый кадр
-            if (coinsHud) { if (Coins != coinsShown || CoinsTotal != coinsTotalShown) { coinsShown = Coins; coinsTotalShown = CoinsTotal; coinsText = $"Монеты {Coins} / {CoinsTotal}"; } GUI.Label(new Rect(Screen.width - 330, 12, 320, 34), coinsText, style); }
-            int tenths = Mathf.FloorToInt(RunTime * 10f); if (tenths != timeShown || timeText == null) { timeShown = tenths; timeText = "Время " + Clock(RunTime); }
-            GUI.Label(new Rect(Screen.width - 330, coinsHud ? 44 : 12, 320, 34), timeText, style);
-            // подсказки по контексту (макет 2026-12-12): R — только когда есть сохранение на флажке; Esc — всегда слева внизу (автор 2026-12-13: «пауза всегда слева и не пропадает»), прячется только в самой паузе
             float u = PfHints.U;
+            if (coinsHud)
+            {   // прежний экран уровней с монетами
+                if (Coins != coinsShown || CoinsTotal != coinsTotalShown) { coinsShown = Coins; coinsTotalShown = CoinsTotal; coinsText = $"Монеты {Coins} / {CoinsTotal}"; }
+                GUI.Label(new Rect(Screen.width - 330, 12, 320, 34), coinsText, style);
+                int tenths = Mathf.FloorToInt(RunTime * 10f); if (tenths != timeShown || timeText == null) { timeShown = tenths; timeText = "Время " + Clock(RunTime); }
+                GUI.Label(new Rect(Screen.width - 330, 44, 320, 34), timeText, style);
+            }
+            else { PfGauges.TopPlates(); PfGauges.Bottom(); }     // Гора 01: деньги/время шильдиками сверху, приборы в нижних углах (макет 2026-12-13)
+            // подсказки по контексту: R — только когда есть сохранение на флажке; Esc — всегда, прячется только в самой паузе (автор 2026-12-13)
             float aR = PfHints.Alpha(1, Last != null && !Arm2Hero.Manual);
             PfHints.RowAt(Screen.width - 24f * u, 2, 88f * u, aR, "к отметке", new PfHints.Item { key = "R" });
             float aEsc = PfHints.Alpha(2, !Arm2Hero.Manual);
-            PfHints.RowAt(24f * u, 0, Screen.height - 64f * u, aEsc, "пауза", new PfHints.Item { key = "Esc" });
+            if (coinsHud) PfHints.RowAt(24f * u, 0, Screen.height - 64f * u, aEsc, "пауза", new PfHints.Item { key = "Esc" });
+            else PfHints.RowAt(24f * u, 0, 88f * u, aEsc, "пауза", new PfHints.Item { key = "Esc" });     // слева под «Деньги», как R справа под «Время»
+            // сообщения-события (минимум: срыв, «не взял», «Сдано +N»): та же пластина сверху по центру, выезд 0.25 с, держится 3 с (удача 2.5 с), гаснет 0.35 с
             if (toast != null)
             {
-                float a = 1f - Mathf.Clamp01((Time.unscaledTime - toastTime - 1.5f) / 0.6f);   // 1.5 с держится, 0.6 с гаснет
-                if (a > 0f) { big.normal.textColor = new Color(0.55f, 0.95f, 0.6f, a); GUI.Label(new Rect(0, Screen.height * 0.18f, Screen.width, 40), toast, big); }
+                float t = Time.unscaledTime - toastTime, hold = toastOk ? 2.5f : 3f;
+                float a = Mathf.Min(Mathf.Clamp01(t / 0.25f), 1f - Mathf.Clamp01((t - hold) / 0.35f));
+                if (a > 0f) PfHints.Msg(PfHints.SlotMsgY, a, toast, toastOk);
             }
         }
     }

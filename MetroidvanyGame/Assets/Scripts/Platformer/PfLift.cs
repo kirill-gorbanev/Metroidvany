@@ -79,7 +79,6 @@ namespace Fortress.Platformer
             if (!InRadio) return false;
             int want = up ? 1 : -1;
             if (Dir != want) { Dir = want; Switches++; }
-            PfRun.Say(up ? "Радио: подъёмник — вверх" : "Радио: подъёмник — вниз");
             return true;
         }
 

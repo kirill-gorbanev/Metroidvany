@@ -161,7 +161,7 @@ namespace Fortress.Platformer
         {
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb == null || Arm2Hero.Manual || Time.timeScale <= 0f || !kb.fKey.wasPressedThisFrame) return;
-            if (Hooked) Unhook("Альпинист отцеплен"); else if (InRange) Hook();
+            if (Hooked) Unhook(null); else if (InRange) Hook();
         }
 
         void IgnoreHero(bool on)
@@ -247,7 +247,6 @@ namespace Fortress.Platformer
             pull.slerpDrive = new JointDrive { positionSpring = turnSpring, positionDamper = turnDamper, maximumForce = 1e4f };
             pullStart = Quaternion.Inverse(heroRb.rotation) * rb.rotation;      // оси сочленения по умолчанию = оси таза
             Hooked = true; Seated = false; pullTime = 0f; PeakForce = 0f;
-            PfRun.Say("Крюк: альпинист на спину");
             return true;
         }
 
@@ -265,7 +264,7 @@ namespace Fortress.Platformer
         public void JointBroke(float force)
         {
             if (!Hooked) return;
-            Breaks++; LastBreakForce = force; LastBreakAfter = seatedFor; tornUntil = Time.time + tornWindow; ownImpact.Clear(); Unhook($"Альпинист сорвался! ({force:F0} Н)");
+            Breaks++; LastBreakForce = force; LastBreakAfter = seatedFor; tornUntil = Time.time + tornWindow; ownImpact.Clear(); Unhook("Альпинист сорвался");
         }
 
         void FixedUpdate() { WatchImpact(); if (!Arm2Hero.Manual) FixedStep(Time.fixedDeltaTime); }
@@ -292,7 +291,7 @@ namespace Fortress.Platformer
                 pull.targetRotation = Quaternion.Inverse(Quaternion.Inverse(heroRb.rotation) * want) * pullStart;
                 // крепится, когда довёрнут до 3° (привод доводит); за 4 с не вышло — крепится до 8°, иначе отпускает (криво не крепим)
                 bool lies = limit <= 0.0015f && (Mathf.Abs(ang) < 3f || (pullTime > 4f && Mathf.Abs(ang) < 8f));
-                if (!lies && pullTime > 4f) { Unhook("Крюк не взял — альпинист не лёг на спину"); return; }
+                if (!lies && pullTime > 4f) { Unhook("Крюк не взял"); return; }
                 if (lies)
                 {
                     DestroyImmediate(pull); pull = null;      // сразу: два сочленения разом тянули бы друг против друга

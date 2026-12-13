@@ -57,14 +57,7 @@ namespace Fortress.Platformer
             Money += d.price ? d.price.amount : 0;
         }
 
-        GUIStyle style;
-        int moneyShown = -1; string moneyText;
-        void OnGUI()
-        {
-            if (style == null) style = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, 0.85f, 0.3f) } };
-            if (Money != moneyShown || moneyText == null) { moneyShown = Money; moneyText = "Деньги " + Money; }   // строка — только при смене суммы
-            GUI.Label(new Rect(16, 12, 320, 34), moneyText, style);
-        }
+        // «Деньги» рисует PfGauges (шильдик сверху слева, макет 2026-12-13)
 
         void OnDrawGizmosSelected()
         {
