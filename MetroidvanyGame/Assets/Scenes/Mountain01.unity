@@ -19873,6 +19873,9 @@ MonoBehaviour:
   backSlot: {x: 0, y: 0.24713837, z: -0.13591696}
   longAlongX: 0
   rootInModel: {x: 0.60530573, y: 0.00000016714309, z: 0.000000020979499, w: 0.7959947}
+  deadlyImpact: 4
+  deadlyImpactTotal: 4.3
+  tornWindow: 6
 --- !u!1001 &1654788322
 PrefabInstance:
   m_ObjectHideFlags: 0
