@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Гора 01 — экран: тосты, приборы (макет)</title>
+<style>
+:root{--ink:#e9edf2;--dim:#9aa4b2;--bg:#15181d;--card:#1d2128;--line:#2c323b;--acc:#ffd54a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif;padding:28px 36px 80px;max-width:1500px}
+h1{font-size:24px;margin:0 0 6px} h2{font-size:20px;margin:46px 0 4px;border-top:1px solid var(--line);padding-top:22px}
+h3{font-size:15px;margin:18px 0 6px;color:var(--acc);font-weight:600}
+p,li{color:#c9d0da} .dim{color:var(--dim)} code{background:#252a33;padding:1px 5px;border-radius:3px;color:#ffe9a8}
+.nav a{color:var(--acc);margin-right:18px}
+table{border-collapse:collapse;margin:10px 0;width:100%} td,th{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top;font-size:14px}
+th{background:#222730;color:#cfd6df} td.y{color:#8fe3a0} td.n{color:#ff9d8a} td.m{color:#ffd27a}
+.row{display:flex;flex-wrap:wrap;gap:18px;margin:10px 0}
+.cap{font-size:13px;color:var(--dim);margin-top:4px;max-width:780px}
+.note{background:#232a1f;border-left:3px solid #8fe3a0;padding:8px 12px;margin:10px 0;color:#cfe8d3}
+.warn{background:#2c2420;border-left:3px solid #ff9d8a;padding:8px 12px;margin:10px 0;color:#f0d3cc}
+
+/* ---------- кадры: 1u = высота кадра / 1080 ---------- */
+.frame{position:relative;overflow:hidden;aspect-ratio:16/9;border:1px solid #000}
+.f760{width:760px;--u:.3958px} .f960{width:960px;--u:.5px} .f640{width:640px;--u:.3333px}
+.snow{background:radial-gradient(ellipse at 30% 30%,#f4f6f8,#d9dee4 70%),#dfe3e8}
+.snow::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 70% 80%,rgba(160,170,185,.35),transparent 50%)}
+.rock{background:linear-gradient(135deg,#4a4d55,#2b2d33 55%,#3b3e45)}
+.rock::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(0,0,0,.18) 0 18px,rgba(255,255,255,.04) 18px 30px)}
+.snowrock{background:linear-gradient(160deg,#e6e9ed 0 38%,#4a4d55 38% 62%,#d6dbe1 62%)}
+.tag{position:absolute;left:8px;bottom:6px;font-size:12px;background:rgba(0,0,0,.55);color:#fff;padding:2px 7px;border-radius:3px;z-index:9}
+
+/* ---------- ТОСТ: сдержанный, как системное уведомление реалистичной игры ---------- */
+.t{position:absolute;left:50%;display:flex;align-items:center;height:calc(40*var(--u));padding:0 calc(16*var(--u)) 0 calc(7*var(--u));gap:calc(10*var(--u));
+  background:rgba(18,21,25,.88);border:calc(1*var(--u)) solid rgba(255,255,255,.16);border-radius:calc(2*var(--u));
+  box-shadow:0 calc(2*var(--u)) calc(10*var(--u)) rgba(0,0,0,.4);
+  font-size:calc(19*var(--u));font-weight:400;letter-spacing:.02em;color:#e4e8ea;white-space:nowrap;--dy:0;--o:1;
+  transform:translate(-50%,calc(var(--dy)*var(--u)));opacity:var(--o)}
+.t.msg{padding:0 calc(16*var(--u))}
+.t.warn{padding-left:calc(18*var(--u));box-shadow:inset calc(2*var(--u)) 0 0 #c9a24a,0 calc(2*var(--u)) calc(10*var(--u)) rgba(0,0,0,.4)}
+.t.ok{padding-left:calc(18*var(--u));box-shadow:inset calc(2*var(--u)) 0 0 #7fa88a,0 calc(2*var(--u)) calc(10*var(--u)) rgba(0,0,0,.4)}
+.t .k,.chip{min-width:calc(28*var(--u));height:calc(26*var(--u));padding:0 calc(7*var(--u));display:grid;place-items:center;background:rgba(255,255,255,.07);color:#f2f4f5;font-weight:600;font-size:calc(17*var(--u));border:calc(1*var(--u)) solid rgba(255,255,255,.55);border-bottom-width:calc(3*var(--u));border-radius:calc(3*var(--u))}
+.t .ar{font-size:calc(17*var(--u));color:#9aa5ad;margin-left:calc(-4*var(--u))} .t .ar.go{color:#e4e8ea}
+.chip{position:absolute;opacity:.8;background:rgba(18,21,25,.85)}
+.off{opacity:.0}
+@keyframes tin{0%{opacity:0;transform:translate(-50%,calc(-16*var(--u)))}100%{opacity:1;transform:translate(-50%,0)}}
+@keyframes tout{0%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,calc(-12*var(--u)))}}
+.live .t{animation:tin .25s cubic-bezier(.2,.8,.3,1) both,tout .35s ease-in 2.6s both}
+.live .t.b{animation-delay:.5s,3.1s}.live .t.c{animation-delay:1s,3.6s}
+/* ---------- телеметрия (вариант 1): без плашек, моно-текст на мягкой тени у краёв ---------- */
+.scr-t{position:absolute;left:0;right:0;top:0;height:calc(130*var(--u));background:linear-gradient(rgba(10,12,15,.55),transparent);z-index:2}
+.scr-b{position:absolute;left:0;right:0;bottom:0;height:calc(170*var(--u));background:linear-gradient(transparent,rgba(10,12,15,.6));z-index:2}
+.tm{position:absolute;z-index:3;font:400 calc(15*var(--u))/1.35 Consolas,"Cascadia Mono",monospace;color:#8f9aa3;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.tm b{display:block;font:400 calc(21*var(--u))/1.2 Consolas,"Cascadia Mono",monospace;color:#e4e8ea;letter-spacing:.03em;text-transform:none;font-variant-numeric:tabular-nums}
+.tm .ln{display:block;width:calc(44*var(--u));height:calc(1*var(--u));background:rgba(255,255,255,.4);margin:calc(5*var(--u)) 0}
+.tick{position:absolute;z-index:3;left:calc(24*var(--u));bottom:calc(86*var(--u));width:calc(12*var(--u));height:calc(150*var(--u));border-left:calc(1*var(--u)) solid rgba(255,255,255,.5);
+  background:repeating-linear-gradient(to top,rgba(255,255,255,.5) 0 calc(1*var(--u)),transparent calc(1*var(--u)) calc(15*var(--u)))}
+.tick i{position:absolute;left:calc(-1*var(--u));width:calc(22*var(--u));height:calc(2*var(--u));background:#e4e8ea}
+.wd{position:absolute;z-index:3;width:calc(34*var(--u));height:calc(34*var(--u))}
+.wd::before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:calc(1.5*var(--u)) solid #e4e8ea}
+.wd::after{content:"";position:absolute;left:calc(50% - 5*var(--u));top:0;width:calc(9*var(--u));height:calc(9*var(--u));border-left:calc(1.5*var(--u)) solid #e4e8ea;border-top:calc(1.5*var(--u)) solid #e4e8ea;transform:rotate(45deg) translate(calc(1*var(--u)),calc(1*var(--u)))}
+/* ---------- диегетика (вариант 2): на самом роботе ---------- */
+.robot{position:absolute;z-index:3;width:calc(150*var(--u));height:calc(190*var(--u));background:linear-gradient(#5b6168,#3a3f45);border:calc(2*var(--u)) solid #23272c;border-radius:calc(10*var(--u) );box-shadow:0 calc(6*var(--u)) calc(14*var(--u)) rgba(0,0,0,.45)}
+.disp{position:absolute;left:calc(14*var(--u));right:calc(14*var(--u));top:calc(32*var(--u));height:calc(82*var(--u));background:#0d1210;border:calc(2*var(--u)) solid #1b1f23;border-radius:calc(3*var(--u));padding:calc(6*var(--u)) calc(8*var(--u));
+  font:400 calc(13*var(--u))/1.35 Consolas,monospace;color:#9fc7a6;text-shadow:0 0 calc(4*var(--u)) rgba(130,200,150,.6)}
+.disp span{color:#5f7f66}
+.ant{position:absolute;left:calc(70*var(--u));top:calc(-70*var(--u));width:calc(3*var(--u));height:calc(72*var(--u));background:#23272c}
+.rib{position:absolute;left:calc(3*var(--u));top:0;width:calc(56*var(--u));height:calc(10*var(--u));background:#c4552f;transform-origin:0 50%;clip-path:polygon(0 0,100% 30%,100% 70%,0 100%)}
+/* ---------- числовые плашки (Деньги, Время, приборы) ---------- */
+.n{position:absolute;display:flex;align-items:baseline;gap:calc(12*var(--u));height:calc(56*var(--u));padding:0 calc(18*var(--u));align-items:center;
+  background:rgba(12,15,21,.86);border:calc(2*var(--u)) solid rgba(255,255,255,.32);border-radius:calc(6*var(--u));box-shadow:0 0 0 calc(1*var(--u)) rgba(0,0,0,.55)}
+.n .l{font-size:calc(22*var(--u));color:#aab3c0;font-weight:600} .n .v{font-size:calc(34*var(--u));color:#ffd54a;font-weight:800;font-variant-numeric:tabular-nums}
+.n.old{height:auto;background:none;border:0;box-shadow:none;padding:0} .n.old .v,.n.old .l{font-size:calc(22*var(--u));color:#ffd54a;font-weight:700}
+.dial{position:absolute;width:calc(104*var(--u));height:calc(104*var(--u));border-radius:50%;background:rgba(12,15,21,.86);border:calc(2*var(--u)) solid rgba(255,255,255,.32);display:grid;place-items:center}
+.dial .ar{position:absolute;width:calc(6*var(--u));height:calc(40*var(--u));background:#fff;border-radius:3px;transform-origin:50% 100%;top:calc(10*var(--u));left:calc(50% - 3*var(--u))}
+.dial .ar::before{content:"";position:absolute;left:calc(-8*var(--u));top:calc(-12*var(--u));border:calc(11*var(--u)) solid transparent;border-bottom:calc(16*var(--u)) solid #fff;border-top:0}
+.dial .t{position:absolute;bottom:calc(14*var(--u));font-size:calc(20*var(--u));color:#ffd54a;font-weight:800}
+.hbar{position:absolute;width:calc(18*var(--u));height:calc(220*var(--u));background:rgba(12,15,21,.86);border:calc(2*var(--u)) solid rgba(255,255,255,.32);border-radius:calc(4*var(--u))}
+.hbar i{position:absolute;left:calc(2*var(--u));right:calc(2*var(--u));bottom:calc(2*var(--u));background:#8fd0ff;border-radius:2px}
+.hbar b{position:absolute;left:calc(-8*var(--u));right:calc(-8*var(--u));height:calc(4*var(--u));background:#ffd54a}
+.frost::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;
+  background:radial-gradient(ellipse 60% 66% at 50% 50%,transparent 62%,rgba(225,240,255,.55) 100%)}
+.flag{position:absolute;width:calc(46*var(--u));height:calc(70*var(--u));background:#46c76a;border:calc(3*var(--u)) solid #2c7a43}
+.flag.off{background:#e07a3a;border-color:#8a4a22}
+.zone{position:absolute;border:1px dashed rgba(255,213,74,.9);color:#ffd54a;font-size:11px;padding:1px 4px;z-index:6}
+.badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;margin-left:6px}
+.b-y{background:#1f3b27;color:#8fe3a0}.b-n{background:#43251f;color:#ff9d8a}.b-m{background:#443a1c;color:#ffd27a}
+</style>
+</head>
+<body>
+<h1>Гора 01 — экран: тосты сверху, приборы</h1>
+<p class="dim">Макет, не код. 1u = высота экрана / 1080 (как в PfHints). Тосты здесь простые, без значков и спрайтов; готовый CC0-набор значков — после «да» автора. Новых целей, таймеров и баннеров нет.</p>
+<p class="nav"><a href="#A">A. Тосты сверху</a><a href="#B">B. Сообщения</a><a href="#C">C. Приборная рамка</a><a href="#Q">Вопросы автору</a></p>
+
+<!-- ============================ A ============================ -->
+<h2 id="A">A. Всё в одном стиле: системные тосты сверху</h2>
+<p>Слова автора: «подсказки сверху, выезжают как тосты, размер системный стандарт». Поэтому: <b>один</b> вид плашки для подсказок управления и коротких сообщений, компактный (строка <b>40u</b>, подпись <b>20u</b>, клавиша <b>28u</b>; на 1080p это 40/20/28 px, как у обычного тоста ОС). Язык — сдержанный, как у системных уведомлений реалистичной игры (Last of Us, Death Stranding): тёмное матовое стекло 88%, обводка 1u, почти квадратные углы, шрифт обычный, клавиша — контур, а не белая кнопка; ни жёлтого, ни жирных плашек. Читаемость на снегу и скале даёт подложка, не размер и не цвет. Сообщения отличаются только тонкой полоской слева (охра), «Сдано» — тусклая зелёная.</p>
+
+<h3>Положение</h3>
+<p><b>Верх по центру.</b> Стопка растёт вниз, верх первой строки 32u (середина строки на одной линии с серединой «Деньги»/«Время», у них y 24u, высота 56u). Причины: «Деньги» и «Время» остаются в углах и не накладываются (при 16:9 тост шире ~330u, углы заняты ≤ 300u с краёв — зазор есть); иней растёт от краёв, а центр верха он закрывает последним; «верх справа» заставил бы тосты делить колонку с «Время» и инеем. Не больше 3 строк одновременно (низ третьей 168u, центр кадра остаётся чистым).</p>
+
+<h3>Кадры: снег и скала, стопка из трёх</h3>
+<div class="row">
+<div><div class="frame f760 snow"><span class="tag">СНЕГ</span><div class="tm" style="left:calc(24*var(--u));top:calc(24*var(--u));text-shadow:0 0 6px rgba(0,0,0,.6)">Деньги<b>0</b></div><div class="tm" style="right:calc(24*var(--u));top:calc(26*var(--u));text-align:right;text-shadow:0 0 6px rgba(0,0,0,.6)">Время<b>03:34.2</b></div><div class="t msg warn" style="top:calc(32*var(--u));">Альпинист сорвался</div><div class="t " style="top:calc(92*var(--u));"><span class="k">F</span><span>отцепить</span></div><div class="t " style="top:calc(152*var(--u));"><span class="k">Q</span><span class="ar go">▲</span><span class="k">E</span><span class="ar">▼</span><span>подъёмник</span></div></div></div>
+<div><div class="frame f760 rock"><span class="tag">СКАЛА</span><div class="tm" style="left:calc(24*var(--u));top:calc(24*var(--u));text-shadow:0 0 6px rgba(0,0,0,.6)">Деньги<b>120</b></div><div class="tm" style="right:calc(24*var(--u));top:calc(26*var(--u));text-align:right;text-shadow:0 0 6px rgba(0,0,0,.6)">Время<b>04:38.2</b></div><div class="t msg warn" style="top:calc(32*var(--u));">Альпинист сорвался</div><div class="t " style="top:calc(92*var(--u));"><span class="k">F</span><span>отцепить</span></div><div class="t " style="top:calc(152*var(--u));"><span class="k">Q</span><span class="ar go">▲</span><span class="k">E</span><span class="ar">▼</span><span>подъёмник</span></div></div></div>
+</div>
+<div class="row">
+<div><div class="frame f760 snowrock"><span class="tag">СНЕГ/СКАЛА на стыке: «Крюк не взял» и «Отметка»</span><div class="t msg warn" style="top:calc(32*var(--u));">Крюк не взял</div><div class="t " style="top:calc(92*var(--u));"><span class="k">R</span><span>к отметке</span></div><div class="chip" style="right:calc(24*var(--u));top:calc(88*var(--u))">R</div></div></div>
+<div><div class="frame f760 rock frost"><span class="tag">С инеем у краёв, два тоста</span><div class="t " style="top:calc(32*var(--u));"><span class="k">Esc</span><span>пауза</span></div><div class="t " style="top:calc(92*var(--u));"><span class="k">F</span><span>отцепить</span></div></div></div>
+</div>
+
+<h3>Момент выезда: 3 стадии (0.25 с)</h3>
+<div class="row">
+<div><div class="frame f640 snow"><span class="tag">1. t=0: выше на 16u, прозрачный</span><div class="t " style="top:calc(32*var(--u));--dy:-16;--o:.0"><span class="k">F</span><span>отцепить</span></div><div class="zone" style="left:34%;top:6%;right:34%;height:12%">след</div></div></div>
+<div><div class="frame f640 snow"><span class="tag">2. t≈0.12 с: −8u, 55%</span><div class="t " style="top:calc(32*var(--u));--dy:-8;--o:.55"><span class="k">F</span><span>отцепить</span></div></div></div>
+<div><div class="frame f640 snow"><span class="tag">3. t=0.25 с: на месте, 100%</span><div class="t " style="top:calc(32*var(--u));"><span class="k">F</span><span>отцепить</span></div></div></div>
+</div>
+<div class="row">
+<div><div class="frame f640 rock"><span class="tag">1. t=0</span><div class="t " style="top:calc(32*var(--u));--dy:-16;--o:0"><span class="k">F</span><span>отцепить</span></div></div></div>
+<div><div class="frame f640 rock"><span class="tag">2. t≈0.12 с</span><div class="t " style="top:calc(32*var(--u));--dy:-8;--o:.55"><span class="k">F</span><span>отцепить</span></div></div></div>
+<div><div class="frame f640 rock"><span class="tag">3. t=0.25 с</span><div class="t " style="top:calc(32*var(--u));"><span class="k">F</span><span>отцепить</span></div></div></div>
+</div>
+<p>Живая петля (3 тоста выезжают друг за другом, держатся, уходят вверх за 0.35 с):</p>
+<div class="row"><div><div class="frame f960 rock live"><span class="tag">живая анимация</span>
+ <div class="t msg warn" style="top:calc(32*var(--u));">Альпинист сорвался</div><div class="t b" style="top:calc(92*var(--u));"><span class="k">F</span><span>отцепить</span></div><div class="t c" style="top:calc(152*var(--u));"><span class="k">Q</span><span class="ar go">▲</span><span class="k">E</span><span class="ar">▼</span><span>подъёмник</span></div></div></div></div>
+<div class="cap">Выезд: сдвиг сверху вниз 16u + прозрачность 0→1 за 0.25 с (замедление в конце). Уход: прозрачность 1→0 и сдвиг вверх 12u за 0.35 с. Когда верхний тост ушёл, нижние плавно съезжают на шаг вверх за 0.2 с (без прыжка).</div>
+
+<h3>Числа для замены в PfHints.cs (u = Screen.height/1080)</h3>
+<table>
+<tr><th>Что</th><th>Сейчас</th><th>Новое</th></tr>
+<tr><td>Высота строки <code>h</code></td><td>48u</td><td><b>40u</b></td></tr>
+<tr><td>Шаг стопки (строка + зазор)</td><td>58u</td><td><b>60u</b> (строка 40u + зазор 20u: тосты НЕ касаются и не накладываются)</td></tr>
+<tr><td>Верх первой строки (<code>ToastTop</code>, новая константа)</td><td>—</td><td><b>32u</b></td></tr>
+<tr><td>Слот i (<code>SlotY(i)</code>)</td><td>—</td><td>32u + i·60u; i = 0 сообщения, 1 крюк F (и Esc на старте), 2 радио</td></tr>
+<tr><td><code>SlotHookY</code></td><td>SlotRadioY − 58u (снизу)</td><td><b>32u + 60u = 92u</b> от верха</td></tr>
+<tr><td><code>SlotRadioY</code></td><td>H − 130u − 48u (снизу)</td><td><b>32u + 120u = 152u</b> от верха</td></tr>
+<tr><td>Положение по X</td><td>середина экрана</td><td>без изменений (center=true)</td></tr>
+<tr><td>R «к отметке» (PfRun)</td><td>x = W − 330, y = 84u</td><td>тост в слоте 1 на 6 с, потом значок-чип 28u справа: правый край W − 24u, <b>y = 88u</b> (под «Время» 24+56+8)</td></tr>
+<tr><td>Esc «пауза»</td><td>слева сверху</td><td>тост в слоте 1, 8 с в начале сессии, один раз; чипа нет</td></tr>
+<tr><td>Подложка</td><td>чёрный, альфа 0.60</td><td>(0.07, 0.082, 0.098) альфа <b>0.88</b></td></tr>
+<tr><td>Обводка</td><td>сверху/снизу 1u, белый 14%</td><td>со всех сторон 1u, белый 16%; мягкая тень вниз (прозрачный чёрный слой на 4u ниже, альфа .25); скругление не нужно. Читаемость на снегу даёт подложка 0.88, не обводка</td></tr>
+<tr><td>Полоска слева у сообщений</td><td>—</td><td>2u, приглушённая охра (0.79, 0.64, 0.29); «Сдано» — (0.50, 0.66, 0.54)</td></tr>
+<tr><td>Поля <code>pad</code></td><td>14u / 14u</td><td>6u слева у строки с клавишей (16u без клавиши) / 16u справа</td></tr>
+<tr><td>Подпись</td><td>22u обычная</td><td><b>19u, обычная</b>, интервал +0.02 em, цвет (0.89, 0.91, 0.92); без тени и без жёлтого</td></tr>
+<tr><td>Клавиша: высота <code>keyH</code></td><td>34u</td><td><b>28u</b></td></tr>
+<tr><td>Клавиша: мин. ширина / поля</td><td>34u / +16u</td><td><b>28u / +14u</b></td></tr>
+<tr><td>Клавиша: буква</td><td>20u Bold</td><td>17u полужирная, светлая; клавиша не плашка, а контур: светлая обводка 1u (белый 55%), низ 3u, заливка белый 7%</td></tr>
+<tr><td>Нижняя грань клавиши</td><td>3u</td><td>3u (без изменений)</td></tr>
+<tr><td>Стрелка (глиф)</td><td>22u / шрифт 22u</td><td><b>20u / 20u</b></td></tr>
+<tr><td>Зазор между элементами <code>gap</code></td><td>8u</td><td>10u</td></tr>
+<tr><td>Выезд (<code>FadeIn</code>)</td><td>0.25 с, без сдвига</td><td>0.25 с + сдвиг вниз: y₀ = y − 16u·(1 − a), замедление (a = 1 − (1 − t)²)</td></tr>
+<tr><td>Гашение (<code>fadeOut</code>)</td><td>0.4 с</td><td><b>0.35 с</b>, сдвиг вверх y = y − 12u·(1 − a)</td></tr>
+<tr><td>Минимум на экране <code>MinShow</code></td><td>1.2 с</td><td>1.2 с (без изменений)</td></tr>
+<tr><td>Съезд стопки при уходе верхнего</td><td>—</td><td>слот 0.2 с (MoveTowards по y, 60u на 0.2 с)</td></tr>
+<tr><td>Максимум тостов</td><td>—</td><td>3</td></tr>
+</table>
+<div class="note"><b>Постоянная подсказка (R после флажка и вообще любая «пока верно условие»).</b> Правило: тост = событие, живёт <b>6 с</b>, затем <b>сжимается в чип</b> (клавиша 28u без подписи, прозрачность .75), чип стоит справа под «Время» (y = 88u, слева направо F, радио, R) и исчезает, когда условие кончилось (альпиниста отцепили, отметки нет). Причина: вечный тост в верхней стопке — это постоянный лог и он съедает центр; значок-чип остаётся, как состояние (как значок батареи), и не выезжает повторно. Новое условие (новый флажок, снова крюк) — снова тост на 6 с. Вариант «просто прятать, пока условие не сменится» проще, но игрок, забывший клавишу, остаётся без напоминания.</div>
+
+<!-- ============================ B ============================ -->
+<h2 id="B">B. Сообщения: те же тосты, только то, чего не видно в кадре</h2>
+<p>Принцип прежний: если кадр уже показывает событие (флаг позеленел, героя перенесло, подъёмник поехал), текст дублирует его, и его нет. Остаются сообщения в слоте 0 стопки (самый верх), тёплая обводка и полоска у «срыв»/«не взял», зелёная обводка у «Сдано».</p>
+<table>
+<tr><th>Событие</th><th>Сейчас</th><th>Тост</th><th>Держится</th><th>Решение</th></tr>
+<tr><td>Отметка (флаг)</td><td>«Отметка: Уступ альпиниста»</td><td>подсказка «R к отметке»</td><td>6 с, затем чип</td><td class="m">текст убран, остаётся подсказка клавиши</td></tr>
+<tr><td>Возврат к отметке, падение, поломка</td><td>«Назад к отметке: …»</td><td>—</td><td>—</td><td class="n">убрать, кадр показывает</td></tr>
+<tr><td>Радио подъёмника</td><td>«Радио: подъёмник — вверх/вниз»</td><td>подсказка Q▲ E▼ (стрелка жёлтая у активной)</td><td>6 с, затем чип</td><td class="n">текст убран</td></tr>
+<tr><td>Крюк зацепил / отцеплен</td><td>две зелёные строки</td><td>подсказка «F отцепить» пока висит</td><td>6 с, затем чип</td><td class="n">текст убран</td></tr>
+<tr><td>Срыв</td><td>«Альпинист сорвался! (3995 Н)»</td><td><b>Альпинист сорвался</b></td><td>3 с</td><td class="m">оставить, без числа</td></tr>
+<tr><td>Крюк не взял</td><td>«Крюк не взял — альпинист не лёг на спину»</td><td><b>Крюк не взял</b></td><td>3 с</td><td class="m">оставить, короче</td></tr>
+<tr><td>Сдача тела</td><td>меняется «Деньги»</td><td><b>Сдано  +120</b> (зелёная обводка)</td><td>2.5 с</td><td class="m">добавить; «+N» у «Деньги» не рисуем — один вид сообщений</td></tr>
+<tr><td>Поломка робота</td><td>Debug.Log</td><td>—</td><td>—</td><td class="n">не добавлять</td></tr>
+</table>
+<div class="row">
+<div><div class="frame f640 rock"><span class="tag">Срыв, скала</span><div class="t msg warn" style="top:calc(32*var(--u));">Альпинист сорвался</div></div></div>
+<div><div class="frame f640 snow"><span class="tag">Крюк не взял, снег</span><div class="t msg warn" style="top:calc(32*var(--u));">Крюк не взял</div></div></div>
+<div><div class="frame f640 snow"><span class="tag">Сдача тела, снег</span><div class="t msg ok" style="top:calc(32*var(--u));">Сдано&nbsp; +120</div><div class="tm" style="left:calc(24*var(--u));top:calc(24*var(--u));text-shadow:0 0 6px rgba(0,0,0,.6)">Деньги<b>120</b></div></div></div>
+</div>
+<div class="cap">Порядок в стопке: сообщения всегда выше подсказок (новое сообщение ставится в слот 0, подсказки сдвигаются вниз, не больше 3 на экране; самая нижняя подсказка при переполнении пропускается — её чип остаётся).</div>
+
+<!-- ============================ C ============================ -->
+<h2 id="C">C. Приборы на реалистичной картинке: два языка на выбор</h2>
+<p>Слова автора: цветные плашки, вертикальный бар и круглый ветромер читаются как игровой HUD, а Гора — реалистичная. Старые приборы убираю. Данные те же и только реальные: высота (<code>Arm2Hero.Live.body.Rb.position.y</code>), ветер (<code>MountainAtmosphere.Wind</code>), груз на спине (<code>PfClimber.Live.Hooked</code>); «Деньги» и «Время» остаются слева и справа сверху. Новых механик нет. Тосты (A, B) в обоих вариантах одни и те же.</p>
+
+<h3>Вариант 1. «Телеметрия камеры оператора» (экранный слой)</h3>
+<p>Оверлей полевой камеры: без плашек и заливки, только мелкий моно-шрифт (Consolas/Cascadia, 15u подпись капсом, 21u значение), приглушённый серый и светлый (0.56, 0.60, 0.64) / (0.89, 0.91, 0.92), тонкие линии 1u. Читаемость на снегу — мягкие тёмные тени у верхнего и нижнего краёв кадра (градиент 0.55 → 0 на 130u сверху и 170u снизу), как виньетка камеры, а не плашки. Ветер — тонкая стрелка, повёрнутая относительно камеры; высота — шкала с делениями 1u и меткой. Груз показывается только пока альпинист на спине. Цена: новый шрифт и градиентные текстуры (код IMGUI, без новых мехaник).</p>
+<div class="row">
+<div><div class="frame f960 snowrock frost "><span class="tag">Вариант 1, снег</span><div class="scr-t"></div><div class="scr-b"></div>
+ <div class="tm" style="left:calc(24*var(--u));top:calc(26*var(--u))">Деньги<b>0</b></div>
+ <div class="tm" style="right:calc(24*var(--u));top:calc(26*var(--u));text-align:right">Время<b>03:34.2</b></div>
+ <div class="chip" style="right:calc(24*var(--u));top:calc(88*var(--u))">R</div>
+ <div class="tick"><i style="bottom:62%"></i></div>
+ <div class="tm" style="left:calc(48*var(--u));bottom:calc(30*var(--u))">Высота<b>62 м</b></div>
+ <div class="wd" style="left:calc(250*var(--u));bottom:calc(30*var(--u));transform:rotate(40deg)"></div>
+ <div class="tm" style="left:calc(296*var(--u));bottom:calc(30*var(--u))">Ветер<b>6 м/с</b></div>
+ <div class="tm" style="right:calc(24*var(--u));bottom:calc(30*var(--u));text-align:right">Груз<b>на спине</b></div><div class="t" style="top:calc(32*var(--u))"><span class="k">F</span><span>отцепить</span></div></div></div>
+<div><div class="frame f960 rock frost "><span class="tag">Вариант 1, скала</span><div class="scr-t"></div><div class="scr-b"></div>
+ <div class="tm" style="left:calc(24*var(--u));top:calc(26*var(--u))">Деньги<b>120</b></div>
+ <div class="tm" style="right:calc(24*var(--u));top:calc(26*var(--u));text-align:right">Время<b>04:38.2</b></div>
+ <div class="chip" style="right:calc(24*var(--u));top:calc(88*var(--u))">R</div>
+ <div class="tick"><i style="bottom:88%"></i></div>
+ <div class="tm" style="left:calc(48*var(--u));bottom:calc(30*var(--u))">Высота<b>88 м</b></div>
+ <div class="wd" style="left:calc(250*var(--u));bottom:calc(30*var(--u));transform:rotate(-70deg)"></div>
+ <div class="tm" style="left:calc(296*var(--u));bottom:calc(30*var(--u))">Ветер<b>9 м/с</b></div>
+ <div class="tm" style="right:calc(24*var(--u));bottom:calc(30*var(--u));text-align:right">Груз<b>на спине</b></div><div class="t" style="top:calc(32*var(--u))"><span class="k">F</span><span>отцепить</span></div></div></div>
+</div>
+
+<h3>Вариант 2. «Диегетика: показания на роботе» (мир)</h3>
+<p>Приборы стоят на самом роботе, в 3D-мире: на корпусе матовый экран в стиле старого полевого прибора (зелёные символы 13u-эквивалента, свечение слабое): <code>ВЫС</code>, <code>ВЕТ</code>, <code>ГРУЗ</code>; на антенне лента (красная) показывает направление и силу ветра сама, без чисел. «Деньги»/«Время» остаются экранным слоем (мелкий моно-шрифт, как в варианте 1, без плашек). Плюс: максимально реалистично, ничего не висит на кадре. Минусы: показания видны, только когда робот в кадре и повёрнут экраном к камере (3-е лицо; камера уже позади робота, проверять), для чтения в драке с ветром нужно приближение; требует нового арта (экран на корпусе, лента на антенне) — отдельные куски для художника, не механика. Стоит делать только после «да» автора.</p>
+<div class="row">
+<div><div class="frame f960 snowrock frost "><span class="tag">Вариант 2, снег</span><div class="tm" style="left:calc(24*var(--u));top:calc(26*var(--u));text-shadow:0 0 6px #000">Деньги<b>0</b></div>
+ <div class="tm" style="right:calc(24*var(--u));top:calc(26*var(--u));text-align:right;text-shadow:0 0 6px #000">Время<b>03:34.2</b></div>
+ <div class="chip" style="right:calc(24*var(--u));top:calc(88*var(--u))">R</div>
+ <div class="robot" style="left:calc(60*var(--u));bottom:calc(60*var(--u))">
+   <div class="ant"><div class="rib" style="transform:rotate(-22deg)"></div></div>
+   <div class="disp"><span>ВЫС</span> 62 М<br><span>ВЕТ</span> 6 М/С<br><span>ГРУЗ</span> ■ НА СПИНЕ</div></div><div class="t" style="top:calc(32*var(--u))"><span class="k">F</span><span>отцепить</span></div></div></div>
+<div><div class="frame f960 rock frost "><span class="tag">Вариант 2, скала</span><div class="tm" style="left:calc(24*var(--u));top:calc(26*var(--u));text-shadow:0 0 6px #000">Деньги<b>120</b></div>
+ <div class="tm" style="right:calc(24*var(--u));top:calc(26*var(--u));text-align:right;text-shadow:0 0 6px #000">Время<b>04:38.2</b></div>
+ <div class="chip" style="right:calc(24*var(--u));top:calc(88*var(--u))">R</div>
+ <div class="robot" style="left:calc(60*var(--u));bottom:calc(60*var(--u))">
+   <div class="ant"><div class="rib" style="transform:rotate(28deg)"></div></div>
+   <div class="disp"><span>ВЫС</span> 88 М<br><span>ВЕТ</span> 9 М/С<br><span>ГРУЗ</span> ■ НА СПИНЕ</div></div><div class="t" style="top:calc(32*var(--u))"><span class="k">F</span><span>отцепить</span></div></div></div>
+</div>
+<div class="cap">Робот на кадре условный (прямоугольник): показывает только место, размер и цвет экрана, не модель.</div>
+
+<h3>Что общее для обоих</h3>
+<table>
+<tr><th>Элемент</th><th>Правило</th></tr>
+<tr><td>«Деньги»</td><td>слева сверху, x 24u, y 26u; подпись 15u моно капсом серая, значение 21u светлое; без плашки</td></tr>
+<tr><td>«Время»</td><td>справа сверху, правый край 24u, y 26u; то же</td></tr>
+<tr><td>Чипы клавиш F, радио, R</td><td>контурные, 28u × 26u, справа под «Время», y 88u</td></tr>
+<tr><td>Тосты</td><td>верх по центру, 32u, стопка до 3; не пересекают «Деньги» и «Время» (угловые тексты ≤ 200u шириной)</td></tr>
+<tr><td>Иней</td><td>растёт от краёв; текст углов на мягкой тени, читается; чипы и тосты на тёмной подложке; центр верха чище всего</td></tr>
+<tr><td>Занятые зоны</td><td>центр: эллипс 60×66 % кадра; верх-центр: стопка тостов от 32u до 168u</td></tr>
+</table>
+<h3>Размеры в u для варианта 1 (код)</h3>
+<table>
+<tr><th>Элемент</th><th>Размер / положение</th></tr>
+<tr><td>Подпись / значение</td><td>15u / 21u, моно-шрифт; подпись капсом, интервал +0.08 em</td></tr>
+<tr><td>Тени у краёв</td><td>верх 130u, низ 170u, чёрный (0.04, 0.05, 0.06) альфа 0.55 / 0.6 → 0</td></tr>
+<tr><td>«Высота»</td><td>слева 48u, низ 30u; шкала слева 24u, низ 86u, высота 150u, деления через 15u, метка 22u × 2u</td></tr>
+<tr><td>«Ветер»</td><td>стрелка 34u, слева 250u, низ 30u; значение справа от неё на 296u; стрелка тонкая 1.5u</td></tr>
+<tr><td>«Груз»</td><td>правый край 24u, низ 30u; только пока Hooked</td></tr>
+</table>
+<div class="warn">Если автор не выберет приборы, экран и так чище: «Деньги» и «Время» без плашек, подсказки — тосты сверху. «Пустоватость» — решение автора.</div>
+
+<!-- ============================ Q ============================ -->
+<h2 id="Q">Открытые вопросы автору</h2>
+<ol>
+<li>Приборы C: вариант 1 (телеметрия на экране) или вариант 2 (показания на самом роботе, нужен арт)? Можно ли начать с 1, а 2 оставить на потом?</li>
+<li>Тосты в сдержанном стиле (тёмное стекло, обводка 1u, без жёлтого), верх по центру, стопка до 3, размер 40u — верно?</li>
+<li>Постоянные подсказки: тост 6 с, затем контурный чип под «Время» (F, радио, R) — подходит, или после 6 с прятать совсем?</li>
+<li>Сообщения оставить только «Альпинист сорвался», «Крюк не взял», «Сдано +N» (3 / 3 / 2.5 с) и без текста остальное; нужен ли звук на отметку и сдачу?</li>
+</ol>
+</body>
+</html>

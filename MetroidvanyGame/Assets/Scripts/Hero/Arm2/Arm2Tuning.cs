@@ -136,15 +136,10 @@ namespace Fortress.Hero.Arm2
             if (kb != null && kb.f3Key.wasPressedThisFrame && !Arm2Hero.Manual) Arm2Scheme.Select((Arm2Scheme.Current + 1) % Arm2Scheme.Names.Length);   // F3 — следующая схема
         }
 
-        int hintScheme = -1, hintFeel = -1; string hintText;
         void OnGUI()
         {
-            if (!show)
-            {   // строка подсказки — только при смене схемы или ощущения, не каждый кадр
-                if (hintScheme != Arm2Scheme.Current || hintFeel != Current || hintText == null)
-                { hintScheme = Arm2Scheme.Current; hintFeel = Current; hintText = $"F1 — управление (схема {Arm2Scheme.Current + 1} — {Arm2Scheme.Names[Arm2Scheme.Current]}; ощущение {Current + 1} — {Variants[Current].name})   F3 — следующая схема   F9 — запись ввода"; }
-                GUI.Label(new Rect(12f, 8f, 1100f, 22f), hintText); return;
-            }
+            // строки «F1 — управление … F3 … F9» на экране больше нет (автор 2026-12-12): схема и ощущение выбираются в меню паузы (PfPause); F1 — окно разработчика, F3 — по-прежнему следующая схема
+            if (!show) return;
             float k = Mathf.Max(1f, Screen.height / 1080f);
             var old = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1f));
             GUILayout.BeginArea(new Rect(10f, 10f, 460f, Screen.height / k - 20f), GUI.skin.box);

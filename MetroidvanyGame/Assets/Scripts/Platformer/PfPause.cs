@@ -59,7 +59,8 @@ namespace Fortress.Platformer
 
         void OnDisable() { if (Paused) Resume(); }
 
-        GUIStyle title, info, button;
+        GUIStyle title, info, button, buttonOn, head, about, chip, chipOn;
+        Arm2Tuning tuning; Vector2 scroll;
         void OnGUI()
         {
             if (!Paused) return;
@@ -68,21 +69,49 @@ namespace Fortress.Platformer
                 title = new GUIStyle(GUI.skin.label) { fontSize = 40, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
                 info = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1f, 0.85f, 0.3f) } };
                 button = new GUIStyle(GUI.skin.button) { fontSize = 22 };
+                head = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
+                about = new GUIStyle(GUI.skin.label) { fontSize = 19, wordWrap = true, normal = { textColor = new Color(0.85f, 0.88f, 0.9f) } };
+                chip = new GUIStyle(GUI.skin.button) { fontSize = 20, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(14, 8, 2, 2) };
+                chipOn = new GUIStyle(chip) { fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, 0.85f, 0.3f) }, hover = { textColor = new Color(1f, 0.85f, 0.3f) }, active = { textColor = new Color(1f, 0.85f, 0.3f) } };
             }
             var old = GUI.color; GUI.color = new Color(0.02f, 0.03f, 0.05f, 0.85f);   // плотно: надписи с пола не должны спорить с меню
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = old;
 
-            float w = 360f, h = 52f, x = (Screen.width - w) * 0.5f, y = Screen.height * 0.26f;
-            GUI.Label(new Rect(0, y, Screen.width, 50), "Пауза", title); y += 58f;
-            GUI.Label(new Rect(0, y, Screen.width, 30), $"Время {PfRun.Clock(PfRun.RunTime)}   Монеты {PfRun.Coins} / {PfRun.CoinsTotal}", info); y += 50f;
-            bool busy = pending != After.None;
+            // всё меню — в виртуальных 1080 по высоте (u = H/1080): на любом экране одни пропорции (макет 2026-12-12)
+            float u = Screen.height / 1080f; var oldM = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(u, u, 1f));
+            float W = Screen.width / u, colL = 380f, colR = 560f, gap = 48f, left = (W - (colL + gap + colR)) * 0.5f, top = 150f;
+            GUI.Label(new Rect(0, top, W, 50), "Пауза", title);
+            float y = top + 78f; bool busy = pending != After.None;
+            GUI.Label(new Rect(left, y, colL, 30), "Время " + PfRun.Clock(PfRun.RunTime) + (PfRun.CoinsTotal > 0 ? $"   Монеты {PfRun.Coins} / {PfRun.CoinsTotal}" : ""), info); y += 50f;
             GUI.enabled = !busy;
-            if (GUI.Button(new Rect(x, y, w, h), "Продолжить", button)) pending = After.Resume; y += h + 12f;
+            float w = colL, h = 52f;
+            if (GUI.Button(new Rect(left, y, w, h), "Продолжить", button)) pending = After.Resume; y += h + 12f;
             string back = PfRun.Last ? "Вернуться на отметку: " + PfRun.Last.title : "Вернуться на старт";
-            if (GUI.Button(new Rect(x, y, w, h), back, button)) pending = After.Return; y += h + 12f;
-            if (GUI.Button(new Rect(x, y, w, h), "Начать заново", button)) Restart(); y += h + 12f;
-            if (GUI.Button(new Rect(x, y, w, h), "Выход", button)) Quit();
-            GUI.enabled = true;
+            if (GUI.Button(new Rect(left, y, w, h), back, button)) pending = After.Return; y += h + 12f;
+            if (GUI.Button(new Rect(left, y, w, h), "Начать заново", button)) Restart(); y += h + 12f;
+            if (GUI.Button(new Rect(left, y, w, h), "Выход", button)) Quit();
+
+            // УПРАВЛЕНИЕ (вместо F1 / F3 на экране): схема и ощущение — выбор сразу применяется и запоминается (PlayerPrefs, как и раньше)
+            if (!tuning) { var hero = Arm2Hero.Live; if (hero) tuning = hero.GetComponentInChildren<Arm2Tuning>(true); }
+            float x = left + colL + gap; y = top + 78f;
+            GUI.Label(new Rect(x, y, colR, 32), "Управление", head); y += 38f;
+            GUI.Label(new Rect(x, y, colR, 26), "Схема", about); y += 28f;
+            for (int i = 0; i < Arm2Scheme.Names.Length; i++, y += 38f)
+            {
+                bool cur = i == Arm2Scheme.Current;
+                if (GUI.Button(new Rect(x, y, colR, 34), (cur ? "●  " : "    ") + Arm2Scheme.Names[i], cur ? chipOn : chip) && !cur) Arm2Scheme.Select(i);
+            }
+            GUI.Label(new Rect(x, y, colR, 82), Arm2Scheme.About[Arm2Scheme.Current], about); y += 90f;
+            if (tuning)
+            {
+                GUI.Label(new Rect(x, y, colR, 26), "Ощущение", about); y += 28f;
+                for (int i = 0; i < Arm2Tuning.Variants.Length; i++, y += 38f)
+                {
+                    bool cur = i == tuning.Current;
+                    if (GUI.Button(new Rect(x, y, colR, 34), (cur ? "●  " : "    ") + Arm2Tuning.Variants[i].name, cur ? chipOn : chip) && !cur) tuning.Apply(i);
+                }
+            }
+            GUI.enabled = true; GUI.matrix = oldM;
         }
     }
 }

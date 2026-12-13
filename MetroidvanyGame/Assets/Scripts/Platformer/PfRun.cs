@@ -89,10 +89,9 @@ namespace Fortress.Platformer
             coins.Clear(); visited.Clear(); Coins = 0; Last = null; Returns = 0; Hits = 0; Burns = 0; Catches = 0; Bounces = 0; hasStart = false; toast = null; RunTime = 0f; Started = false;
         }
 
-        float sceneStart; bool escDone;
         void Start()
         {
-            sceneStart = Time.unscaledTime; PfHints.Reset();
+            PfHints.Reset();
             CaptureStart();
         }
 
@@ -130,13 +129,11 @@ namespace Fortress.Platformer
             if (coinsHud) { if (Coins != coinsShown || CoinsTotal != coinsTotalShown) { coinsShown = Coins; coinsTotalShown = CoinsTotal; coinsText = $"Монеты {Coins} / {CoinsTotal}"; } GUI.Label(new Rect(Screen.width - 330, 12, 320, 34), coinsText, style); }
             int tenths = Mathf.FloorToInt(RunTime * 10f); if (tenths != timeShown || timeText == null) { timeShown = tenths; timeText = "Время " + Clock(RunTime); }
             GUI.Label(new Rect(Screen.width - 330, coinsHud ? 44 : 12, 320, 34), timeText, style);
-            // подсказки по контексту (макет 2026-12-12): R — только когда есть сохранение на флажке; Esc — только первые секунды после старта и до первой паузы
-            if (Time.timeScale <= 0f) escDone = true;
-            float since = Time.unscaledTime - sceneStart;
+            // подсказки по контексту (макет 2026-12-12): R — только когда есть сохранение на флажке; Esc — всегда слева внизу (автор 2026-12-13: «пауза всегда слева и не пропадает»), прячется только в самой паузе
             float u = PfHints.U;
             float aR = PfHints.Alpha(1, Last != null && !Arm2Hero.Manual);
             PfHints.Row(Screen.width - 330, false, 84f * u, aR, "к отметке", new PfHints.Item { key = "R" });
-            float aEsc = PfHints.Alpha(2, !escDone && since > 1.5f && since < 9.5f && !Arm2Hero.Manual, 0.6f);
+            float aEsc = PfHints.Alpha(2, !Arm2Hero.Manual);
             PfHints.Row(32f * u, false, Screen.height - 76f * u, aEsc, "пауза", new PfHints.Item { key = "Esc" });
             if (toast != null)
             {
