@@ -17617,8 +17617,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a137d1541d3bb82478d16b1649592020, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fortress.Platformer.PfDemoEnd
-  youtubeUrl: 
-  dtfUrl: 
+  youtubeUrl: https://youtube.com/channel/UCXr_XP3XjXPivN57cRkzfbQ
+  dtfUrl: https://dtf.ru/id293242
   settle: 2
   fade: 1.6
   textDelay: 0.8
