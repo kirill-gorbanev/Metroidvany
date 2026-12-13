@@ -70,9 +70,9 @@ namespace Fortress.Sound
                     var s = SurfaceKind.Of(col); LastSurface = s;
                     float vol = hitGain * (0.2f + 0.8f * k) * m; LastHitVol = vol;
                     float pitch = Mathf.Lerp(1.15f, 0.8f, k);                      // сильнее — ниже и тяжелее
-                    pool.Play(hitBody[Random.Range(0, hitBody.Length)], vol * 0.9f, pitch * Random.Range(0.95f, 1.05f));
+                    pool.Play(hitBody[Random.Range(0, hitBody.Length)], vol * 0.9f, pitch * Random.Range(0.95f, 1.05f), 0f, SoundPool.PrioHigh);
                     var bank = hit[(int)s];
-                    pool.Play(bank[Random.Range(0, bank.Length)], vol * 0.8f, pitch * Random.Range(0.95f, 1.05f));
+                    pool.Play(bank[Random.Range(0, bank.Length)], vol * 0.8f, pitch * Random.Range(0.95f, 1.05f), 0f, SoundPool.PrioHigh);
                     Hits++;
                 }
             }
@@ -93,7 +93,7 @@ namespace Fortress.Sound
                         if (bank.Length > 0)
                         {
                             LastDragVol = dragGain * (0.25f + 0.75f * k) * m;
-                            pool.Play(bank[Random.Range(0, bank.Length)], LastDragVol, Mathf.Lerp(0.9f, 1.15f, k) * Random.Range(0.96f, 1.04f));
+                            pool.Play(bank[Random.Range(0, bank.Length)], LastDragVol, Mathf.Lerp(0.9f, 1.15f, k) * Random.Range(0.96f, 1.04f), 0f, SoundPool.PrioLow);
                             Drags++;
                         }
                     }

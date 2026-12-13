@@ -75,7 +75,7 @@ namespace Fortress.Sound
             AudioLowPassFilter unused;
             aBed = Loop("подложка горы", "mountain_bed", 1f, 1f, out unused);
             Destroy(unused);                                                     // подложке фильтр не нужен
-            Pool = new SoundPool(transform, 24, null);
+            Pool = new SoundPool(transform, 12, null);
             gameObject.AddComponent<HeroSound>();
             gameObject.AddComponent<BodySound>();
             gameObject.AddComponent<MechSound>();
@@ -122,7 +122,8 @@ namespace Fortress.Sound
             float tBed = Mathf.Lerp(bedLow, bedHigh, h);
 
             vWind = Follow(vWind, tWind, dt, smooth); vWhoosh = Follow(vWhoosh, tWhoosh, dt, smooth); vBed = Follow(vBed, tBed, dt, smooth);
-            float m = AmbienceVol;
+            SoundPool.Tick(dt);
+            float m = AmbienceVol * SoundPool.Duck;
             aWind.volume = VolWind = vWind * m; aWhoosh.volume = VolWhoosh = vWhoosh * m; aBed.volume = VolBed = vBed * m;
 
             float cut = Mathf.Lerp(cutoffLowHigh.x, cutoffLowHigh.y, h);

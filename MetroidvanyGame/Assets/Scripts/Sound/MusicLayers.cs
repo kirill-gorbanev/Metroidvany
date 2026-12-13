@@ -10,7 +10,7 @@ namespace Fortress.Sound
     /// по плавным кривым — стыков нет. Дорожки разные, не стемы одной вещи: сведение — только громкостью.</summary>
     public sealed class MusicLayers : MonoBehaviour
     {
-        [Range(0f, 1f)] public float farGain = 0.40f, midGain = 0.30f, nearGain = 0.38f;
+        [Range(0f, 1f)] public float farGain = 0.70f, midGain = 0.36f, nearGain = 0.34f;
         public Vector2 farCross = new Vector2(0.35f, 0.75f);          // высоты (доли), между которыми дальний слой переходит с низкого на высокий
         public Vector2 midTau = new Vector2(3f, 15f);                 // рост / спад, с
         public Vector2 nearTau = new Vector2(1.5f, 10f);
@@ -82,8 +82,8 @@ namespace Fortress.Sound
             // дальний: плавный переход низ → верх по высоте (равная мощность)
             float x = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(farCross.x, farCross.y, h));
             float tFar0 = Mathf.Cos(x * Mathf.PI * 0.5f), tFar1 = Mathf.Sin(x * Mathf.PI * 0.5f);
-            float baseFar = farGain * (0.6f + 0.4f * h);
-            float mv = MountainSound.MusicVol * duck;
+            float baseFar = farGain * (0.8f + 0.2f * h);                          // пол у подножия: музыка слышна с первой секунды
+            float mv = MountainSound.MusicVol * duck * SoundPool.Duck;               // под одиночные звуки музыка отступает
             float dFar = (1f - 0.7f * danger);                                  // в напряжении дальний отходит, ближний выходит
             vFar0 = Follow(vFar0, baseFar * tFar0 * dFar, dt, new Vector2(1.5f, 2.5f));
             vFar1 = Follow(vFar1, baseFar * tFar1 * dFar, dt, new Vector2(1.5f, 2.5f));

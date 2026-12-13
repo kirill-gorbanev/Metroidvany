@@ -54,22 +54,22 @@ namespace Fortress.Sound
                 }
                 if (cl.Seated != seated) { seated = cl.Seated; if (seated) { pool.PlayAt(thud, p, hookGain * 0.7f * m, 1.1f); pool.PlayAt(clink, p, hookGain * 0.5f * m, 0.7f); Events++; } }
                 // натяжение: пока подтягивается — скрип каната зёрнами
-                if (hooked && !seated && now > creakNext && creak) { creakNext = now + creak.length * 0.9f + Random.Range(0f, 1.5f); pool.PlayAt(creak, p, 0.35f * m, Random.Range(0.9f, 1.2f)); }
+                if (hooked && !seated && now > creakNext && creak) { creakNext = now + creak.length * 0.9f + Random.Range(0f, 1.5f); pool.PlayAt(creak, p, 0.35f * m, Random.Range(0.9f, 1.2f), SoundPool.PrioLow); }
                 if (cl.Breaks != breaks)
                 {
                     breaks = cl.Breaks; float k = Mathf.Clamp01(cl.LastBreakForce / 3500f); Events++;
-                    pool.PlayAt(snap, p, hookGain * (0.5f + 0.5f * k) * m, Random.Range(0.9f, 1.1f));
+                    pool.PlayAt(snap, p, hookGain * (0.5f + 0.5f * k) * m, Random.Range(0.9f, 1.1f), SoundPool.PrioHigh);
                 }
                 if (cl.Alive != alive)
                 {
                     alive = cl.Alive;
-                    if (!alive) { breathSrc.Stop(); pool.PlayAt(thud, p, hookGain * m, 0.75f); pool.PlayAt(breath, p, breathGain * m, 0.6f); Events++; }
+                    if (!alive) { breathSrc.Stop(); pool.PlayAt(thud, p, hookGain * m, 0.75f, SoundPool.PrioHigh); pool.PlayAt(breath, p, breathGain * m, 0.6f, SoundPool.PrioHigh); Events++; }
                 }
                 // дыхание, пока жив: реже в покое, чаще на спине у робота
                 breathSrc.transform.position = p;
                 if (alive && !breathSrc.isPlaying && now > breathNext && breath)
                 {
-                    breathSrc.volume = breathGain * m; breathSrc.pitch = Random.Range(0.92f, 1.04f) * (hooked ? 1.08f : 1f); breathSrc.Play();
+                    breathSrc.volume = Mathf.Min(1f, breathGain * m * SoundTrim.Of(breath)); breathSrc.pitch = Random.Range(0.92f, 1.04f) * (hooked ? 1.08f : 1f); breathSrc.Play();
                     breathNext = now + breath.length + (hooked ? breathGapHooked : Random.Range(breathGap.x, breathGap.y));
                 }
             }
@@ -81,7 +81,7 @@ namespace Fortress.Sound
             {
                 robotBreaks = PfRobotBreak.Breaks; Events++;
                 float k = Mathf.Clamp01(PfRobotBreak.LastImpactSpeed / 9f);
-                pool.Play(crash, breakGain * m, 0.8f); pool.Play(spark, breakGain * 0.8f * m, 0.9f); pool.Play(snap, breakGain * 0.5f * m * (0.5f + k), 0.6f);
+                pool.Play(crash, breakGain * m, 0.8f, 0f, SoundPool.PrioHigh); pool.Play(spark, breakGain * 0.8f * m, 0.9f, 0f, SoundPool.PrioHigh); pool.Play(snap, breakGain * 0.5f * m * (0.5f + k), 0.6f, 0f, SoundPool.PrioHigh);
             }
             // медпункт: деньги — три монеты подряд
             if (PfBodyShop.Deliveries != deliveries) { deliveries = PfBodyShop.Deliveries; coinsLeft = 3; coinNext = now + 0.5f; Events++; }

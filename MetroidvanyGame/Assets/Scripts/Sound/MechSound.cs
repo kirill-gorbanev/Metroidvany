@@ -75,10 +75,19 @@ namespace Fortress.Sound
             }
         }
 
+        /// <summary>Одиночные события механизмов — только ближе eventRange от камеры (дальше слышна лишь петля).</summary>
+        public float eventRange = 25f;
+        SoundPool poolRef;
+        void At(AudioClip c, Vector3 p, float v, float pitch, int prio)
+        {
+            if (cam && (p - cam.position).sqrMagnitude > eventRange * eventRange) return;
+            poolRef.PlayAt(c, p, v, pitch, prio);
+        }
+
         void Update()
         {
             var ms = MountainSound.Live; if (ms == null || loopClip == null) return;
-            var pool = ms.Pool;
+            var pool = ms.Pool; poolRef = pool;
             if (!cam) { var c = Camera.main; if (c) cam = c.transform; }
             if ((rescanIn -= Time.unscaledDeltaTime) <= 0f) { rescanIn = 3f; Scan(); }
             float m = Time.timeScale > 0f ? MountainSound.SfxVol : 0f;
@@ -94,15 +103,15 @@ namespace Fortress.Sound
                 L.loop.volume = liftLoopGain * k * m; L.loop.pitch = Mathf.Lerp(0.8f, 1.05f, k);
                 bool mv = k > 0.05f;
                 if (mv && !L.loop.isPlaying) L.loop.Play(); else if (!mv && k < 0.01f && L.loop.isPlaying) L.loop.Pause();
-                if (mv && !L.moving) { pool.PlayAt(Pick(winch), l.transform.position, eventGain * 0.8f * m, Random.Range(0.95f, 1.05f)); Events++; }
-                if (!mv && L.moving) { pool.PlayAt(clank, l.transform.position, eventGain * m, Random.Range(0.9f, 1.0f)); Events++; }
+                if (mv && !L.moving) { At(Pick(winch), l.transform.position, eventGain * 0.8f * m, Random.Range(0.95f, 1.05f), SoundPool.PrioMid); Events++; }
+                if (!mv && L.moving) { At(clank, l.transform.position, eventGain * m, Random.Range(0.9f, 1.0f), SoundPool.PrioMid); Events++; }
                 L.moving = mv;
                 if (l.Switches != L.sw)
                 {
                     L.sw = l.Switches;
                     bool byHand = hero && hero.state.gripped && l.handle && l.handle.bounds.SqrDistance(hero.state.gripPoint) < 0.01f;
                     Vector3 p = l.handle ? l.handle.bounds.center : l.transform.position;
-                    if (byHand) { pool.PlayAt(Pick(click), p, eventGain * m); pool.PlayAt(Pick(clunk), p, eventGain * 0.8f * m, 0.8f); }
+                    if (byHand) { At(Pick(click), p, eventGain * m, 1f, SoundPool.PrioMid); At(Pick(clunk), p, eventGain * 0.8f * m, 0.8f, SoundPool.PrioMid); }
                     else if (radioClip)                                                  // радио робота: короткий всплеск помех и щелчок
                     {
                         radio.time = Random.Range(0f, radioClip.length - 1f); radio.volume = radioGain * m; radio.pitch = Random.Range(0.95f, 1.1f);
@@ -117,9 +126,9 @@ namespace Fortress.Sound
             {
                 var V = levers[i]; var l = V.l; if (!l) continue;
                 float a = l.Angle;
-                if (a > V.tick + 6f) { V.tick = a; pool.PlayAt(Pick(click), l.transform.position, eventGain * 0.7f * m, Random.Range(0.9f, 1.1f)); Events++; }
+                if (a > V.tick + 6f) { V.tick = a; At(Pick(click), l.transform.position, eventGain * 0.7f * m, Random.Range(0.9f, 1.1f), SoundPool.PrioMid); Events++; }
                 else if (a < V.tick - 6f) V.tick = a;
-                if (l.Opened && !V.opened) { pool.PlayAt(Pick(clunk), l.transform.position, eventGain * m, 0.8f); pool.PlayAt(clank, l.transform.position, eventGain * 0.7f * m); Events++; }
+                if (l.Opened && !V.opened) { At(Pick(clunk), l.transform.position, eventGain * m, 0.8f, SoundPool.PrioMid); At(clank, l.transform.position, eventGain * 0.7f * m, 1f, SoundPool.PrioMid); Events++; }
                 V.opened = l.Opened;
             }
 
@@ -128,8 +137,8 @@ namespace Fortress.Sound
                 var G = gates[i]; var g = G.g; if (!g) continue;
                 float a = g.Angle; float rate = Mathf.Abs(a - G.last) / Mathf.Max(Time.unscaledDeltaTime, 1e-3f); G.last = a;
                 bool mv = rate > 5f;
-                if (mv && !G.moving) { pool.PlayAt(creak, g.transform.position, eventGain * m, Random.Range(0.8f, 1.0f)); Events++; }
-                if (!mv && G.moving) { pool.PlayAt(Pick(clunk), g.transform.position, eventGain * 0.8f * m, 1.1f); Events++; }
+                if (mv && !G.moving) { At(creak, g.transform.position, eventGain * m, Random.Range(0.8f, 1.0f), SoundPool.PrioMid); Events++; }
+                if (!mv && G.moving) { At(Pick(clunk), g.transform.position, eventGain * 0.8f * m, 1.1f, SoundPool.PrioMid); Events++; }
                 G.moving = mv;
             }
 
@@ -144,8 +153,8 @@ namespace Fortress.Sound
                 if (near && mv != M.moving && now - M.eventAt > 4f)
                 {
                     M.eventAt = now; Events++;
-                    if (mv) pool.PlayAt(rattle, mo.transform.position, eventGain * 0.6f * m, 0.8f);
-                    else pool.PlayAt(Pick(clunk), mo.transform.position, eventGain * 0.6f * m, 0.9f);
+                    if (mv) At(rattle, mo.transform.position, eventGain * 0.6f * m, 0.8f, 1);
+                    else At(Pick(clunk), mo.transform.position, eventGain * 0.6f * m, 0.9f, 1);
                 }
                 M.moving = mv;
             }

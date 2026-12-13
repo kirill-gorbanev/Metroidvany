@@ -23,7 +23,7 @@ namespace Fortress.Sound
         AudioClip[] servoClips; bool servoArmed = true; float servoLast = -9f;
         Arm2Hero hero;
         Vector3 prevHand; bool havePrev, wasGripped;
-        float speed, peak, level;
+        float speed, peak, level, gripLast = -9f;
         public float Level => level;
         /// <summary>Счётчики для проверки в Play: хватов и отпусканий, максимум уровня серво, последний материал.</summary>
         public int Grips, Releases, Servos; public float MaxLevel, LastVol; public Surface LastSurface;
@@ -73,7 +73,7 @@ namespace Fortress.Sound
             {
                 servoArmed = false; servoLast = Time.unscaledTime; Servos++;
                 LastVol = servoGain * Mathf.Clamp01(0.4f + level) * m;
-                MountainSound.Live.Pool.Play(servoClips[Random.Range(0, servoClips.Length)], LastVol, Mathf.Lerp(servoPitch.x, servoPitch.y, level) * Random.Range(0.96f, 1.04f));
+                MountainSound.Live.Pool.Play(servoClips[Random.Range(0, servoClips.Length)], LastVol, Mathf.Lerp(servoPitch.x, servoPitch.y, level) * Random.Range(0.96f, 1.04f), 0f, SoundPool.PrioLow);
             }
 
             bool g = hero.state.gripped;
@@ -90,8 +90,12 @@ namespace Fortress.Sound
                         var clip = bank[Random.Range(0, bank.Length)];
                         if (g) Grips++; else Releases++; LastSurface = SurfaceKind.Of(col);
                         float p = Mathf.Clamp01(peak / 1.0f);
-                        if (g) pool.Play(clip, gripGain * (0.3f + 0.7f * p) * m, Random.Range(0.92f, 1.08f));
-                        else pool.Play(clip, releaseGain * (0.5f + 0.5f * p) * m, Random.Range(1.2f, 1.35f));
+                        if (Time.unscaledTime - gripLast > 0.12f)
+                        {
+                            gripLast = Time.unscaledTime;
+                            if (g) pool.Play(clip, gripGain * (0.3f + 0.7f * p) * m, Random.Range(0.92f, 1.08f), 0f, SoundPool.PrioMid);
+                            else pool.Play(clip, releaseGain * (0.5f + 0.5f * p) * m, Random.Range(1.2f, 1.35f), 0f, SoundPool.PrioMid);
+                        }
                     }
                 }
                 wasGripped = g;
