@@ -59,6 +59,8 @@ namespace Fortress.Platformer
 
         void OnDisable() { if (Paused) Resume(); }
 
+        static readonly string[] DeviceNames = { "Слабое устройство", "Обычное" };
+        static readonly int[] DeviceValues = { (int)Fortress.Rendering.MountainDevicePreset.Device.Weak, (int)Fortress.Rendering.MountainDevicePreset.Device.Normal };
         GUIStyle title, info, button, buttonOn, head, about, chip, chipOn;
         Arm2Tuning tuning; Vector2 scroll;
         void OnGUI()
@@ -109,6 +111,17 @@ namespace Fortress.Platformer
                 {
                     bool cur = i == tuning.Current;
                     if (GUI.Button(new Rect(x, y, colR, 34), (cur ? "●  " : "    ") + Arm2Tuning.Variants[i].name, cur ? chipOn : chip) && !cur) tuning.Apply(i);
+                }
+            }
+            // ГРАФИКА (Гора 01): пресет устройства — сразу применяется и запоминается
+            var dev = Fortress.Rendering.MountainDevicePreset.Live;
+            if (dev)
+            {
+                y += 8f; GUI.Label(new Rect(x, y, colR, 26), "Графика", about); y += 28f;
+                for (int i = 0; i < DeviceNames.Length; i++, y += 38f)
+                {
+                    var d = (Fortress.Rendering.MountainDevicePreset.Device)DeviceValues[i]; bool cur = dev.device == d;
+                    if (GUI.Button(new Rect(x, y, colR, 34), (cur ? "●  " : "    ") + DeviceNames[i], cur ? chipOn : chip) && !cur) dev.Select(d);
                 }
             }
             GUI.enabled = true; GUI.matrix = oldM;

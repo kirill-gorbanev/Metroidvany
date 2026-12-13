@@ -44,6 +44,46 @@ namespace Fortress.Rendering
         HDAdditionalCameraData camHd; bool camCustomWas; FrameSettingsOverrideMask camMaskWas; FrameSettings camFsWas;
         Vector2Int screenWas; int mipWas;
 
+        /// <summary>Пресет в сцене (для пункта «Графика» в паузе).</summary>
+        public static MountainDevicePreset Live { get; private set; }
+        const string PrefKey = "Mountain01.Device";
+
+        // в сборке выбор игрока из PlayerPrefs, по умолчанию «Слабое устройство» (демо на itch.io: железо неизвестно);
+        // в редакторе — как выставлено в сцене. Аргумент «-device Normal|Weak» — для замеров сборки.
+        void Awake()
+        {
+            Live = this;
+            if (Application.isEditor) return;
+            device = (Device)Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, (int)Device.Weak), 0, 1);
+            var a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i + 1 < a.Length; i++) if (a[i] == "-device" && System.Enum.TryParse(a[i + 1], out Device d)) device = d;
+            if (System.Array.IndexOf(a, "-perfLog") >= 0) StartCoroutine(PerfLog(System.Array.IndexOf(a, "-perfQuit") >= 0));
+        }
+
+        /// <summary>Выбор игрока: применяется в следующем кадре и запоминается.</summary>
+        public void Select(Device d) { device = d; PlayerPrefs.SetInt(PrefKey, (int)d); PlayerPrefs.Save(); }
+
+        // Замер сборки (только с «-perfLog»): первый кадр, затем по 600 кадров в текущем пресете и в другом, без vsync; строки «[Perf]» в Player.log.
+        System.Collections.IEnumerator PerfLog(bool quit)
+        {
+            yield return null;
+            Debug.Log($"[Perf] первый кадр через {Time.realtimeSinceStartup:F1} с после запуска, экран {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceType}, {SystemInfo.graphicsDeviceName}");
+            QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
+            yield return new WaitForSecondsRealtime(8f);
+            var first = device;
+            foreach (var d in new[] { first, first == Device.Weak ? Device.Normal : Device.Weak })
+            {
+                device = d;
+                yield return new WaitForSecondsRealtime(4f);
+                var ms = new List<float>(600);
+                while (ms.Count < 600) { yield return null; ms.Add(Time.unscaledDeltaTime * 1000f); }
+                ms.Sort(); float sum = 0f; foreach (var m in ms) sum += m;
+                Debug.Log($"[Perf] {d}: кадр средний {sum / ms.Count:F2} мс ({1000f * ms.Count / sum:F0} к/с), медиана {ms[300]:F2}, p95 {ms[570]:F2}, макс {ms[599]:F2}; экран {Screen.width}x{Screen.height}");
+            }
+            device = first;
+            if (quit) { yield return new WaitForSecondsRealtime(1f); Application.Quit(); }
+        }
+
         void OnDisable() { if (applied == Device.Weak) Restore(); }
 
         void LateUpdate()
