@@ -71,7 +71,18 @@ namespace Fortress.Platformer
             // «несли» — до 0.3 с назад: при самом ударе сочленение рвётся и тело уже не на спине в следующем шаге
             if (hit > 0f && Time.time - carriedAt <= 0.3f) { LastImpactSpeed = hit; Die(); Debug.Log($"[Падение] альпинист погиб: удар вниз {hit:F1} м/с, герой в {hb.position:F1}"); }
         }
-        void Die() { Alive = false; tornUntil = -1f; }
+        /// <summary>Гибель видна в мире, не баннером (автор 13.12): тело бледнеет и сереет — живой тёплый, мёртвый холодный и мутный.</summary>
+        void Die()
+        {
+            Alive = false; tornUntil = -1f;
+            var mpb = new MaterialPropertyBlock();
+            foreach (var r in GetComponentsInChildren<Renderer>())
+            {
+                if (r is ParticleSystemRenderer || r is LineRenderer) continue;
+                r.GetPropertyBlock(mpb); foreach (var m in r.sharedMaterials) { if (!m) continue; var c = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white; mpb.SetColor("_BaseColor", Color.Lerp(c, new Color(0.45f, 0.5f, 0.6f), 0.6f) * 0.75f); break; }
+                r.SetPropertyBlock(mpb);
+            }
+        }
         public int Breaks { get; private set; }
         /// <summary>Сила последнего срыва, Н, и сколько секунд он к тому моменту сидел на спине.</summary>
         public float LastBreakForce { get; private set; }
