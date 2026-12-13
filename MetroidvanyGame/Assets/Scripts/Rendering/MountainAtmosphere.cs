@@ -36,7 +36,7 @@ namespace Fortress.Rendering
         [Tooltip("9. Иней на камере: нарастает от краёв кадра с высотой и ветром — холод виден без шкал; центр с роботом и рукой всегда чистый. Низко — без искажения, Средне — лёгкое, Высоко — заметное искажение сквозь лёд")]
         public Level frost = Level.Off;
         [Tooltip("Иней: доля у подножия и у вершины (0–1), прибавка от сильного ветра")]
-        public Vector3 frostAmount = new Vector3(0.15f, 0.32f, 0.12f);
+        public Vector3 frostAmount = new Vector3(0.06f, 0.42f, 0.06f);
         [Tooltip("Пояс облаков, м над нулём сцены (низ, верх)")]
         public Vector2 cloudBand = new Vector2(36f, 56f);
 
@@ -685,7 +685,8 @@ namespace Fortress.Rendering
             if (FrostHeightOverride.HasValue) at.y = FrostHeightOverride.Value;
             float h = Mathf.Clamp01(Mathf.InverseLerp(lightHeights.x, lightHeights.y, at.y));
             float w = Mathf.Clamp01((Wind.magnitude - 2f) / 8f) * (0.7f + 0.6f * Gust);
-            float target = Mathf.Clamp01(Mathf.Lerp(frostAmount.x, frostAmount.y, h) + frostAmount.z * w);
+            // главное — высота (видео 13.12: на середине горы «тепло», а у старта на ветру инея было больше); ветер прибавляет, и тем сильнее, чем выше
+            float target = Mathf.Clamp01(Mathf.Lerp(frostAmount.x, frostAmount.y, h) + frostAmount.z * w * (0.3f + 0.7f * h));
             // иней нарастает медленно (~4 с), тает чуть быстрее (~2.5 с); при скачке камеры (возврат к флажку) — сразу
             bool jump = (at - frostCamPrev).sqrMagnitude > 100f; frostCamPrev = at;
             if (frostT < 0f || jump) frostT = target;
