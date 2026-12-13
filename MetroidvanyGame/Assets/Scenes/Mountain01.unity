@@ -7663,6 +7663,9 @@ MonoBehaviour:
   cloudsBelow: 3
   frost: 3
   frostAmount: {x: 0.06, y: 0.42, z: 0.06}
+  borderMist: 3
+  borderMistInset: {x: 10, y: 28}
+  borderMistFadeHeights: {x: 35, y: 70}
   cloudBand: {x: 36, y: 56}
   lightHeights: {x: 0, y: 100}
   windFrom: 300

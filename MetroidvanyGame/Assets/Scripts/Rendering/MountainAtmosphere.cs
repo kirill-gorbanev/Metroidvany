@@ -37,6 +37,12 @@ namespace Fortress.Rendering
         public Level frost = Level.Off;
         [Tooltip("Иней: доля у подножия и у вершины (0–1), прибавка от сильного ветра")]
         public Vector3 frostAmount = new Vector3(0.06f, 0.42f, 0.06f);
+        [Tooltip("10. Мгла на границах: стена тумана по краю мира, куда маршрут не ведёт, — вместо видимой пустоты и обреза земли. Низко 60 клубов, Средне 110, Высоко 160")]
+        public Level borderMist = Level.Off;
+        [Tooltip("Мгла на границах: отступ внутрь от края мира (м), высота стены над землёй (м)")]
+        public Vector2 borderMistInset = new Vector2(10f, 28f);
+        [Tooltip("Мгла на границах: высота камеры, где начинает таять и где пропадает совсем (м)")]
+        public Vector2 borderMistFadeHeights = new Vector2(35f, 70f);
         [Tooltip("Пояс облаков, м над нулём сцены (низ, верх)")]
         public Vector2 cloudBand = new Vector2(36f, 56f);
 
@@ -84,7 +90,7 @@ namespace Fortress.Rendering
         [SerializeField, HideInInspector] SunBase sunBase;
 
         Volume vol; VolumeProfile prof;
-        ParticleSystem flakes, drift, puffs;
+        ParticleSystem flakes, drift, puffs, mist;
         bool dirty = true;
         // свет по высоте: значения слоёв 1–3 до сдвига по высоте и сглаженная высота камеры (0 — подножие, 1 — вершина)
         float hlSunIntensity, hlSunTemp, hlFogPath, hlExposure, hlContrast, hlSaturation; Color hlFogColor; float hlT = -1f; Vector3 hlCamPrev;
@@ -107,7 +113,7 @@ namespace Fortress.Rendering
         {
             RestoreSun();
             Kill(ref vol); if (prof) { DestroyImmediate(prof); prof = null; }
-            KillPs(ref flakes); KillPs(ref drift); Kill(ref heroLamp); KillPs(ref puffs); KillFrost();
+            KillPs(ref flakes); KillPs(ref drift); Kill(ref heroLamp); KillPs(ref puffs); KillPs(ref mist); KillFrost();
             Wind = Vector3.zero; Gust = 0f; Shader.SetGlobalVector(WindId, Vector4.zero);
         }
 
@@ -129,6 +135,7 @@ namespace Fortress.Rendering
             UpdateHeightLight(cam);
             UpdateHeroLight(cam);
             UpdateClouds();
+            UpdateMist(cam);
             UpdateFrost(cam);
         }
 
@@ -146,7 +153,7 @@ namespace Fortress.Rendering
             ApplyPost();
             ApplyHeightLight();
             if (Application.isPlaying) ApplyHeroLight();
-            if (Application.isPlaying) { ApplySnow(); ApplyDrift(); ApplyClouds(); ApplyFrost(); }
+            if (Application.isPlaying) { ApplySnow(); ApplyDrift(); ApplyClouds(); ApplyMist(); ApplyFrost(); }
         }
 
         void EnsureVolume()
@@ -640,6 +647,77 @@ namespace Fortress.Rendering
                 int c = puffs.GetParticles(arr);
                 for (int i = 0; i < c; i++) arr[i].remainingLifetime = arr[i].startLifetime * Random.Range(0.2f, 0.8f);
                 puffs.SetParticles(arr, c);
+            }
+        }
+
+        // ------------------------------------------------------------------ 10. мгла на границах
+
+        int MistCount => borderMist == Level.Low ? 60 : borderMist == Level.Medium ? 110 : 160;
+
+        void ApplyMist()
+        {
+            if (borderMist == Level.Off || !cloudPuffMaterial || !Terrain.activeTerrain) { KillPs(ref mist); return; }
+            bool fresh = !mist;
+            if (!mist) mist = NewPs("_border mist", cloudPuffMaterial);
+            var main = mist.main;
+            main.loop = true; main.playOnAwake = true; main.startSpeed = 0f;
+            main.maxParticles = MistCount;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            var em = mist.emission; em.enabled = false;
+            var sh = mist.shape; sh.enabled = false;
+            var col = mist.colorOverLifetime; col.enabled = true; col.color = new ParticleSystem.MinMaxGradient(Fade(0.2f, 0.8f));
+            var r = mist.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Billboard; r.sortMode = ParticleSystemSortMode.Distance;
+            r.maxParticleSize = 4f; r.flip = new Vector3(0.5f, 0f, 0f);
+            if (!mist.isPlaying) mist.Play();
+            if (fresh) EmitMist(MistCount, true);
+        }
+
+        MaterialPropertyBlock mistMpb; static readonly int FadeId = Shader.PropertyToID("_FadeHeights");
+
+        void UpdateMist(Camera cam)
+        {
+            if (!mist) return;
+            // мгла — для низа: с высоты стена закрывала бы вид с вершины (автору он нравится) — тает к середине горы
+            // (в шейдере, по высоте той камеры, что рисует кадр)
+            mistMpb ??= new MaterialPropertyBlock();
+            mistMpb.SetVector(FadeId, borderMistFadeHeights); mist.GetComponent<ParticleSystemRenderer>().SetPropertyBlock(mistMpb);
+            int need = MistCount - mist.particleCount;
+            if (need > 0) EmitMist(Mathf.Min(need, 3), false);
+        }
+
+        void EmitMist(int n, bool prewarm)
+        {
+            var t = Terrain.activeTerrain; var td = t.terrainData; Vector3 tp = t.transform.position, sz = td.size;
+            float per = 2f * (sz.x + sz.z);
+            var ep = new ParticleSystem.EmitParams();
+            for (int i = 0; i < n; i++)
+            {
+                // точка на периметре мира, чуть внутрь и наружу от края;
+                float d = Random.value * per; Vector3 p; Vector3 inward;
+                if (d < sz.x) { p = new Vector3(tp.x + d, 0f, tp.z); inward = Vector3.forward; }
+                else if ((d -= sz.x) < sz.z) { p = new Vector3(tp.x + sz.x, 0f, tp.z + d); inward = Vector3.left; }
+                else if ((d -= sz.z) < sz.x) { p = new Vector3(tp.x + sz.x - d, 0f, tp.z + sz.z); inward = Vector3.back; }
+                else { d -= sz.x; p = new Vector3(tp.x, 0f, tp.z + sz.z - d); inward = Vector3.right; }
+                p += inward * Random.Range(-borderMistInset.x * 0.6f, borderMistInset.x);
+                float ground = t.SampleHeight(new Vector3(Mathf.Clamp(p.x, tp.x, tp.x + sz.x), 0f, Mathf.Clamp(p.z, tp.z, tp.z + sz.z))) + tp.y;
+                p.y = ground + Random.Range(2f, borderMistInset.y);
+                ep.position = p;
+                ep.velocity = Wind * 0.15f + inward * Random.Range(-0.08f, 0.08f);
+                ep.startSize = Random.Range(22f, 44f);
+                ep.startLifetime = Random.Range(50f, 110f);
+                ep.rotation = Random.Range(-12f, 12f);
+                float g = Random.Range(0.92f, 1.02f);
+                ep.startColor = new Color(g, g, g, Random.Range(0.55f, 0.8f));
+                mist.Emit(ep, 1);
+            }
+            if (prewarm)
+            {
+                var arr = new ParticleSystem.Particle[mist.particleCount];
+                int c = mist.GetParticles(arr);
+                for (int i = 0; i < c; i++) arr[i].remainingLifetime = arr[i].startLifetime * Random.Range(0.2f, 0.8f);
+                mist.SetParticles(arr, c);
             }
         }
 

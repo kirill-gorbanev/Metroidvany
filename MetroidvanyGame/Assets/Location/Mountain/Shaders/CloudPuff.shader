@@ -10,6 +10,7 @@ Shader "Fortress/CloudPuff"
         _Shade ("Shade bottom (screen)", Color) = (0.50, 0.58, 0.72, 1)
         _NearFade ("Near fade start/end (m)", Vector) = (2, 10, 0, 0)
         _SoftDepth ("Soft edge at scene (m)", Float) = 4
+        _FadeHeights ("Fade by camera height: start, end (m; end <= start — off)", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -38,6 +39,7 @@ Shader "Fortress/CloudPuff"
                 float4 _Lit, _Shade;
                 float4 _NearFade;
                 float _SoftDepth;
+                float4 _FadeHeights;
             CBUFFER_END
 
             struct A { float3 pos : POSITION; float4 col : COLOR; float2 uv : TEXCOORD0; };
@@ -60,6 +62,7 @@ Shader "Fortress/CloudPuff"
             {
                 float4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
                 float a = t.a * i.col.a;
+                if (_FadeHeights.y > _FadeHeights.x) a *= 1 - smoothstep(_FadeHeights.x, _FadeHeights.y, _WorldSpaceCameraPos.y);
                 // мягкий край там, где клуб входит в склон
                 float scene = LinearEyeDepth(LoadCameraDepth(uint2(i.pos.xy)), _ZBufferParams);
                 a *= saturate((scene - i.eye) / max(_SoftDepth, 1e-3));
