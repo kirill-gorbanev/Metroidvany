@@ -93,12 +93,20 @@ namespace Fortress.Platformer
         void Start()
         {
             sceneStart = Time.unscaledTime; PfHints.Reset();
+            CaptureStart();
+        }
+
+        /// <summary>Точка старта для «назад к старту» (поломка робота до первого флажка). Герой может появиться позже Start() — тогда берётся в первом Update; без этого возврат молча не работал.</summary>
+        static void CaptureStart()
+        {
+            if (hasStart) return;
             var h = Arm2Hero.Live;
             if (h && h.body) { startPos = h.body.Rb.position - Vector3.up * (Arm2Body.Height * 0.5f); startYaw = h.body.Rb.rotation.eulerAngles.y; hasStart = true; }
         }
 
         void Update()
         {
+            CaptureStart();
             if (Arm2Hero.Manual && !PfGuard.Carrying) return;    // бот ведёт героя сам (и пауза — тоже через Manual); страж несёт — время идёт
             var ms = Mouse.current;
             if (!Started && ms != null && ms.leftButton.wasPressedThisFrame) Started = true;
