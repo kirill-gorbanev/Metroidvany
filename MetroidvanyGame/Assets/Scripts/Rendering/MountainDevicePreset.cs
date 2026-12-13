@@ -60,13 +60,14 @@ namespace Fortress.Rendering
             atmo = GetComponent<MountainAtmosphere>(); if (!atmo) atmo = FindAnyObjectByType<MountainAtmosphere>();
             if (atmo)
             {
-                atmoWas = new[] { atmo.lightSky, atmo.fogAir, atmo.post, atmo.snow, atmo.wind, atmo.heightLight, atmo.heroLight, atmo.cloudsBelow, atmo.frost };
+                atmoWas = new[] { atmo.lightSky, atmo.fogAir, atmo.post, atmo.snow, atmo.wind, atmo.heightLight, atmo.heroLight, atmo.cloudsBelow, atmo.frost, atmo.borderMist };
                 atmo.lightSky = Low(atmo.lightSky); atmo.fogAir = Low(atmo.fogAir); atmo.post = Low(atmo.post);
                 atmo.snow = Low(atmo.snow); atmo.wind = Low(atmo.wind);
                 atmo.heightLight = Low(atmo.heightLight);   // слой 6: на Низко — только температура и сила солнца (сессия атмосферы: цена в шуме)
-                atmo.heroLight = Low(atmo.heroLight);       // слой 7: свет робота 7 м без тени (High: тень 256, +0.25 мс CPU)
+                atmo.heroLight = Low(atmo.heroLight);       // слой 7: свет робота 7 м (без теней на всех уровнях)
                 atmo.cloudsBelow = Low(atmo.cloudsBelow);   // слой 8: 90 клубов вместо 260
                 atmo.frost = Low(atmo.frost);               // слой 9: иней без искажения (цена прохода та же, ≈0.05–0.1 мс; Off сэкономил бы её)
+                atmo.borderMist = Low(atmo.borderMist);     // слой 10: мгла на границах, 60 клубов вместо 160
                 atmo.Apply();
             }
             terrain = Terrain.activeTerrain;
@@ -107,7 +108,7 @@ namespace Fortress.Rendering
             if (atmo && atmoWas != null)
             {
                 atmo.lightSky = atmoWas[0]; atmo.fogAir = atmoWas[1]; atmo.post = atmoWas[2]; atmo.snow = atmoWas[3]; atmo.wind = atmoWas[4]; atmo.heightLight = atmoWas[5];
-                atmo.heroLight = atmoWas[6]; atmo.cloudsBelow = atmoWas[7]; atmo.frost = atmoWas[8];
+                atmo.heroLight = atmoWas[6]; atmo.cloudsBelow = atmoWas[7]; atmo.frost = atmoWas[8]; atmo.borderMist = atmoWas[9];
                 atmo.Apply();
             }
             if (terrain) terrain.heightmapPixelError = terrainWas;

@@ -5,4 +5,4 @@ p.device = (Fortress.Rendering.MountainDevicePreset.Device)System.Enum.Parse(typ
 int f = UnityEngine.Time.frameCount; await Wait.Until(() => UnityEngine.Time.frameCount >= f + 10);
 var a = UnityEngine.Object.FindAnyObjectByType<Fortress.Rendering.MountainAtmosphere>(); var t = UnityEngine.Terrain.activeTerrain;
 var hd = UnityEngine.Camera.main.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
-return $"пресет {p.device}: атмосфера {(int)a.lightSky}{(int)a.fogAir}{(int)a.post}{(int)a.snow}{(int)a.wind}{(int)a.heightLight}{(int)a.heroLight}{(int)a.cloudsBelow}{(int)a.frost}, pixelError {t.heightmapPixelError}, камера custom {hd.customRenderingSettings}";
+return $"пресет {p.device}: атмосфера {(int)a.lightSky}{(int)a.fogAir}{(int)a.post}{(int)a.snow}{(int)a.wind}{(int)a.heightLight}{(int)a.heroLight}{(int)a.cloudsBelow}{(int)a.frost}{(int)a.borderMist}, pixelError {t.heightmapPixelError}, камера custom {hd.customRenderingSettings}";
