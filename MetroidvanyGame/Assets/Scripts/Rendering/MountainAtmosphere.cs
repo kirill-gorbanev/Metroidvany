@@ -29,7 +29,7 @@ namespace Fortress.Rendering
         public Level wind = Level.Off;
         [Tooltip("6. Свет по высоте: у подножия мягче, теплее, дымка гуще; к вершине — холоднее и ярче, воздух прозрачнее, цвета насыщеннее. Низко — солнце, Средне — + дымка, Высоко — + цвет кадра")]
         public Level heightLight = Level.Off;
-        [Tooltip("7. Свет робота: свой фонарь над корпусом — подсвечивает ближний снег и камни, хват читается и в тени. Низко — без теней, Средне — дальше, Высоко — с мягкими тенями")]
+        [Tooltip("7. Свет робота: свой фонарь над корпусом — подсвечивает ближний снег и камни, хват читается и в тени. Низко 7 м, Средне 10 м, Высоко 12 м; без теней")]
         public Level heroLight = Level.Off;
         [Tooltip("8. Облака ниже вершины: пояс клубов вокруг горы — снизу висят над склоном, с вершины лежат морем, при подъёме проходишь сквозь дымку. Низко 70 клубов, Средне 140, Высоко 220")]
         public Level cloudsBelow = Level.Off;
@@ -407,11 +407,10 @@ namespace Fortress.Rendering
             heroLamp.range = heroLight == Level.Low ? 7f : heroLight == Level.Medium ? 10f : 12f;
             heroLamp.lightUnit = UnityEngine.Rendering.LightUnit.Candela;
             heroLamp.intensity = HeroLampCandela;
-            heroLamp.shadows = heroLight == Level.High ? LightShadows.Soft : LightShadows.None;
+            heroLamp.shadows = LightShadows.None;   // без теней на всех уровнях: тени от фонаря над корпусом ложились вторым кругом у робота и флажков (видео 13.12)
             if (heroLamp.TryGetComponent(out HDAdditionalLightData hd))
             {
                 heroLamp.shapeRadius = 0.15f;                                                // мягкий край бликов
-                if (heroLight == Level.High) { hd.SetShadowResolutionOverride(true); hd.SetShadowResolution(256); hd.shadowNearPlane = 0.3f; }
                 hd.affectsVolumetric = false;
             }
         }
