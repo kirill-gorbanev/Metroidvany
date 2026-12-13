@@ -11,9 +11,10 @@ namespace Fortress.Platformer
     {
         public static float U => Screen.height / 1080f;
 
-        // ПОЗИЦИИ слота внизу по центру (низ слота 130u от низа экрана, строка 48u, зазор 10u): F сверху, радио под ним
-        public static float SlotRadioY => Screen.height - 130f * U - 48f * U;
-        public static float SlotHookY => SlotRadioY - 58f * U;
+        // ПОЗИЦИИ (макет 2026-12-13, тосты сверху по центру, шаг 60u = строка 40u + зазор 20u — строки не касаются): 0 — сообщения (32u), 1 — крюк F, 2 — радио
+        public static float SlotMsgY => 32f * U;
+        public static float SlotHookY => 92f * U;
+        public static float SlotRadioY => 152f * U;
 
         struct Fade { public float a, shownAt; public bool was; }
         static readonly Dictionary<int, Fade> fades = new Dictionary<int, Fade>();
@@ -34,67 +35,76 @@ namespace Fortress.Platformer
         }
         public static void Reset() { fades.Clear(); }
 
-        static GUIStyle label, keyStyle, glyph;
+        static GUIStyle label, glyph;
         static int styleH = -1;
         static readonly Dictionary<string, float> widths = new Dictionary<string, float>();
+        static readonly Dictionary<string, Texture2D> keyTex = new Dictionary<string, Texture2D>();
         static readonly GUIContent tmp = new GUIContent();
 
         static void Styles()
         {
             if (label != null && styleH == Screen.height) return;
             styleH = Screen.height; widths.Clear(); float u = U;
-            label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(22f * u), alignment = TextAnchor.MiddleLeft, wordWrap = false, padding = new RectOffset(), margin = new RectOffset() };
-            keyStyle = new GUIStyle(label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(20f * u) };
-            glyph = new GUIStyle(keyStyle) { fontSize = Mathf.RoundToInt(22f * u) };
+            label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(19f * u), alignment = TextAnchor.MiddleLeft, wordWrap = false, padding = new RectOffset(), margin = new RectOffset() };
+            glyph = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(17f * u) };
         }
         static float W(GUIStyle s, string text)
         {
-            string k = (s == label ? "l:" : s == keyStyle ? "k:" : "g:") + text;
+            string k = (s == label ? "l:" : "g:") + text;
             if (!widths.TryGetValue(k, out float w)) { tmp.text = text; w = s.CalcSize(tmp).x; widths[k] = w; }
             return w;
+        }
+        /// <summary>Спрайт клавиши (Xelu, CC0, тёмный набор): Resources/Hints/Keys/{key}.png. Нет файла — null, рисуем текстом.</summary>
+        static Texture2D Key(string key)
+        {
+            if (!keyTex.TryGetValue(key, out var t)) { t = Resources.Load<Texture2D>("Hints/Keys/" + key); keyTex[key] = t; }
+            return t;
         }
 
         public struct Item { public string key, arrow; public Color arrowColor; public bool bob; }
 
-        /// <summary>Строка подсказки. x — левый край (если center — середина экрана), y — верх, a — прозрачность. Пункты: клавиша + стрелка; подпись — после них.</summary>
-        public static void Row(float x, bool center, float y, float a, string text, params Item[] items)
+        /// <summary>Строка подсказки — «шильдик»: графитовая пластина (матовая, фаска 1u), клавиша-спрайт, 1–2 слова. x — левый край (center — середина экрана, right — правый край), y — верх, a — прозрачность.
+        /// Выезжает сверху на 16u вместе с появлением (a: 0→1), уходит обратно вверх.</summary>
+        public static void Row(float x, bool center, float y, float a, string text, params Item[] items) => RowAt(x, center ? 1 : 0, y, a, text, items);
+        public static void RowAt(float x, int mode, float y, float a, string text, params Item[] items)
         {
             if (a <= 0.003f || Event.current.type != EventType.Repaint) return;
-            Styles(); float u = U, h = 48f * u, pad = 14f * u, gap = 8f * u, keyH = 34f * u;
-            float width = pad * 2f;
-            foreach (var it in items) { width += Mathf.Max(34f * u, W(keyStyle, it.key) + 16f * u) + (it.arrow != null ? gap * 0.5f + 22f * u : 0f) + gap; }
+            Styles(); float u = U, h = 40f * u, padL = 8f * u, padR = 14f * u, gap = 10f * u, ks = 32f * u;
+            y -= (1f - a) * (1f - a) * 16f * u;                       // выезд сверху вниз
+            float width = padL + padR;
+            foreach (var it in items) width += ks + (it.arrow != null ? 18f * u : 0f) + gap;
             float tw = string.IsNullOrEmpty(text) ? 0f : W(label, text) + 4f;
             if (tw > 0f) width += tw; else if (items.Length > 0) width -= gap;
-            if (center) x = (Screen.width - width) * 0.5f;
-            var old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.6f * a); GUI.DrawTexture(new Rect(x, y, width, h), Texture2D.whiteTexture);
-            GUI.color = new Color(1f, 1f, 1f, 0.14f * a);
-            GUI.DrawTexture(new Rect(x, y, width, Mathf.Max(1f, u)), Texture2D.whiteTexture); GUI.DrawTexture(new Rect(x, y + h - Mathf.Max(1f, u), width, Mathf.Max(1f, u)), Texture2D.whiteTexture);
-            float cx = x + pad, cy = y + (h - keyH) * 0.5f;
+            if (mode == 1) x = (Screen.width - width) * 0.5f; else if (mode == 2) x -= width;
+            var old = GUI.color; var wt = Texture2D.whiteTexture; float b = Mathf.Max(1f, u);
+            GUI.color = new Color(0f, 0f, 0f, 0.35f * a); GUI.DrawTexture(new Rect(x, y + 2f * u, width, h), wt);                        // тень
+            GUI.color = new Color(0.09f, 0.1f, 0.12f, 0.9f * a); GUI.DrawTexture(new Rect(x, y, width, h), wt);                          // графит
+            GUI.color = new Color(1f, 1f, 1f, 0.16f * a); GUI.DrawTexture(new Rect(x, y, width, b), wt);                                 // верхняя фаска
+            GUI.color = new Color(1f, 1f, 1f, 0.07f * a); GUI.DrawTexture(new Rect(x, y + h - b, width, b), wt); GUI.DrawTexture(new Rect(x, y, b, h), wt); GUI.DrawTexture(new Rect(x + width - b, y, b, h), wt);
+            float cx = x + padL, cy = y + (h - ks) * 0.5f;
             foreach (var it in items)
             {
-                float kw = Mathf.Max(34f * u, W(keyStyle, it.key) + 16f * u);
-                GUI.color = new Color(0.2f, 0.22f, 0.26f, a); GUI.DrawTexture(new Rect(cx, cy + 3f * u, kw, keyH - 3f * u), Texture2D.whiteTexture);   // нижняя грань
-                GUI.color = new Color(0.93f, 0.945f, 0.957f, a); GUI.DrawTexture(new Rect(cx, cy, kw, keyH - 4f * u), Texture2D.whiteTexture);
-                keyStyle.normal.textColor = new Color(0.12f, 0.13f, 0.16f, a); GUI.Label(new Rect(cx, cy, kw, keyH - 4f * u), it.key, keyStyle);
-                cx += kw;
+                var tex = Key(it.key);
+                GUI.color = new Color(1f, 1f, 1f, a);
+                if (tex) GUI.DrawTextureWithTexCoords(new Rect(cx, cy, ks, ks), tex, new Rect(0.08f, 0.08f, 0.84f, 0.84f));   // у спрайта поля по краям — обрезаем, клавиша крупнее
+                else { label.alignment = TextAnchor.MiddleCenter; GUI.Label(new Rect(cx, cy, ks, ks), it.key, label); label.alignment = TextAnchor.MiddleLeft; }
+                cx += ks;
                 if (it.arrow != null)
                 {
-                    cx += gap * 0.5f; float by = it.bob ? Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f) * 2f * u : 0f;
+                    float by = it.bob ? Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f) * 2f * u : 0f;
                     glyph.normal.textColor = new Color(it.arrowColor.r, it.arrowColor.g, it.arrowColor.b, it.arrowColor.a * a);
-                    GUI.Label(new Rect(cx, cy + by, 22f * u, keyH), it.arrow, glyph); cx += 22f * u;
+                    GUI.Label(new Rect(cx, cy + by, 18f * u, ks), it.arrow, glyph); cx += 18f * u;
                 }
                 cx += gap;
             }
             if (tw > 0f)
             {
                 var r = new Rect(cx, y, tw + 8f, h);
-                label.normal.textColor = new Color(0f, 0f, 0f, 0.7f * a); GUI.Label(new Rect(r.x + 2f * u, r.y + 2f * u, r.width, r.height), text, label);
-                label.normal.textColor = new Color(1f, 0.93f, 0.7f, a); GUI.Label(r, text, label);
+                label.normal.textColor = new Color(0.9f, 0.92f, 0.94f, a); GUI.Label(r, text, label);
             }
             GUI.color = old;
         }
 
-        public static readonly Color Bright = new Color(1f, 1f, 1f, 1f), Dim = new Color(1f, 1f, 1f, 0.3f), Moving = new Color(1f, 0.82f, 0.3f, 1f);
+        public static readonly Color Bright = new Color(0.89f, 0.91f, 0.92f, 1f), Dim = new Color(0.89f, 0.91f, 0.92f, 0.3f), Moving = new Color(0.79f, 0.38f, 0.17f, 1f);   // приглушённый оранжевый, как флажок
     }
 }

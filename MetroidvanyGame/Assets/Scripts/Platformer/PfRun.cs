@@ -132,9 +132,9 @@ namespace Fortress.Platformer
             // подсказки по контексту (макет 2026-12-12): R — только когда есть сохранение на флажке; Esc — всегда слева внизу (автор 2026-12-13: «пауза всегда слева и не пропадает»), прячется только в самой паузе
             float u = PfHints.U;
             float aR = PfHints.Alpha(1, Last != null && !Arm2Hero.Manual);
-            PfHints.Row(Screen.width - 330, false, 84f * u, aR, "к отметке", new PfHints.Item { key = "R" });
+            PfHints.RowAt(Screen.width - 24f * u, 2, 88f * u, aR, "к отметке", new PfHints.Item { key = "R" });
             float aEsc = PfHints.Alpha(2, !Arm2Hero.Manual);
-            PfHints.Row(32f * u, false, Screen.height - 76f * u, aEsc, "пауза", new PfHints.Item { key = "Esc" });
+            PfHints.RowAt(24f * u, 0, Screen.height - 64f * u, aEsc, "пауза", new PfHints.Item { key = "Esc" });
             if (toast != null)
             {
                 float a = 1f - Mathf.Clamp01((Time.unscaledTime - toastTime - 1.5f) / 0.6f);   // 1.5 с держится, 0.6 с гаснет
