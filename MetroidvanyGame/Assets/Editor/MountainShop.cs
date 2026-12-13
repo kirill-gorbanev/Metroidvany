@@ -15,7 +15,7 @@ namespace Fortress.EditorTools
     public static class MountainShop
     {
         public const string Root = "Гора: медпункт (приёмная тел)";
-        const string K = "Assets/Kits/QSciFi/", PricePath = "Assets/Location/Mountain/BodyPrice.asset";
+        const string K = "Assets/Kits/QSciFi/", PricePath = "Assets/Location/Mountain/BodyPrice_Treatment.asset";
         public static float Scale = 0.4f, GateGap = 2.0f, ZoneDepth = 1.8f;
 
         // ---------- материалы по именам из FBX ----------
