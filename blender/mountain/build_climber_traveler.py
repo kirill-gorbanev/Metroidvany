@@ -28,6 +28,77 @@ for pb in arm.pose.bones:
 for m in list(man.modifiers):
     if m.type == 'SUBSURF': man.modifiers.remove(m)
 print("shape keys:", bool(man.data.shape_keys))
+# ---- 1б. ЗАТЯЖКА ПОЯСА (автор 13.12: «модель дырявая» — под нижним краем куртки чёрная дыра). В исходнике между подолом куртки (петля z=-29.8)
+# и верхом штанов (петля z=-41.9) нет геометрии — в позе лёжа через этот пояс виден пустой меш. Мост между двумя петлями (рёбра/вершины прежние,
+# веса те же — новых вершин нет); UV новых граней — от вершин, что уже стоят на этих петлях.
+import bmesh
+def _loops(bm):
+    seen = set(); res = []
+    for e in bm.edges:
+        if not e.is_boundary or e in seen: continue
+        st = [e]; comp = []
+        while st:
+            x = st.pop()
+            if x in seen: continue
+            seen.add(x); comp.append(x)
+            for v in x.verts:
+                for y in v.link_edges:
+                    if y.is_boundary and y not in seen: st.append(y)
+        res.append(comp)
+    return res
+bm = bmesh.new(); bm.from_mesh(man.data); uvl = bm.loops.layers.uv.active
+def _zc(c): vs = {v for e in c for v in e.verts}; return sum(v.co.z for v in vs) / len(vs), len(vs), max(v.co.x for v in vs) - min(v.co.x for v in vs)
+cand = [c for c in _loops(bm) if _zc(c)[2] > 40]
+lo_l = min((c for c in cand if abs(_zc(c)[0] + 41.9) < 1.0), key=lambda c: len(c), default=None)
+hi_l = min((c for c in cand if abs(_zc(c)[0] + 29.8) < 1.0), key=lambda c: len(c), default=None)
+if lo_l and hi_l:
+    vuv = {}
+    for f in bm.faces:
+        for l in f.loops: vuv.setdefault(l.vert.index, l[uvl].uv.copy())
+    nf0 = len(bm.faces)
+    res = bmesh.ops.bridge_loops(bm, edges=list(lo_l) + list(hi_l), use_pairs=False, use_cyclic=True, twist_offset=0)
+    bm.faces.ensure_lookup_table(); bm.verts.ensure_lookup_table()
+    lo_v = list({v for e in lo_l for v in e.verts})      # текстура пояса — штаны (UV подола куртки там внутренняя подкладка — чёрная)
+    for f in res['faces']:
+        for l in f.loops:
+            n = min(lo_v, key=lambda v: (v.co.x - l.vert.co.x) ** 2 + (v.co.y - l.vert.co.y) ** 2)
+            l[uvl].uv = vuv[n.index]
+    print("WAIST BRIDGE faces +", len(bm.faces) - nf0, "loops", len(lo_l), len(hi_l))
+    bm.to_mesh(man.data); man.data.update()
+else: print("WAIST BRIDGE: петли не найдены", bool(lo_l), bool(hi_l))
+bm.free()
+# остальные широкие открытые петли (подол/спина куртки, горловина): заклеены той же текстурой — ни одного сквозного окна в корпусе
+bm = bmesh.new(); bm.from_mesh(man.data); uvl = bm.loops.layers.uv.active; filled = 0
+for c in _loops(bm):
+    vs = list({v for e in c for v in e.verts}); dx = max(v.co.x for v in vs) - min(v.co.x for v in vs); dy = max(v.co.y for v in vs) - min(v.co.y for v in vs)
+    if dx < 15 or dy < 8: continue                  # манжеты, ботинки, пальцы — не трогаем
+    uv = {}
+    for v in vs:
+        for l in v.link_loops: uv.setdefault(v.index, l[uvl].uv.copy()); break
+    try: res = bmesh.ops.holes_fill(bm, edges=[e for e in c], sides=len(vs))
+    except Exception as ex: print("fill fail", ex); continue
+    cen = sum((uv[v.index] for v in vs), type(next(iter(uv.values())))((0, 0))) / len(vs)
+    for f in res['faces']:
+        for l in f.loops: l[uvl].uv = uv.get(l.vert.index, cen)
+    filled += 1
+bm.to_mesh(man.data); man.data.update(); bm.free(); print("FILLED loops", filled)
+# чёрные пятна: грани пояса с почти чёрным текселем (внутренняя «кожа» корпуса под курткой — в позе лёжа подол приподнимается и её видно) —
+# перекрашиваются UV-ом в ткань штанов с верхней петли штанов
+_bim = bpy.data.images.load(TEX + "Traveler_BaseColor.jpg"); _w, _h = _bim.size
+_px = np.empty(_w * _h * 4, np.float32); _bim.pixels.foreach_get(_px); _px = _px.reshape(_h, _w, 4)
+bm = bmesh.new(); bm.from_mesh(man.data); uvl = bm.loops.layers.uv.active; bm.verts.ensure_lookup_table()
+pants = [v for v in bm.verts if abs(v.co.z + 41.9) < 0.5 and any(abs(l.vert.co.z + 41.9) < 0.5 for l in v.link_loops)]
+fixed = 0
+for f in bm.faces:
+    zc = sum(l.vert.co.z for l in f.loops) / len(f.loops)
+    if not (-50 < zc < -22): continue
+    uc = sum(l[uvl].uv.x for l in f.loops) / len(f.loops) % 1; vc = sum(l[uvl].uv.y for l in f.loops) / len(f.loops) % 1
+    if _px[min(_h - 1, int(vc * _h)), min(_w - 1, int(uc * _w)), :3].max() >= 0.16: continue
+    for l in f.loops:
+        n = min(pants, key=lambda v: (v.co.x - l.vert.co.x) ** 2 + (v.co.y - l.vert.co.y) ** 2)
+        l[uvl].uv = n.link_loops[0][uvl].uv
+    fixed += 1
+bm.to_mesh(man.data); man.data.update(); bm.free(); print("DARK WAIST faces recoloured", fixed, "pants verts", len(pants))
 for o in list(bpy.data.objects):
     if o not in (arm, man): bpy.data.objects.remove(o)
 # в исходнике меш в сантиметрах (масштаб 0.01), скелет с масштабом 0.616 — запечь оба в метры
