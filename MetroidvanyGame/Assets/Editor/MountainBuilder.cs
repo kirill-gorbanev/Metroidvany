@@ -1466,11 +1466,11 @@ namespace Fortress.EditorTools
             float cover = Mathf.Lerp(SnowFootPatch * Sm(0.45f, 0.7f, patch), 1f, Sm(SnowLineLo, SnowLineHi, hh + n * 0.15f));
             // равнина у подножия (автор 12.12): под снегом, камень выходит местами — на ровном месте скала читалась кладкой
             float flat = 1f - Sm(SnowFlatSteep - 6f, SnowFlatSteep + 6f, steep + n * 10f);
-            float spots = Sm(SnowFlatSpots - 0.05f, SnowFlatSpots + 0.05f, Fbm(u, v, 40, 3, 83, false));
+            float spots = Sm(SnowFlatSpots - 0.02f, SnowFlatSpots + 0.02f, Fbm(u, v, 40, 3, 83, false));   // край чёткий: выход скалы, а не серая «тень» (видео 13.12)
             cover = Mathf.Max(cover, flat * (1f - spots));
             return (1f - rockBySteep) * cover;
         }
-        public static float SnowFlatSteep = 24f, SnowFlatSpots = 0.64f;   // ровнее 24° (подножие и уступы; склоны горы 50–75°) — снег; камень там, где шум выше 0.64 (≈15 % равнины)
+        public static float SnowFlatSteep = 24f, SnowFlatSpots = 0.72f;   // ровнее 24° (подножие и уступы; склоны горы 50–75°) — снег; камень там, где шум выше 0.72 (≈5 % равнины; при 0.64 размытые пятна у старта читались тенями)
         public static float SnowHoldFoot = 36f, SnowHoldTop = 90f, SnowRampLo = 0.05f, SnowRampHi = 0.70f, SnowFootPatch = 0.40f, SnowLineLo = 0.08f, SnowLineHi = 0.40f;   // гора крутая: выше подножия 50–75° (замер по высотам), поэтому «держит снег» 22°→62° из инструкции давало 95 % камня
 
         /// <summary>Слои заново по правилу SnowAt: снег держится на круче, растущей с высотой; ниже снеговой линии — пятнами.</summary>
