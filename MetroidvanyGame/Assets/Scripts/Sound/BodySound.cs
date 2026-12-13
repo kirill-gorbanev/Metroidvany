@@ -8,15 +8,15 @@ namespace Fortress.Sound
     public sealed class BodySound : MonoBehaviour
     {
         [Header("Удары")]
-        [Range(0f, 1f)] public float hitGain = 0.8f;
+        [Range(0f, 1f)] public float hitGain = 0.5f;
         [Tooltip("Слабее этой скорости по нормали (м/с) удар не звучит; 5.5 — порог поломки, громкость максимум")]
         public float hitMin = 0.6f, hitFull = 5.5f;
         public float hitGap = 0.08f;
         [Header("Волочение")]
-        [Range(0f, 1f)] public float dragGain = 0.35f;
+        [Range(0f, 1f)] public float dragGain = 0.2f;
         [Tooltip("Медленнее этой скорости тела (м/с) не слышно; выше dragFull — частота и громкость максимум")]
         public float dragMin = 0.08f, dragFull = 1.2f;
-        public Vector2 dragInterval = new Vector2(0.6f, 0.18f);
+        public Vector2 dragInterval = new Vector2(0.9f, 0.3f);
 
         const int Kinds = 5;
         static readonly string[] names = { "rock", "snow", "wood", "metal", "body" };
@@ -70,7 +70,7 @@ namespace Fortress.Sound
                     var s = SurfaceKind.Of(col); LastSurface = s;
                     float vol = hitGain * (0.2f + 0.8f * k) * m; LastHitVol = vol;
                     float pitch = Mathf.Lerp(1.15f, 0.8f, k);                      // сильнее — ниже и тяжелее
-                    pool.Play(hitBody[Random.Range(0, hitBody.Length)], vol * 0.9f, pitch * Random.Range(0.95f, 1.05f), 0f, SoundPool.PrioHigh);
+                    pool.Play(hitBody[Random.Range(0, hitBody.Length)], vol * 0.5f, pitch * Random.Range(0.95f, 1.05f), 0f, SoundPool.PrioHigh);
                     var bank = hit[(int)s];
                     pool.Play(bank[Random.Range(0, bank.Length)], vol * 0.8f, pitch * Random.Range(0.95f, 1.05f), 0f, SoundPool.PrioHigh);
                     Hits++;

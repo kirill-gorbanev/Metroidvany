@@ -8,15 +8,15 @@ namespace Fortress.Sound
     public sealed class HeroSound : MonoBehaviour
     {
         [Header("Серво — короткие вставки при рывке сустава (не петля)")]
-        [Range(0f, 1f)] public float servoGain = 0.30f;
+        [Range(0f, 1f)] public float servoGain = 0.12f;
         public float handSpeedFull = 0.8f, jointSpeedFull = 8f;
         [Range(0f, 0.5f)] public float idleDead = 0.2f;
         public Vector2 servoPitch = new Vector2(0.85f, 1.25f);
         [Tooltip("Вставка играет, когда уровень движения поднялся выше этого после покоя ниже servoRest, и не чаще, чем раз в servoGap с")]
-        public float servoTrigger = 0.45f, servoRest = 0.2f, servoGap = 0.7f;
+        public float servoTrigger = 0.6f, servoRest = 0.25f, servoGap = 1.6f;
         [Header("Хват")]
-        [Range(0f, 1f)] public float gripGain = 0.8f;
-        [Range(0f, 1f)] public float releaseGain = 0.35f;
+        [Range(0f, 1f)] public float gripGain = 0.45f;
+        [Range(0f, 1f)] public float releaseGain = 0.15f;
 
         const int Kinds = 5;
         readonly AudioClip[][] grip = new AudioClip[Kinds][];
