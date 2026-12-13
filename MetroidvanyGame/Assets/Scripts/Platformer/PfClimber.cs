@@ -47,7 +47,8 @@ namespace Fortress.Platformer
         [Tooltip("Скорость падения героя ВНИЗ, м/с, при ударе о которую альпинист (на спине или в руке) погибает")] public float deadlyImpact = 4.0f;
         [Tooltip("То же по полной скорости, м/с (падение/съезд по крутому склону)")] public float deadlyImpactTotal = 4.3f;
         public float LastImpactSpeed { get; private set; }
-        readonly PfImpactReader impact = new PfImpactReader(); float carriedAt = -10f;
+        readonly PfImpactReader impact = new PfImpactReader(), ownImpact = new PfImpactReader(); float carriedAt = -10f, tornUntil = -1f;
+        [Tooltip("Сколько секунд после срыва со спины удар о склон считается смертельным (автор 13.12: сорвавшееся и упавшее по склону тело не выживает)")] public float tornWindow = 6f;
 
         bool HeldByHero()
         {
@@ -61,9 +62,16 @@ namespace Fortress.Platformer
             float hit = impact.Read(hb, deadlyImpact, deadlyImpactTotal);
             if (!Alive) return;
             if (Seated || Hooked || HeldByHero()) carriedAt = Time.time;
+            // сорвавшееся со спины тело летит/катится само: читаем удар по его собственному телу (скорость героя тут ни при чём)
+            if (Time.time < tornUntil && !Hooked && rb)
+            {
+                float own = ownImpact.Read(rb, deadlyImpact, deadlyImpactTotal);
+                if (own > 0f) { LastImpactSpeed = own; Die(); Debug.Log($"[Падение] альпинист погиб после срыва: удар {own:F1} м/с в {rb.position:F1}"); return; }
+            }
             // «несли» — до 0.3 с назад: при самом ударе сочленение рвётся и тело уже не на спине в следующем шаге
-            if (hit > 0f && Time.time - carriedAt <= 0.3f) { LastImpactSpeed = hit; Alive = false; Debug.Log($"[Падение] альпинист погиб: удар вниз {hit:F1} м/с, герой в {hb.position:F1}"); }
+            if (hit > 0f && Time.time - carriedAt <= 0.3f) { LastImpactSpeed = hit; Die(); Debug.Log($"[Падение] альпинист погиб: удар вниз {hit:F1} м/с, герой в {hb.position:F1}"); }
         }
+        void Die() { Alive = false; tornUntil = -1f; }
         public int Breaks { get; private set; }
         /// <summary>Сила последнего срыва, Н, и сколько секунд он к тому моменту сидел на спине.</summary>
         public float LastBreakForce { get; private set; }
@@ -246,7 +254,7 @@ namespace Fortress.Platformer
         public void JointBroke(float force)
         {
             if (!Hooked) return;
-            Breaks++; LastBreakForce = force; LastBreakAfter = seatedFor; Unhook($"Альпинист сорвался! ({force:F0} Н)");
+            Breaks++; LastBreakForce = force; LastBreakAfter = seatedFor; tornUntil = Time.time + tornWindow; ownImpact.Clear(); Unhook($"Альпинист сорвался! ({force:F0} Н)");
         }
 
         void FixedUpdate() { WatchImpact(); if (!Arm2Hero.Manual) FixedStep(Time.fixedDeltaTime); }
