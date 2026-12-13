@@ -10,11 +10,13 @@ namespace Fortress.Sound
     /// по плавным кривым — стыков нет. Дорожки разные, не стемы одной вещи: сведение — только громкостью.</summary>
     public sealed class MusicLayers : MonoBehaviour
     {
-        [Range(0f, 1f)] public float farGain = 0.70f, midGain = 0.36f, nearGain = 0.34f;
+        [Range(0f, 1f)] public float farGain = 0.70f, midGain = 0.36f, nearGain = 0.26f;
         public Vector2 farCross = new Vector2(0.35f, 0.75f);          // высоты (доли), между которыми дальний слой переходит с низкого на высокий
         public Vector2 midTau = new Vector2(3f, 15f);                 // рост / спад, с
         public Vector2 nearTau = new Vector2(1.5f, 10f);
         public float duckTau = 1.2f;
+        [Tooltip("Срез басов музыки, Гц (автор 13.12: «басы сильно бьют»): ниже этой частоты слой не играет. Ближний слой режется выше — в нём пульс.")]
+        public float bassCut = 160f, nearBassCut = 260f;
 
         AudioSource far0, far1, mid, near;
         float vFar0, vFar1, vMid, vNear, activity, danger, duck = 1f, duckUntil, duckLevel = 1f;
@@ -27,6 +29,7 @@ namespace Fortress.Sound
             var go = new GameObject(name); go.transform.SetParent(transform, false);
             var a = go.AddComponent<AudioSource>(); a.clip = Resources.Load<AudioClip>("MountainSound/music/" + clip);
             a.loop = true; a.playOnAwake = false; a.spatialBlend = 0f; a.volume = 0f; a.priority = 32;
+            var hp = go.AddComponent<AudioHighPassFilter>(); hp.cutoffFrequency = clip == "near" ? nearBassCut : bassCut; hp.highpassResonanceQ = 1f;
             return a;
         }
 
