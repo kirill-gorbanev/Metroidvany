@@ -28,6 +28,9 @@ namespace Fortress.Platformer
         static void ResetStatics() { Ended = false; }
 
         void Awake() { shop = GetComponent<PfBodyShop>(); }
+        /// <summary>Открыть ссылку (в веб-сборке — новая вкладка); строка в лог — видно в Player.log, что клик дошёл.</summary>
+        public static void Open(string url) { url = url == null ? "" : url.Trim(); Debug.Log("[Финал] открываю ссылку: " + url); if (url.Length > 0) Application.OpenURL(url); }
+        public string YoutubeUrl => youtubeUrl; public string DtfUrl => dtfUrl;
 
         void Update()
         {
@@ -95,7 +98,7 @@ namespace Fortress.Platformer
                     var rr = down ? new Rect(r.x, r.y + 2f * u, r.width, r.height) : r;
                     var fill = down ? new Color(Gold.r, Gold.g, Gold.b, 0.38f) : hov ? new Color(Gold.r, Gold.g, Gold.b, 0.18f) : new Color(1f, 1f, 1f, 0.05f);
                     GUI.color = new Color(fill.r, fill.g, fill.b, fill.a * ba); GUI.DrawTexture(r, white); GUI.color = new Color(1f, 1f, 1f, ba);
-                    if (GUI.Button(r, GUIContent.none, GUIStyle.none)) Application.OpenURL(url.Trim());
+                    if (GUI.Button(r, GUIContent.none, GUIStyle.none)) Open(url);
                     GUI.Label(rr, label, btn);
                     float b2 = Mathf.Max(2f * u, 1f); var edge = new Color(Gold.r, Gold.g, Gold.b, hov ? 1f : 0.55f); GUI.color = new Color(edge.r, edge.g, edge.b, edge.a * ba);
                     GUI.DrawTexture(new Rect(r.x, r.y, r.width, b2), white); GUI.DrawTexture(new Rect(r.x, r.yMax - b2, r.width, b2), white);

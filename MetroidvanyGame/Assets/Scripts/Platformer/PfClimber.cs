@@ -46,6 +46,8 @@ namespace Fortress.Platformer
         public bool Alive { get; private set; } = true;
         [Tooltip("Скорость падения героя ВНИЗ, м/с, при ударе о которую альпинист (на спине или в руке) погибает")] public float deadlyImpact = 4.0f;
         [Tooltip("То же по полной скорости, м/с (падение/съезд по крутому склону)")] public float deadlyImpactTotal = 4.3f;
+        [Tooltip("Удар СОРВАВШЕГОСЯ тела о землю, м/с вниз (в видео автора 13.12 пороги 4.0/4.3 убивали тело при обычном срыве на уступе — удар 4.3; смертельным считается только настоящее падение)")] public float tornImpact = 6.0f;
+        [Tooltip("То же по полной скорости, м/с")] public float tornImpactTotal = 7.0f;
         public float LastImpactSpeed { get; private set; }
         readonly PfImpactReader impact = new PfImpactReader(), ownImpact = new PfImpactReader(); float carriedAt = -10f, tornUntil = -1f;
         [Tooltip("Сколько секунд после срыва со спины удар о склон считается смертельным (автор 13.12: сорвавшееся и упавшее по склону тело не выживает)")] public float tornWindow = 6f;
@@ -65,7 +67,7 @@ namespace Fortress.Platformer
             // сорвавшееся со спины тело летит/катится само: читаем удар по его собственному телу (скорость героя тут ни при чём)
             if (Time.time < tornUntil && !Hooked && rb)
             {
-                float own = ownImpact.Read(rb, deadlyImpact, deadlyImpactTotal);
+                float own = ownImpact.Read(rb, tornImpact, tornImpactTotal);
                 if (own > 0f) { LastImpactSpeed = own; Die(); Debug.Log($"[Падение] альпинист погиб после срыва: удар {own:F1} м/с в {rb.position:F1}"); return; }
             }
             // «несли» — до 0.3 с назад: при самом ударе сочленение рвётся и тело уже не на спине в следующем шаге
@@ -74,6 +76,7 @@ namespace Fortress.Platformer
         /// <summary>Гибель видна в мире, не баннером (автор 13.12): тело бледнеет и сереет — живой тёплый, мёртвый холодный и мутный.</summary>
         void Die()
         {
+            if (Alive) PfRun.Say("Альпинист погиб");
             Alive = false; tornUntil = -1f;
             var mpb = new MaterialPropertyBlock();
             foreach (var r in GetComponentsInChildren<Renderer>())
@@ -83,6 +86,17 @@ namespace Fortress.Platformer
                 r.SetPropertyBlock(mpb);
             }
         }
+        /// <summary>Только для проверок в сборке (аргумент командной строки): погубить альпиниста как при падении.</summary>
+        public void Kill() { Die(); }
+
+        /// <summary>Мёртвого принесли в приёмную: за него не платят, тело возвращается на свой уступ живым (выход из тупика).</summary>
+        public void Revive()
+        {
+            PlaceRest(spawnPos, spawnRot);
+            Alive = true; tornUntil = -1f; impact.Clear(); ownImpact.Clear(); carriedAt = -10f;
+            foreach (var r in GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(null);
+        }
+        Vector3 spawnPos; Quaternion spawnRot;
         public int Breaks { get; private set; }
         /// <summary>Сила последнего срыва, Н, и сколько секунд он к тому моменту сидел на спине.</summary>
         public float LastBreakForce { get; private set; }
@@ -102,7 +116,7 @@ namespace Fortress.Platformer
             SelfIgnored = IgnoreOverlaps(mine);
             bodies = GetComponentsInChildren<Rigidbody>(); restPos = new Vector3[bodies.Length]; restRot = new Quaternion[bodies.Length];
             for (int i = 0; i < bodies.Length; i++) { restPos[i] = transform.InverseTransformPoint(bodies[i].position); restRot[i] = Quaternion.Inverse(transform.rotation) * bodies[i].rotation; }
-            home = transform.parent;
+            home = transform.parent; spawnPos = transform.position; spawnRot = transform.rotation;
             // срыв сочленения приходит на объект с сочленением — таз; оттуда — сюда
             if (rb && rb.gameObject != gameObject) (rb.GetComponent<PfClimberJoint>() ?? rb.gameObject.AddComponent<PfClimberJoint>()).owner = this;
         }
@@ -213,7 +227,7 @@ namespace Fortress.Platformer
         /// Альпинист переносится в то же место относительно героя; скорости обнуляются.</summary>
         public void TeleportWith(System.Action place)
         {
-            impact.Clear();       // перенос героя — не удар
+            impact.Clear(); PfRobotBreak.Ignore(0.6f);       // перенос героя — не удар (ни для альпиниста, ни для поломки робота)
             if (!Hooked || !Seated || !heroRb) { place(); return; }
             // переносится весь рэгдолл (каждое тело — в то же место относительно тела героя), не только таз
             var lp = new Vector3[bodies.Length]; var lr = new Quaternion[bodies.Length]; Quaternion hi = Quaternion.Inverse(heroRb.rotation);

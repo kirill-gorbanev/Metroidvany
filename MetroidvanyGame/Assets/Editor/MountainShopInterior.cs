@@ -93,8 +93,8 @@ namespace Fortress.EditorTools
             }
             // старая единственная зона "зона сдачи" (если есть) — переименовывается в зону лечения
             var oldZone = root.Find("зона сдачи"); if (oldZone) oldZone.name = "зона: на лечение (стол)";
-            var zTreat = Zone("зона: на лечение (стол)", tableW, new Vector3(0f, 0.55f, 0f), new Vector3(1.9f, 1.1f, 1.7f));
-            var zCorpse = Zone("зона: сдать труп (витрина)", new Vector3(-0.8f, 0f, 1.6f + 0.7f), new Vector3(0f, 0.5f, 0f), new Vector3(1.8f, 1.0f, 1.4f));
+            var zTreat = Zone("зона: на лечение (стол)", tableW, new Vector3(0f, 0.8f, 0f), new Vector3(3.0f, 1.6f, 2.6f));
+            var zCorpse = Zone("зона: сдать труп (витрина)", new Vector3(-0.8f, 0f, 1.6f + 0.7f), new Vector3(0f, 0.7f, 0f), new Vector3(2.0f, 1.4f, 1.6f));
             shop.dropoffs = new[]
             {
                 new PfBodyShop.Dropoff { name = "на лечение", zone = zTreat, price = treat },

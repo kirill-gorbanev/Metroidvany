@@ -77,8 +77,8 @@ namespace Fortress.Platformer
             Dial(new Rect(254f * u, H - 30f * u - 120f * u, 120f * u, 120f * u));
             // --- справа: груз на спине (пока крюк держит альпиниста) и поломки ---
             var c = PfClimber.Live;
-            float ag = PfHints.Alpha(10, c && c.Hooked);
-            if (ag > 0.003f) Nameplate(new Rect(W - 24f * u - 236f * u, H - 98f * u - 56f * u, 236f * u, 56f * u), "ГРУЗ", "на спине", ag);
+            float ag = PfHints.Alpha(10, c && (c.Hooked || !c.Alive));
+            if (ag > 0.003f) Nameplate(new Rect(W - 24f * u - 236f * u, H - 98f * u - 56f * u, 236f * u, 56f * u), "ГРУЗ", c && !c.Alive ? "погиб" : "на спине", ag);
             Nameplate(new Rect(W - 24f * u - 236f * u, H - 30f * u - 56f * u, 236f * u, 56f * u), "ПОЛОМКИ", Cached(ref cBreaks, PfRobotBreak.Breaks, BreaksS), 1f);
         }
 

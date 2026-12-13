@@ -170,8 +170,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.8, y: 1, z: 1.4}
-  m_Center: {x: 0, y: 0.5, z: 0}
+  m_Size: {x: 2, y: 1.4, z: 1.6}
+  m_Center: {x: 0, y: 0.7, z: 0}
 --- !u!1001 &9046042
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4926,8 +4926,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.9, y: 1.1, z: 1.7}
-  m_Center: {x: 0, y: 0.55, z: 0}
+  m_Size: {x: 3, y: 1.6, z: 2.6}
+  m_Center: {x: 0, y: 0.8, z: 0}
 --- !u!4 &408917599
 Transform:
   m_ObjectHideFlags: 0
@@ -19595,6 +19595,8 @@ MonoBehaviour:
   rootInModel: {x: 0.60530573, y: 0.00000016714309, z: 0.000000020979499, w: 0.7959947}
   deadlyImpact: 4
   deadlyImpactTotal: 4.3
+  tornImpact: 6
+  tornImpactTotal: 7
   tornWindow: 6
 --- !u!1001 &1654788322
 PrefabInstance:

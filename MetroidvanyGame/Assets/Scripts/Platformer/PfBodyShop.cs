@@ -37,24 +37,80 @@ namespace Fortress.Platformer
             return Mathf.Abs(l.x) <= h.x && Mathf.Abs(l.y) <= h.y && Mathf.Abs(l.z) <= h.z;
         }
 
-        void Awake() { if (!GetComponent<PfRobotBreak>()) gameObject.AddComponent<PfRobotBreak>(); }      // поломка робота при большом падении живёт рядом (в сцену руками не кладётся)
+        void Awake()
+        {
+            if (!GetComponent<PfRobotBreak>()) gameObject.AddComponent<PfRobotBreak>();      // поломка робота при большом падении живёт рядом (в сцену руками не кладётся)
+            if (!GetComponent<PfDemoEnd>()) gameObject.AddComponent<PfDemoEnd>();             // финальный экран не должен теряться при пересохранении сцены (ссылки — только из сцены)
+            if (!GetComponent<PfShopShell>()) gameObject.AddComponent<PfShopShell>();         // стены и крыша не заслоняют героя камере внутри и в дверях
+            if (!GetComponent<PfDebugArgs>()) gameObject.AddComponent<PfDebugArgs>();         // отладочные аргументы командной строки сборки (без аргумента ничего не делает)
+        }
 
+        /// <summary>САМОПРОВЕРКА при старте сцены (автор 13.12: «пропал триггер победы — ничего не случилось»): всё, без чего сдачи не будет, — в Player.log ошибкой.</summary>
+        void Start()
+        {
+            int bad = 0; void Err(string m) { bad++; Debug.LogError("[Приёмная] САМОПРОВЕРКА: " + m); }
+            if (dropoffs == null || dropoffs.Length == 0) Err("нет мест сдачи (dropoffs пуст)");
+            else foreach (var d in dropoffs)
+            {
+                if (d == null) { Err("пустая запись места сдачи"); continue; }
+                if (!d.zone) Err($"у места «{d.name}» нет зоны (BoxCollider)"); else if (!d.zone.isTrigger) Err($"зона «{d.name}» не триггер");
+                if (!d.price) Err($"у места «{d.name}» нет цены (PfBodyPrice)"); else if (d.price.amount <= 0) Err($"цена места «{d.name}» не больше нуля");
+            }
+            if (!FindAnyObjectByType<PfClimber>()) Err("в сцене нет альпиниста (PfClimber)");
+            var end = GetComponent<PfDemoEnd>();
+            if (!end) Err("нет PfDemoEnd (финальный экран)");
+            else { if (string.IsNullOrWhiteSpace(end.YoutubeUrl)) Err("PfDemoEnd: пустая ссылка YouTube (кнопка скрыта)"); if (string.IsNullOrWhiteSpace(end.DtfUrl)) Err("PfDemoEnd: пустая ссылка DTF (кнопка скрыта)"); }
+            Debug.Log(bad == 0 ? $"[Приёмная] самопроверка пройдена: мест сдачи {dropoffs.Length}, финальный экран и ссылки на месте" : $"[Приёмная] самопроверка: проблем {bad}");
+        }
+
+        float nextDeadMsg;
         void FixedUpdate()
         {
             if (Delivered) return;
-            var c = PfClimber.Live; if (!c || !c.Alive) return;       // мёртвого медпункт не принимает: денег нет, экран не запускается
-            foreach (var d in dropoffs) if (d != null && Inside(d.zone, c.Center)) { Accept(c, d); return; }
+            var c = PfClimber.Live; if (!c) return;
+            var hero = Arm2Hero.Live; bool onBack = c.Hooked && hero && hero.body;
+            Dropoff hit = null;
+            foreach (var d in dropoffs) if (d != null && (Inside(d.zone, c.Center) || (onBack && Inside(d.zone, hero.body.Rb.position)))) { hit = d; break; }   // тело на спине — зона считает и робота: вошёл с телом — сдал
+            if (hit == null) return;
+            if (!c.Alive)
+            {
+                // мёртвого не принимают, но и не тупик: сообщение, тело снимается и возвращается на свой уступ живым
+                if (Time.time < nextDeadMsg) return;
+                nextDeadMsg = Time.time + 4f; ReleaseGrip(c); PfRun.Say("За погибшего не платят — альпинист вернулся на уступ"); Debug.Log("[Приёмная] принесён мёртвый: не оплачен, тело возвращено на уступ"); c.Revive(); return;
+            }
+            Accept(c, hit);
         }
 
-        void Accept(PfClimber c, Dropoff d)
+        static void ReleaseGrip(PfClimber c)
         {
             var hero = Arm2Hero.Live;
             // в руке: отпустить хват (предмет остаётся где был и дальше падает по физике)
             if (hero && hero.grip && hero.state.heldItem && hero.state.heldItem.GetComponentInParent<PfClimber>() == c) hero.grip.ReleaseItem();
+        }
+
+        static void ReleaseFromHero(PfClimber c)
+        {
+            ReleaseGrip(c);
             // на спине: снять крюк (дальше сам — рэгдолл падает и ложится)
             if (c.Hooked) c.Unhook(null);
+        }
+
+        void Accept(PfClimber c, Dropoff d)
+        {
+            ReleaseFromHero(c);
             DeliveredTo = string.IsNullOrEmpty(d.name) ? "место" : d.name; Deliveries++;
             Money += d.price ? d.price.amount : 0;
+            Debug.Log($"[Приёмная] сдано: {DeliveredTo}, +{(d.price ? d.price.amount : 0)}, всего {Money}");
+        }
+
+        void OnGUI()
+        {
+            // подсказка у приёмной (автор 13.12: «на билде финал не наступил» — игрок не понимал, что делать): пока груз жив и на спине и робот рядом — куда нести
+            if (Event.current.type != EventType.Repaint && Event.current.type != EventType.Layout) return;
+            var c = PfClimber.Live; var hero = Arm2Hero.Live;
+            bool want = !Delivered && c && c.Alive && c.Hooked && hero && hero.body && !Arm2Hero.Manual && (hero.body.Rb.position - transform.position).sqrMagnitude < 12f * 12f;
+            float a = PfHints.Alpha(201, want);
+            if (a > 0.003f) PfHints.Row(0f, true, PfHints.SlotHookY + 52f * PfHints.U, a, "на стол — лечение, к витрине — труп");
         }
 
         // «Деньги» рисует PfGauges (шильдик сверху слева, макет 2026-12-13)
