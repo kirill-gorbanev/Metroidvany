@@ -1,0 +1,52 @@
+СТРАНИЦА ITCH, ВАРИАНТ B (15.12.2026)
+Что меняется против A: описание короче вдвое, кнопка скачивания поднимается на первый экран;
+первая строка про ставку, а не про состав; добавлен английский текст; управление уехало в инструкцию после скачивания.
+Проверка знаков: python tools/marketing/preflight.py --text design/marketing/itch_page_B.txt
+
+
+=== TITLE ===
+Metroidvany: Гора 01 (демо)
+
+
+=== SHORT DESCRIPTION ===
+Однорукий робот тащит альпиниста с горы. Платят только за живого.
+
+
+=== DESCRIPTION ===
+[жирным] У робота одна рука и нет ног. На спине у него живой человек.
+
+Вы ползёте вверх по горе: хватаетесь мышью за камень, подтягиваетесь, хватаетесь снова. Наверху лежит альпинист. Цепляете его на спину и тащите вниз тем же путём.
+
+Сорвались, значит уронили. За мёртвого не платят.
+
+Бесплатное демо, одна гора, Windows. Подсказки по управлению есть в игре.
+
+[жирным] A robot with one arm and no legs. A living man on its back.
+
+Grab rock with the mouse, pull yourself up, hook the climber onto your back and drag him down. Drop him and nobody pays. Free demo, one mountain, Windows.
+
+Сериал о разработке на YouTube, статьи на DTF, код на GitHub (три слова ссылками, одной строкой):
+https://youtube.com/channel/UCXr_XP3XjXPivN57cRkzfbQ
+https://dtf.ru/id293242
+https://github.com/kirill-gorbanev/Metroidvany
+
+
+=== DOWNLOAD & INSTALL INSTRUCTIONS ===
+Распакуйте zip в любую папку и запустите Mountain01.exe. Установка не нужна. Windows 10/11, 64 бит.
+
+Если Windows покажет "Система Windows защитила ваш компьютер", нажмите "Подробнее", потом "Выполнить в любом случае": игра не подписана сертификатом.
+
+Управление:
+- Мышь это рука: зажмите ЛКМ, чтобы ухватиться, и тяните
+- F: взять альпиниста на спину или отцепить
+- Q и E: подъёмник
+- R: вернуться к последнему флажку
+- Esc: пауза, там схема управления и графика
+
+Если тормозит: пауза, Графика, "Слабое устройство" (включено по умолчанию).
+
+
+=== TAGS ===
+Убрать: first-person (камера от третьего лица), unity
+Добавить: climbing, short
+Итог: 3d, atmospheric, climbing, difficult, mountains, physics, robots, short, singleplayer, snow

@@ -82,6 +82,7 @@ namespace Fortress.Platformer
         public static void Msg(float y, float a, string text, bool ok)
         {
             if (a <= 0.003f || Event.current.type != EventType.Repaint) return;
+            text = PfText.T(text);
             Styles(); float u = U, h = 40f * u, w = W(label, text) + 40f * u; y -= (1f - a) * (1f - a) * 16f * u;
             Plate(new Rect((Screen.width - w) * 0.5f, y, w, h), a, ok ? new Color(0.5f, 0.66f, 0.55f) : new Color(0.79f, 0.38f, 0.17f));
             label.normal.textColor = new Color(0.9f, 0.92f, 0.94f, a); GUI.Label(new Rect((Screen.width - w) * 0.5f + 20f * u, y, w, h), text, label);
@@ -89,6 +90,7 @@ namespace Fortress.Platformer
         public static void RowAt(float x, int mode, float y, float a, string text, params Item[] items)
         {
             if (a <= 0.003f || Event.current.type != EventType.Repaint) return;
+            text = PfText.T(text);
             Styles(); float u = U, h = 40f * u, padL = 8f * u, padR = 14f * u, gap = 10f * u, ks = 32f * u;
             y -= (1f - a) * (1f - a) * 16f * u;                       // выезд сверху вниз
             float width = padL + padR;

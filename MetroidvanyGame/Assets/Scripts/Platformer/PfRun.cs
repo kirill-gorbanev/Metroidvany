@@ -94,6 +94,9 @@ namespace Fortress.Platformer
         }
 
         /// <summary>Точка старта для «назад к старту» (поломка робота до первого флажка). Герой может появиться позже Start() — тогда берётся в первом Update; без этого возврат молча не работал.</summary>
+        /// <summary>Старт задан снаружи (билд 2: PfOpening переносит героя к первым зацепам) — «назад к старту» возвращает туда же.</summary>
+        public static void SetStart(Vector3 ground, float yaw) { startPos = ground; startYaw = yaw; hasStart = true; }
+
         static void CaptureStart()
         {
             if (hasStart) return;

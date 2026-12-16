@@ -39,9 +39,14 @@ namespace Fortress.Platformer
 
         void Awake()
         {
+            Money = 0; Deliveries = 0;          // статика: после «начать заново» сцена новая
+            PfBase.SolidProps(transform);       // предметы приёмной твёрдые
             if (!GetComponent<PfRobotBreak>()) gameObject.AddComponent<PfRobotBreak>();      // поломка робота при большом падении живёт рядом (в сцену руками не кладётся)
             if (!GetComponent<PfDemoEnd>()) gameObject.AddComponent<PfDemoEnd>();             // финальный экран не должен теряться при пересохранении сцены (ссылки — только из сцены)
+            if (!GetComponent<PfOpening>()) gameObject.AddComponent<PfOpening>();             // начало игры, билд 2: закрытый вход, старт у камней, показ, метка цели (раньше обшивки: заглушка входа должна попасть в её список)
             if (!GetComponent<PfShopShell>()) gameObject.AddComponent<PfShopShell>();         // стены и крыша не заслоняют героя камере внутри и в дверях
+            if (!GetComponent<PfRunLog>()) gameObject.AddComponent<PfRunLog>();               // журнал забега: где игрок был и на чём закрыл игру (совет с DTF 16.12)
+            if (!GetComponent<PfSettings>()) gameObject.AddComponent<PfSettings>();           // настройки игрока: ограничение кадров, замер и автовыбор качества, облака, снег, громкости
             if (!GetComponent<PfDebugArgs>()) gameObject.AddComponent<PfDebugArgs>();         // отладочные аргументы командной строки сборки (без аргумента ничего не делает)
         }
 

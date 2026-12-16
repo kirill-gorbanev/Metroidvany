@@ -1,0 +1,30 @@
+- [Never build a mechanic whole](feedback-no-whole-mechanic.md) — MAIN RULE: refuse whole-mechanic requests; decompose, one piece, author feels, next
+- [Controller absolute rules](feedback-controller-absolute-rules.md) — ABSOLUTE: arm/body never through solids; slide by normal+dot; all smooth, no teleports; Unity physics
+- [Uniform body rules](feedback-uniform-rules.md) — auto-avoid etc. work for everything solid; no per-type exceptions
+- [Stop when fixed](feedback-stop-when-fixed.md) — after the root-cause fix, hand over; no extra layers/alternatives
+- [Unity CLI, not MCP](feedback-no-unity-mcp-for-code.md) — editor via official unity CLI + Pipeline pkg; UnityMCP disabled in .claude/settings.json
+- [Metroidvany fort location](project-metroidvany-fort.md) — loc 1 fortress-prison; v5 = double hall, cart gate+bridge, moat seams; _gen.py → gridc → Unity Grid_fortress; plain 3rd-person camera (no see-through), decor without colliders
+- [Assets, not self-made models](feedback-assets-not-models.md) — look «как в замках» (Quaternius textured kits); flat low-poly forbidden; never model props myself
+- [No plot items or puzzles](feedback-no-plot-items-puzzles.md) — every element used, balanced counts, loops not invented content
+- [Location quality bar](feedback-location-quality.md) — lived-in, directional, roomy; supply logic (carts, bridge), headroom, no dead ends
+- [Unity assembly, Blender for art](feedback-unity-assembly.md) — grid blocks in Unity, LD/GD there; Blender only new assets
+- [Grid assembly rules](feedback-grid-assembly-rules.md) — graphics approved; seam rules (frames, storey height, pillars, coping); next: rules doc + helper
+- [No game framing](feedback-no-game-framing.md) — game isn't stealth-escape; no goals/timers/banners unless asked
+- [Player is disabled](project-player-disabled.md) — no walking; moves only by dragging himself with one hand (new controller on Unity physics, 2026-11-25)
+- [Physics rig (abandoned)](project-physics-rig.md) — Euphoria-like rig in Assets/Scripts/Rig: author abandoned it (worked badly); don't use as a base
+- [Hero character](project-hero-character.md) — disabled main char: 1 eye/1 ear/1 arm/no legs, burns+torture marks, swappable outfits, IK rig
+- [Mechanics from blocks](feedback-mechanics-blocks.md) — complex mechanics = separate working blocks on a shared state → emergent behavior, not a monolith
+- [Competitor: Endoparasitic](reference-competitor-endoparasitic.md) — limbless crawling hero, mouse-only manual actions; praise vs complaints for parts 1–2
+- [Mechanic pipeline](feedback-mechanic-pipeline.md) — agreed cycle per hero mechanic: invariants+feel goal, seam matrix, signed stands, sentinels+bot, author feels
+- [HDRP migration](project-hdrp.md) — Unity 6.6 + HDRP; EV9 light scale via FortRender, generated Fortress shaders, auto scene conversion on save
+- [Item physics](feedback-item-physics.md) — items on real Unity physics; hand must not push them; carried item drops if hand can't reach
+- [MCP sim guard](feedback-mcp-sim-guard.md) — sim scripts: check isPlaying + hero started, or the saved scene gets corrupted; no compile during Play
+- [Commit each step](feedback-commit-each-step.md) — Arm2 work: commit after each measured fix without being asked; never ProjectSettings/.idea/foreign files
+- [Split sessions by model](feedback-split-sessions-by-model.md) — independent pieces → separate fresh sessions, cheapest capable model; Unity-editor work queued one at a time
+- [Live bot, contact normals](reference-live-bot-contact-normals.md) — manual-step bots miss live-only bugs → PlatformLabSim.LiveStart/LiveReplay; Unity contact normals follow pair order, orient them
+- [Reactor / implementer, 80/20](feedback-reactor-implementer-8020.md) — author is the bottleneck (≤5 actions per release); show not describe; extrapolate, don't ask; frames must self-check
+- [Video project knowledge](reference-video-project-knowledge.md) — plan + release runbook in design/, video notes in D--NJS-OpenChatCut memory, material in D:\obs_vv\long; read before proposing marketing/video rules
+- [Autonomy direction](project-autonomy-direction.md) — goal: local AI by instruction, layers; wild bets welcome; I publish after his «да», never spend money; declarative fuse
+- [Game design first](feedback-gamedesign-priority.md) — GD outranks marketing; playtest recordings → breakdown in design/feedback + gd_backlog; no traffic to a build with blocking findings
+- [Player feedback Dec 15–16](project-player-feedback-dec16.md) — robot unreadable in pictures, itch distrust, early quits; top advice: player-verb first line, run code telemetry, single music track
+- [No unasked layout moves](feedback-no-unasked-layout-moves.md) — never move buildings/start or reshape terrain on my reading of «сократить расстояния»; author rejected it 16.12

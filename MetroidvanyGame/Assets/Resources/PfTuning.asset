@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87ccf4d5a55b4ba449f8a7654a978ade, type: 3}
+  m_Name: PfTuning
+  m_EditorClassIdentifier: Assembly-CSharp::Fortress.Platformer.PfTuning
+  startSlopeLeft: 0
+  startGap: 0.5
+  startMaxSlope: 15
+  startRockTrail: 1
+  grabRockPrefabs:
+  - {fileID: 3702717783800529694, guid: 38c738ce833584648a264df5575c104d, type: 3}
+  - {fileID: 6457825805947245384, guid: 4fd1fdee1a5170a49b05942526c804e9, type: 3}
+  - {fileID: 4961309180719753077, guid: b47b888df74b9c8429e42f43757b701c, type: 3}
+  startRockStep: 0.45
+  markFollowTime: 0.35
+  markDeadZone: 8
+  shellHideMargin: -0.25

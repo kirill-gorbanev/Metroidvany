@@ -22,6 +22,9 @@ namespace Fortress.Hero.Arm2
         public Arm2Body target;
         public float yaw = 0f, pitch = 50f, distance = 2.6f;
         public float pitchSpeed = 0.2f;
+        [Arm2Tune("камера: плавность наклона, с", 0f, 0.4f)]
+        [Tooltip("За сколько секунд камера догоняет наклон, заданный мышью (ПКМ). 0 — без сглаживания, как было.")]
+        public float pitchSmooth = 0.1f;
         public float minPitch = 10f, maxPitch = 85f, minDistance = 0.8f, maxDistance = 8f;
         [Tooltip("Точка взгляда — над телом (м).")]
         public float lookHeight = 0.15f;
@@ -55,6 +58,7 @@ namespace Fortress.Hero.Arm2
 
         Vector3 focus; float lastBodyYaw; bool started;
         float pitch0, distance0;
+        float pitchWant, pitchVel, pitchApplied = float.NaN;
         float raiseTarget, raise, raiseVel, releaseTimer;
         float distNow = -1f, distVel;
         float yawRate, yawPrev;
@@ -100,14 +104,18 @@ namespace Fortress.Hero.Arm2
         public void Step(float dt, Arm2InputFrame f)
         {
             if (!target) return;
-            if (f.rmb)
-            {
-                float was = PitchNow;
-                pitch = Mathf.Clamp(pitch - f.delta.y * (1080f / Mathf.Max(1, f.screenH)) * pitchSpeed, minPitch, maxPitch);   // градусы на px при высоте экрана 1080
-                // ПКМ опускает наклон прямо в склон — камера не ныряет: подъём берёт разницу на себя и дальше отпускается плавно
-                if (avoidSolids && PitchNow < was && Free(PitchNow, clearance) < DistanceNow - 0.05f)
-                    raise = raiseTarget = Mathf.Min(was, maxPitch) - pitch;
-            }
+            // НАКЛОН СГЛАЖЕН (автор 2026-12-16: «не двигаюсь, просто мышкой кручу — и камера подёргивается»; замер: наклон шёл прямо за сырым
+            // сдвигом мыши, а он приходит в кадры неровно — 917 скачков угловой скорости > 15 °/с за 8 с, пик 475 °/с при неподвижном теле).
+            // Мышь двигает желаемый наклон, камера идёт к нему за pitchSmooth. Наклон, который поставили снаружи (pitch = …), принимается сразу.
+            if (pitch != pitchApplied) { pitchWant = pitch; pitchVel = 0f; }
+            float was = PitchNow;
+            if (f.rmb) pitchWant = Mathf.Clamp(pitchWant - f.delta.y * (1080f / Mathf.Max(1, f.screenH)) * pitchSpeed, minPitch, maxPitch);   // градусы на px при высоте экрана 1080
+            pitch = pitchSmooth > 0.001f && dt > 0f ? Mathf.SmoothDamp(pitch, pitchWant, ref pitchVel, pitchSmooth, Mathf.Infinity, dt) : pitchWant;
+            if (Mathf.Abs(pitch - pitchWant) < 0.001f) pitch = pitchWant;
+            pitchApplied = pitch;
+            // ПКМ опускает наклон прямо в склон — камера не ныряет: подъём берёт разницу на себя и дальше отпускается плавно
+            if (avoidSolids && PitchNow < was && Free(PitchNow, clearance) < DistanceNow - 0.05f)
+                raise = raiseTarget = Mathf.Min(was, maxPitch) - pitch;
             if (Mathf.Abs(f.scroll) > 0.01f) distance = Mathf.Clamp(distance * (1f - Mathf.Sign(f.scroll) * 0.1f), minDistance, maxDistance);
             float by = target.Yaw(lastBodyYaw);
             yaw += Mathf.DeltaAngle(lastBodyYaw, by); lastBodyYaw = by;

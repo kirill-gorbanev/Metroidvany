@@ -14,6 +14,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from preflight import BAD  # noqa: E402
+import author_load  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 MK = os.path.join(ROOT, "design", "marketing")
@@ -28,6 +29,7 @@ PDCA = "цикл Деминга: план, дело, проверка, прав�
 KANBAN = "канбан: предел незавершённой работы"
 AARRR = "воронка AARRR: у каждого звена своя цифра"
 FUSE = "декларативный предохранитель: сначала показать, потом делать"
+GD = "плейтест: первые две минуты решают, останется ли игрок"
 
 
 def calendar(st, today):
@@ -49,6 +51,33 @@ def d(s):
 
 def checks(st, today):
     out = []
+    # геймдизайн идёт первым: он в приоритете над маркетингом
+    block = [b for b in st.get("gd_backlog", []) if b["class"] == "блокирует" and b["status"] == "открыто"]
+    out.append((FAIL if block else OK, "Геймдизайн: в выпущенном билде нет блокирующих находок",
+                "открыто %d: %s" % (len(block), "; ".join(b["id"] + " " + b["what"] for b in block)) if block else "блокирующих находок нет", GD))
+    waiting = [b for b in st.get("gd_backlog", []) if b["status"] == "ждёт плейтеста"]
+    builds = st.get("builds", [])
+    if builds:
+        on_itch = max((b["id"] for b in builds if b.get("on_itch")), default=0); newest = max(b["id"] for b in builds)
+        stale = on_itch < newest and any(b["class"] == "блокирует" for b in waiting)
+        out.append((FAIL if stale else OK, "Геймдизайн: на itch лежит билд с исправленным началом",
+                    "на itch билд %d, исправления в билде %d: новые игроки по-прежнему попадают в старое начало" % (on_itch, newest) if stale else "на itch билд %d" % on_itch, GD))
+    if waiting:
+        out.append((WARN, "Геймдизайн: исправления проверены новым игроком", "сделано в новом билде, но плейтеста ещё не было: " + ", ".join(b["id"] for b in waiting), GD))
+    pts = st.get("playtests", [])
+    last = pts[-1] if pts else None
+    out.append((OK if last else FAIL, "Геймдизайн: у билда есть молчаливый плейтест с записью",
+                "плейтест %d от %s: играл %d с, дошёл: %s" % (last["id"], last["date"], last["played_sec"], last["reached"]) if last else "плейтеста нет", GD))
+    if last:
+        t = last.get("first_hold_on_rock_sec")
+        out.append((OK if (t is not None and t <= 10) else FAIL, "Геймдизайн: первый хват на скале не позже 10-й секунды",
+                    "%s с" % t if t is not None else "в плейтесте игрок до скалы не дошёл", GD))
+        out.append((OK if last.get("saw_climber") else FAIL, "Геймдизайн: игрок увидел альпиниста в первые две минуты",
+                    "да" if last.get("saw_climber") else "нет", GD))
+    newpush = [a for a in st["attempts"] if d(a["date"]) > today and a["place"] in ("YouTube", "DTF")]
+    if block:
+        out.append((WARN if newpush else OK, "Приоритет: новые зрители не ведутся на билд с блокирующими находками",
+                    "запланировано: " + ", ".join("№%d" % a["id"] for a in newpush) if newpush else "новых выпусков на этот билд не запланировано", GD))
     att = st["attempts"]
     new = [a for a in att if d(a["date"]) >= FRAME_START]
     bad = [a for a in new if not a["criteria"]]
@@ -86,6 +115,10 @@ def checks(st, today):
     out.append((OK if st["risk"]["current"] else WARN, "В выпуске есть одна глупая ставка", st["risk"]["current"] or "нет", "решение автора 14.12: высокий риск ради большой награды"))
     out_ = [pl["name"] for pl in st["publish"]["places"] if not pl["signed_in"]]
     out.append((WARN if out_ else OK, "ИИ может публиковать сам", "нет входа в браузере: " + ", ".join(out_) if out_ else "вход есть на всех площадках", TOC))
+    al = author_load.summary(today); wb = st["author"].get("waste_budget", 2); cn = al["counts"]
+    out.append((OK if al["waste"] <= wb else FAIL, "Автора не заставляют повторять и отвечать на вопросы",
+                "сегодня по журналам сессий: новых просьб %d, ответов на вопросы ИИ %d, повторов и недовольства %d; потерь %d при пределе %d"
+                % (cn["новая просьба"], cn["ответ на вопрос ИИ"], cn["повтор или недовольство"], al["waste"], wb), TOC))
     tp = os.path.join(MK, "templates_public.txt")
     hits = sum(open(tp, encoding="utf-8").read().count(ch) for ch in BAD)
     out.append((OK if not hits else FAIL, "Публичные шаблоны без запрещённых знаков", "чисто" if not hits else "найдено %d" % hits, "правило автора"))
@@ -141,6 +174,14 @@ def page(st, res, today):
         h.append('<tr><td class="st" style="color:%s">%s</td><td>%s<div class="note">%s</div></td><td class="note" style="width:30%%">%s</td></tr>'
                  % (COLOR[s], MARK[s], e(name), e(note), e(lens)))
     h.append('</table>')
+
+    if st.get("gd_backlog"):
+        h.append('<h2>Геймдизайн: находки плейтестов</h2><p class="note">%s</p><table>' % e(st.get("priority", "")))
+        for b in st["gd_backlog"]:
+            c = COLOR[FAIL] if (b["class"] == "блокирует" and b["status"] == "открыто") else (COLOR[OK] if b["status"] == "закрыто" else COLOR[WARN])
+            h.append('<tr><td class="st" style="color:%s">%s</td><td>%s %s<div class="note">%s%s</div></td><td class="note" style="width:18%%">%s</td></tr>'
+                     % (c, e(b["class"]), e(b["id"]), e(b["what"]), e(b["evidence"]), (" · срез %d" % b["slice"]) if b.get("slice") else "", e(b["status"])))
+        h.append('</table>')
 
     h.append('<h2>Календарь: что сработает само</h2><table>')
     for day, what in calendar(st, today):

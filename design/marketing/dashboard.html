@@ -1,42 +1,78 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><title>Каркас</title><style>body{font:15px/1.45 Segoe UI,Arial,sans-serif;color:#1c1c1c;background:#fff;margin:24px auto;max-width:880px;padding:0 20px}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px}.sub{color:#666;margin:0 0 18px}.sum{display:flex;gap:10px;margin:12px 0}.sum div{flex:1;border:1px solid #ddd;border-radius:8px;padding:10px 14px}.sum b{display:block;font-size:26px}table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top}.st{white-space:nowrap;font-weight:600}.note{color:#666}.card{border:1px solid #ddd;border-radius:8px;padding:12px 14px;margin:10px 0}.card h3{margin:0 0 2px;font-size:15px}.row{display:flex;align-items:center;gap:10px;margin:22px 0 6px}.lab{width:170px}.val{width:52px;text-align:right;font-weight:600}.track{position:relative;flex:1;height:14px;background:#f0f0f0;border-radius:7px}.fill{height:14px;border-radius:7px}.tick{position:absolute;top:-5px;height:24px;border-left:2px solid #555}.tick span{position:absolute;top:-17px;left:-2px;font-size:11px;color:#555;white-space:nowrap}.tick.r span{left:auto;right:2px}ol{margin:6px 0;padding-left:22px}li{margin:4px 0}.cut li{color:#666}</style>
-<h1>Каркас: прочный или нет</h1><p class="sub">Проверено 14.12.2026. Пересобрать: python tools/marketing/selfcheck.py</p>
-<div class="sum"><div style="color:#2e7d4f"><b>13</b>держит</div><div style="color:#b7791f"><b>7</b>слабых мест</div><div style="color:#b83232"><b>3</b>дыр</div></div>
+<h1>Каркас: прочный или нет</h1><p class="sub">Проверено 16.12.2026. Пересобрать: python tools/marketing/selfcheck.py</p>
+<div class="sum"><div style="color:#2e7d4f"><b>16</b>держит</div><div style="color:#b7791f"><b>7</b>слабых мест</div><div style="color:#b83232"><b>7</b>дыр</div></div>
 <h2>Проверки</h2><table>
+<tr><td class="st" style="color:#b83232">дыра</td><td>Геймдизайн: на itch лежит билд с исправленным началом<div class="note">на itch билд 1, исправления в билде 2: новые игроки по-прежнему попадают в старое начало</div></td><td class="note" style="width:30%">плейтест: первые две минуты решают, останется ли игрок</td></tr>
+<tr><td class="st" style="color:#b83232">дыра</td><td>Геймдизайн: первый хват на скале не позже 10-й секунды<div class="note">в плейтесте игрок до скалы не дошёл</div></td><td class="note" style="width:30%">плейтест: первые две минуты решают, останется ли игрок</td></tr>
+<tr><td class="st" style="color:#b83232">дыра</td><td>Геймдизайн: игрок увидел альпиниста в первые две минуты<div class="note">нет</div></td><td class="note" style="width:30%">плейтест: первые две минуты решают, останется ли игрок</td></tr>
+<tr><td class="st" style="color:#b83232">дыра</td><td>В работе не больше 3 вещей сразу<div class="note">открыто: 4</div></td><td class="note" style="width:30%">канбан: предел незавершённой работы</td></tr>
 <tr><td class="st" style="color:#b83232">дыра</td><td>Звено «Деньги» измеряется<div class="note">продажи малой игры: продавать нечего</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
-<tr><td class="st" style="color:#b83232">дыра</td><td>Ссылка: Клип → ролик<div class="note">клипов для игроков ещё нет</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
 <tr><td class="st" style="color:#b83232">дыра</td><td>Ссылка: Флагман → малая платная игра<div class="note">в продаже нет ни одной</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
-<tr><td class="st" style="color:#b7791f">слабое место</td><td>Ссылка: Ролик → страница itch<div class="note">есть ли ссылка в описании вышедшего ролика, не проверено</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
+<tr><td class="st" style="color:#b83232">дыра</td><td>Автора не заставляют повторять и отвечать на вопросы<div class="note">сегодня по журналам сессий: новых просьб 23, ответов на вопросы ИИ 3, повторов и недовольства 7; потерь 10 при пределе 2</div></td><td class="note" style="width:30%">теория ограничений: система идёт со скоростью узкого места, а оно здесь автор</td></tr>
+<tr><td class="st" style="color:#b7791f">слабое место</td><td>Геймдизайн: исправления проверены новым игроком<div class="note">сделано в новом билде, но плейтеста ещё не было: Ф2, Ф3, Ф1, Ф4, Ф5, К1, К2, К3, К5, К4, П1, П2, П3, П4, П5, П6, П8, П9, П10</div></td><td class="note" style="width:30%">плейтест: первые две минуты решают, останется ли игрок</td></tr>
+<tr><td class="st" style="color:#b7791f">слабое место</td><td>Ссылка: Ролик → страница itch<div class="note">ссылка на itch стоит первой строкой описания с 15.12, но не кликается: каналу нужна разовая проверка YouTube для внешних ссылок</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
+<tr><td class="st" style="color:#b7791f">слабое место</td><td>Ссылка: Клип → ролик<div class="note">16.12 вышел трейлер для игроков https://youtu.be/1FyN6xLHNQc; к длинному ролику через «Связанное видео» не привязан</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
 <tr><td class="st" style="color:#b7791f">слабое место</td><td>Ссылка: Статья → страница itch<div class="note">ссылка под катом: 1 переход на 1,2 тыс. просмотров</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
-<tr><td class="st" style="color:#b7791f">слабое место</td><td>Ссылка: Страница itch → сериал<div class="note">текст со ссылками написан в itch_page.md, применён ли, не проверено</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
 <tr><td class="st" style="color:#b7791f">слабое место</td><td>Ссылка: Демо, экран конца → подписка<div class="note">кнопки YouTube и DTF есть, подписки на itch нет</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
-<tr><td class="st" style="color:#b7791f">слабое место</td><td>ИИ может публиковать сам<div class="note">нет входа в браузере: YouTube, itch, DTF</div></td><td class="note" style="width:30%">теория ограничений: система идёт со скоростью узкого места, а оно здесь автор</td></tr>
-<tr><td class="st" style="color:#b7791f">слабое место</td><td>Пороги стоят на данных<div class="note">без данных, по догадке ИИ: Переходы на itch, Скачивания демо</div></td><td class="note" style="width:30%">бережливый стартап: гипотеза и порог до опыта, решение по цифре</td></tr>
-<tr><td class="st" style="color:#b7791f">слабое место</td><td>Отбор даёт шаблоны<div class="note">шаблонов 0, кандидатов 4, мёртвого 9</div></td><td class="note" style="width:30%">отбор</td></tr>
-<tr><td class="st" style="color:#2e7d4f">держит</td><td>Критерии записаны до выхода<div class="note">3 из 3 новых попыток</div></td><td class="note" style="width:30%">бережливый стартап: гипотеза и порог до опыта, решение по цифре</td></tr>
+<tr><td class="st" style="color:#b7791f">слабое место</td><td>Пороги стоят на данных<div class="note">без данных, по догадке ИИ: Переходы на itch, Скачивания демо, Открытия поста DTF</div></td><td class="note" style="width:30%">бережливый стартап: гипотеза и порог до опыта, решение по цифре</td></tr>
+<tr><td class="st" style="color:#b7791f">слабое место</td><td>Отбор даёт шаблоны<div class="note">шаблонов 0, кандидатов 5, мёртвого 9</div></td><td class="note" style="width:30%">отбор</td></tr>
+<tr><td class="st" style="color:#2e7d4f">держит</td><td>Геймдизайн: в выпущенном билде нет блокирующих находок<div class="note">блокирующих находок нет</div></td><td class="note" style="width:30%">плейтест: первые две минуты решают, останется ли игрок</td></tr>
+<tr><td class="st" style="color:#2e7d4f">держит</td><td>Геймдизайн: у билда есть молчаливый плейтест с записью<div class="note">плейтест 2 от 2026-12-15: играл 0 с, дошёл: второй флажок; упал на первый и вышел</div></td><td class="note" style="width:30%">плейтест: первые две минуты решают, останется ли игрок</td></tr>
+<tr><td class="st" style="color:#2e7d4f">держит</td><td>Критерии записаны до выхода<div class="note">6 из 6 новых попыток</div></td><td class="note" style="width:30%">бережливый стартап: гипотеза и порог до опыта, решение по цифре</td></tr>
 <tr><td class="st" style="color:#2e7d4f">держит</td><td>Каждая новая попытка несёт одну правку из прошлых выводов<div class="note">у всех новых попыток записано, что изменено</div></td><td class="note" style="width:30%">цикл Деминга: план, дело, проверка, правка</td></tr>
-<tr><td class="st" style="color:#2e7d4f">держит</td><td>В работе не больше 3 вещей сразу<div class="note">открыто: 3</div></td><td class="note" style="width:30%">канбан: предел незавершённой работы</td></tr>
 <tr><td class="st" style="color:#2e7d4f">держит</td><td>Звено «Вход» измеряется<div class="note">показы и клики: 21,4 тыс. показов, CTR 0,9 %</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
 <tr><td class="st" style="color:#2e7d4f">держит</td><td>Звено «Лид» измеряется<div class="note">новые подписчики: 0</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
 <tr><td class="st" style="color:#2e7d4f">держит</td><td>Звено «Активация» измеряется<div class="note">скачивания демо: 2</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
 <tr><td class="st" style="color:#2e7d4f">держит</td><td>Цифры сняты через 48 часов<div class="note">по всем вышедшим</div></td><td class="note" style="width:30%">бережливый стартап: гипотеза и порог до опыта, решение по цифре</td></tr>
 <tr><td class="st" style="color:#2e7d4f">держит</td><td>Вердикт через 7 дней<div class="note">по всем, кому пора</div></td><td class="note" style="width:30%">цикл Деминга: план, дело, проверка, правка</td></tr>
+<tr><td class="st" style="color:#2e7d4f">держит</td><td>Ссылка: Страница itch → сериал<div class="note">проверено 15.12 на открытой странице itch: блок «Следите за проектом» внизу описания, кликабельные ссылки на канал YouTube и DTF</div></td><td class="note" style="width:30%">воронка AARRR: у каждого звена своя цифра</td></tr>
 <tr><td class="st" style="color:#2e7d4f">держит</td><td>Нагрузка на автора в выпуске<div class="note">3 действий при бюджете 5 (было 27)</div></td><td class="note" style="width:30%">теория ограничений: система идёт со скоростью узкого места, а оно здесь автор</td></tr>
-<tr><td class="st" style="color:#2e7d4f">держит</td><td>Предохранитель: у каждой декларативной вещи есть эталон или показ до работы<div class="note">8 вещей: 5 по эталону, 3 через показ</div></td><td class="note" style="width:30%">декларативный предохранитель: сначала показать, потом делать</td></tr>
+<tr><td class="st" style="color:#2e7d4f">держит</td><td>Предохранитель: у каждой декларативной вещи есть эталон или показ до работы<div class="note">14 вещей: 10 по эталону, 4 через показ</div></td><td class="note" style="width:30%">декларативный предохранитель: сначала показать, потом делать</td></tr>
 <tr><td class="st" style="color:#2e7d4f">держит</td><td>Предохранитель: переделок словами не больше 2<div class="note">ни одна вещь не зациклилась</div></td><td class="note" style="width:30%">декларативный предохранитель: сначала показать, потом делать</td></tr>
 <tr><td class="st" style="color:#2e7d4f">держит</td><td>В выпуске есть одна глупая ставка<div class="note">Клип «Альпинист сорвался!» со счётчиком ньютонов</div></td><td class="note" style="width:30%">решение автора 14.12: высокий риск ради большой награды</td></tr>
+<tr><td class="st" style="color:#2e7d4f">держит</td><td>ИИ может публиковать сам<div class="note">вход есть на всех площадках</div></td><td class="note" style="width:30%">теория ограничений: система идёт со скоростью узкого места, а оно здесь автор</td></tr>
 <tr><td class="st" style="color:#2e7d4f">держит</td><td>Публичные шаблоны без запрещённых знаков<div class="note">чисто</div></td><td class="note" style="width:30%">правило автора</td></tr>
 </table>
+<h2>Геймдизайн: находки плейтестов</h2><p class="note">геймдизайн: пока в выпущенном билде есть блокирующая находка плейтеста, новые зрители на этот билд не ведутся</p><table>
+<tr><td class="st" style="color:#b7791f">блокирует</td><td>Ф2 Со старта можно уйти назад в тёмную приёмную<div class="note">плейтест 1, 2:15–3:05 · срез 1</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">блокирует</td><td>Ф3 В приёмной тело проходит сквозь геометрию (или так выглядит)<div class="note">плейтест 1: «через текстуры можно пройти» · срез 1</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">блокирует</td><td>Ф1 На старте нет ориентира, куда идти<div class="note">плейтест 1, 0:14 и разворот на 2:00 · срез 2</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">блокирует</td><td>Ф4 Первые 25 секунд пути это ползание по ровному без решений<div class="note">плейтест 1, 3:45–4:10; слова автора про «бесконечный вариант шагов» · срез 3</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">блокирует</td><td>Ф5 За две минуты не видно ни альпиниста, ни высоты, ни опасности<div class="note">плейтест 1: «я его не вижу и не видел», «мне ничего не угрожает» · срез 4</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>А5 Подёргивание на медленном участке<div class="note">слова автора, 4:46</div></td><td class="note" style="width:18%">открыто</td></tr>
+<tr><td class="st" style="color:#b7791f">замысел</td><td>М6 Тон не считывается: трагедия или чёрная комедия<div class="note">плейтест 1, 15:21</div></td><td class="note" style="width:18%">решает автор</td></tr>
+<tr><td class="st" style="color:#b7791f">мотивация</td><td>М4 Нет малых наград по пути, награда только в конце<div class="note">плейтест 1: «где дофамин»</div></td><td class="note" style="width:18%">открыто</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>К1 Несколько разных музыкальных дорожек звучат одновременно<div class="note">игрок с DTF 16.12: «наслоение одной музыки на другую»</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>К2 Подъёмник управляется с 25 м, подсказка видна с 7 м<div class="note">игрок с DTF 16.12</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>К3 Вздохи альпиниста слышны у первого флажка и читаются как шум<div class="note">игрок с DTF 16.12</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">блокирует</td><td>К5 После срыва игрок не вспоминает про возврат к отметке и выходит<div class="note">игрок с DTF 16.12: «упал со второго чекпоинта на первый и вышел»</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">блокирует</td><td>К4 Где-то на пути тело проходит сквозь геометрию<div class="note">игрок с DTF 16.12 и тестер 15.12; место не названо</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">замысел</td><td>К11 Робот не читается на картинках: люди не понимают, где он<div class="note">два комментария на DTF 16.12</div></td><td class="note" style="width:18%">решает автор</td></tr>
+<tr><td class="st" style="color:#b7791f">замысел</td><td>К6 Внешний вид: «сочнее текстуры», рисованный стиль как в Cairn<div class="note">игрок с DTF 16.12</div></td><td class="note" style="width:18%">решает автор</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>П1 Показ в начале пропускался любым кликом<div class="note">автор, игра в билд 2 в редакторе 16.12</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>П2 Камера в показе разворачивалась на 180° и обратно<div class="note">автор, игра в билд 2 в редакторе 16.12</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>П3 Метка цели дёргается<div class="note">автор, игра в билд 2 в редакторе 16.12</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">блокирует</td><td>П4 Расстояния на карте велики: долго ползти без решений, для обучения хватит пары шагов<div class="note">автор, игра в билд 2 в редакторе 16.12; замер: склон с камнями 14 м до флажка «Начало тропы», до альпиниста 33 м по ходу</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>П5 У приёмной снаружи растворяются детали обшивки<div class="note">автор, игра в билд 2 в редакторе 16.12</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>П6 Камера подёргивается, когда тело стоит и крутится только мышь<div class="note">автор, игра в билд 2 в редакторе 16.12; видео автора не найдено</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>П7 У стены приёмной камера подъезжает вплотную к роботу<div class="note">автор, игра в билд 2 в редакторе 16.12</div></td><td class="note" style="width:18%">решает автор</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>П8 На финальном экране нет кнопки рестарта<div class="note">автор, игра в билд 2 в редакторе 16.12</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">ощущение</td><td>П9 Нет ограничения кадров, автоподбора графики, настроек графики, звука и языка<div class="note">автор, игра в билд 2 в редакторе 16.12</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+<tr><td class="st" style="color:#b7791f">блокирует</td><td>П10 Путь по ровному скучен и тяжёл, можно уйти не туда; идея автора: конвейер везёт к камням, а с альпинистом на спине к двери<div class="note">автор, игра в билд 2 в редакторе 16.12</div></td><td class="note" style="width:18%">ждёт плейтеста</td></tr>
+</table>
 <h2>Календарь: что сработает само</h2><table>
-<tr><td class="st">15.12</td><td>№6 выходит: Итоговый ролик главы 1</td></tr>
-<tr><td class="st">15.12</td><td>№7 выходит: Клипы для игроков</td></tr>
-<tr><td class="st">15.12</td><td>№8 выходит: Статья к итоговому ролику</td></tr>
+<tr><td class="st">16.12</td><td>№10 выходит: Страница, вариант C: гифка выше текста, первая строка с глаголом игрока, тёмная тема</td></tr>
+<tr><td class="st">16.12</td><td>№11 выходит: Трейлер для игроков «One arm. No legs. Don&#x27;t drop him. Metroidvany free demo»</td></tr>
 <tr><td class="st">17.12</td><td>№6: снимок цифр через 48 часов</td></tr>
 <tr><td class="st">17.12</td><td>№7: снимок цифр через 48 часов</td></tr>
-<tr><td class="st">17.12</td><td>№8: снимок цифр через 48 часов</td></tr>
+<tr><td class="st">18.12</td><td>№10: снимок цифр через 48 часов</td></tr>
+<tr><td class="st">18.12</td><td>№11: снимок цифр через 48 часов</td></tr>
 <tr><td class="st">20.12</td><td>№4: снимок и вердикт</td></tr>
 <tr><td class="st">22.12</td><td>№6: снимок и вердикт</td></tr>
 <tr><td class="st">22.12</td><td>№7: снимок и вердикт</td></tr>
-<tr><td class="st">22.12</td><td>№8: снимок и вердикт</td></tr>
+<tr><td class="st">22.12</td><td>№9: снимок и вердикт</td></tr>
+<tr><td class="st">23.12</td><td>№10: снимок и вердикт</td></tr>
+<tr><td class="st">23.12</td><td>№11: снимок и вердикт</td></tr>
 </table>
 <h2>Ваши действия в выпуске 15.12: 3 вместо 27</h2><ol>
 <li>Проба 20 секунд: «да» или «не то»<div class="note">предохранитель: уют и надписи вместо голоса показаны до полной сборки</div></li>
@@ -62,16 +98,22 @@
 <tr><td class="st" style="color:#2e7d4f">по эталону</td><td>Стиль клипов<div class="note">Что увидите: первый клип целиком</div></td></tr>
 <tr><td class="st" style="color:#b7791f">сначала проба</td><td>Глупая ставка: клип «Альпинист сорвался!» со счётчиком ньютонов<div class="note">Что увидите: сам клип, 20–30 секунд</div></td></tr>
 <tr><td class="st" style="color:#2e7d4f">по эталону</td><td>Тон статьи<div class="note">Что увидите: просмотр в html</div></td></tr>
-</table><p class="note">Эталонов записано: 8. Значок; Название; Монтаж длинного ролика; Короткий ролик; Статья на DTF; Знаки в публичных текстах; Порядок части сериала; Числа.</p>
+<tr><td class="st" style="color:#2e7d4f">по эталону</td><td>Тон описания страницы itch<div class="note">Что увидите: текст варианта B и макет первого экрана A против B</div></td></tr>
+<tr><td class="st" style="color:#b7791f">сначала проба</td><td>DTF: пост про провал с настоящими малыми числами<div class="note">Что увидите: статья целиком в черновике DTF и лист картинок check.jpg</div></td></tr>
+<tr><td class="st" style="color:#2e7d4f">по эталону</td><td>Ролик-шапка для DTF и гифка для itch<div class="note">Что увидите: первая версия показана и поставлена 15.12; автор: «кривой»</div></td></tr>
+<tr><td class="st" style="color:#2e7d4f">по эталону</td><td>Гифки страницы itch, вторая версия (с собранной игры)<div class="note">Что увидите: лист design/marketing/gif_02/sheet.jpg; первая версия с автозапусков exe отклонена («сам снимай, есть записи»), вторая из записи игры автора принята словом «грузи»</div></td></tr>
+<tr><td class="st" style="color:#2e7d4f">по эталону</td><td>Вид страницы itch: цвета фона, текста, кнопки<div class="note">Что увидите: кадр «было и стало» design/marketing/gif_02/theme_probe.jpg; «да» автора 16.12</div></td></tr>
+<tr><td class="st" style="color:#2e7d4f">по эталону</td><td>Трейлер для YouTube<div class="note">Что увидите: draft0 отклонён, draft1_fast_en принят словом «публикуй»</div></td></tr>
+</table><p class="note">Эталонов записано: 14. Значок; Название; Монтаж длинного ролика; Короткий ролик; Статья на DTF; Знаки в публичных текстах; Порядок части сериала; Числа; Описание страницы itch; Шапка поста и страницы игры; Призыв подписаться; Вид страницы itch; Гифки страницы игры; Трейлер игры.</p>
 <h2>Публикация</h2><p>ИИ публикует сам после «да» автора на конкретный пакет в текущем разговоре. Задача по расписанию не публикует никогда.</p><p class="note">Запрещено всё, что стоит денег: покупки, платное продвижение, подписки, платные тарифы, пожертвования. Формы оплаты ИИ не открывает.</p><ol>
 <li>загрузить закрыто или по ссылке</li>
 <li>проверить: значок тот, ссылки кликаются, текст без запрещённых знаков</li>
 <li>открыть для всех</li>
 <li>записать адреса в state.json</li>
 </ol><table>
-<tr><td class="st" style="color:#b7791f">входа нет</td><td>YouTube<div class="note">страница входа Google</div></td></tr>
-<tr><td class="st" style="color:#b7791f">входа нет</td><td>itch<div class="note">проверка «вы не бот» и вход</div></td></tr>
-<tr><td class="st" style="color:#b7791f">входа нет</td><td>DTF<div class="note">кнопка «Войти»</div></td></tr>
+<tr><td class="st" style="color:#2e7d4f">вход есть</td><td>YouTube<div class="note">вход есть в Chrome на этом компьютере; Студия открывается, статистика и редактор ролика читаются. Загрузка файла не пробовалась</div></td></tr>
+<tr><td class="st" style="color:#2e7d4f">вход есть</td><td>itch<div class="note">вход есть в Google Chrome на этом компьютере (расширение Claude поставлено 15.12); встроенный браузер упирается в проверку «вы не бот». 16.12: картинки ИИ загружает сам через file_upload расширения: в редакторе перехватить создаваемое кнопкой Add screenshots поле файла (подмена HTMLInputElement.prototype.click), вставить его в body и передать файлы, до 10 МБ за вызов</div></td></tr>
+<tr><td class="st" style="color:#2e7d4f">вход есть</td><td>DTF<div class="note">вход есть в Chrome на этом компьютере; редактор открывается кнопкой «Написать» при ширине окна от 1400, текст набирается с абзацами, черновик сохраняется сам. Проверено 15.12 на черновике, без публикации. Картинки ИИ вставить не может: редактор открывает окно выбора файла Windows</div></td></tr>
 </table>
 <h2>Слои: кто что делает</h2><table>
 <tr><td class="st">Скрипты</td><td>никто, работает само<div class="note">preflight, selfcheck, сборщики ролика, значков, статьи, клипов; панель; календарь</div></td></tr>
@@ -81,12 +123,12 @@
 </table>
 <h2>Попытки против порогов</h2>
 <div class="card"><h3>№1 · 06.12 · YouTube · Ролик про гору</h3>
-<div class="note">21,4 тыс. показов, 510 просмотров, 226 уникальных</div>
+<div class="note">21,4 тыс. показов, 512 просмотров, 235 уникальных, 5,4 ч, средний просмотр 1:10 (13 %), лайки 93,3 %</div>
 <div class="row"><div class="lab">CTR, %</div><div class="track"><div class="fill" style="width:14.4%;background:#b7791f"></div><div class="tick" style="left:14.4%"><span>минимум 0,9</span></div><div class="tick r" style="left:80.0%"><span>готово 5</span></div></div><div class="val" style="color:#b7791f">0,9</div></div>
 <div class="row"><div class="lab">Остаётся на 0:30, %</div><div class="track"><div class="fill" style="width:52.3%;background:#b83232"></div><div class="tick" style="left:52.6%"><span>минимум 46</span></div><div class="tick r" style="left:80.0%"><span>готово 70</span></div></div><div class="val" style="color:#b83232">45,8</div></div>
 <div class="row"><div class="lab">Подписчики</div><div class="track"><div class="fill" style="width:0.6%;background:#b83232"></div><div class="tick" style="left:20.0%"><span>минимум 1</span></div><div class="tick r" style="left:80.0%"><span>готово 4</span></div></div><div class="val" style="color:#b83232">0</div></div>
 <div class="row"><div class="lab">Переходы на itch</div><div class="track"><div class="fill" style="width:0.6%;background:#b83232"></div><div class="tick" style="left:16.0%"><span>минимум 2</span></div><div class="tick r" style="left:80.0%"><span>готово 10</span></div></div><div class="val" style="color:#b83232">0</div></div>
-<div class="note" style="margin-top:8px">Скрытая статистика: уникальных зрителей: 226; новых зрителей, %: 96; постоянных зрителей, %: 0; главная, %: 62; рекомендуемые, %: 34.8; соседи в рекомендуемых: случайные, по 1,1 %</div>
+<div class="note" style="margin-top:8px">Скрытая статистика: уникальных зрителей: 235; новых зрителей, %: 96; постоянных зрителей, %: 0; главная, %: 62; рекомендуемые, %: 34.8; соседи в рекомендуемых: случайные, по 1,1 %; заинтересованных просмотров с показов: 200; внешние источники, %: 1.0; из внешних: itch.io, %: 80; поиск на YouTube: недостаточно данных; просмотров за последние 48 часов: 8; аудитория: мужчины 25-34, Россия 59 %; вывод по ссылкам: люди идут с itch на YouTube (встроенный ролик), а не с YouTube на itch: в описании ролика ссылки на игру нет; ссылка на itch в описании: добавлена первой строкой 15.12; YouTube пишет, что внешние ссылки не кликаются, пока канал не прошёл разовую проверку</div>
 <div class="note" style="margin-top:8px">Вердикт: Значок в мёртвое. Ролик годится для смены значка и названия вместе</div>
 </div>
 <div class="card"><h3>№2 · 06.12 · DTF · Статья про экономику</h3>
@@ -100,7 +142,7 @@
 <div class="note" style="margin-top:8px">Вердикт: Заголовок и ссылка под катом в мёртвое</div>
 </div>
 <div class="card"><h3>№4 · 13.12 · itch · Демо «Гора 01»</h3>
-<div class="note">16 просмотров страницы</div>
+<div class="note">19 просмотров страницы на 15.12 (было 16 на 14.12); вариант A описания</div>
 <div class="row"><div class="lab">Скачивания демо</div><div class="track"><div class="fill" style="width:16.0%;background:#b83232"></div><div class="tick" style="left:24.0%"><span>минимум 3</span></div><div class="tick r" style="left:80.0%"><span>готово 10</span></div></div><div class="val" style="color:#b83232">2</div></div>
 <div class="note" style="margin-top:8px">Вердикт: рано, ждём 7 дней</div>
 </div>
@@ -110,7 +152,23 @@
 <div class="card"><h3>№7 · 15.12 · YouTube · Клипы для игроков</h3>
 <div class="note">Ещё не вышло. Критерии записаны: да. Правка из прошлых выводов: Вход для игроков: клип про игру вместо девлога, привязан к длинному ролику</div>
 </div>
-<div class="card"><h3>№8 · 15.12 · DTF · Статья к итоговому ролику</h3>
-<div class="note">Ещё не вышло. Критерии записаны: да. Правка из прошлых выводов: Ссылка на itch до ката; заголовок с крючком вместо «Вышла демо»</div>
+<div class="card"><h3>№8 · 15.12 · DTF · Статья «Демку скачали два человека. Разбираю, где я ошибся»</h3>
+<div class="note">Опубликована автором 15.12, гифка геймплея в начале (решение автора). Статистика DTF на утро 16.12 (снимок design/marketing/dtf_02/stats_2026-12-16.png): 2583 показа в лентах, 359 открытий поста, 250 дочитываний, время в посте 0:26, 22 комментария, 4 реакции, 3 закладки, 9 кликов по ссылкам. Число «3,5 тыс.» под постом это сумма взаимодействий, а не просмотры</div>
+<div class="row"><div class="lab">Переходы на itch</div><div class="track"><div class="fill" style="width:72.0%;background:#b7791f"></div><div class="tick" style="left:16.0%"><span>минимум 2</span></div><div class="tick r" style="left:80.0%"><span>готово 10</span></div></div><div class="val" style="color:#b7791f">9</div></div>
+<div class="row"><div class="lab">Взаимодействия с постом DTF (число под постом)</div><div class="track"><div class="fill" style="width:28.0%;background:#b7791f"></div><div class="tick" style="left:9.6%"><span>минимум 1200</span></div><div class="tick r" style="left:80.0%"><span>готово 10000</span></div></div><div class="val" style="color:#b7791f">3500</div></div>
+<div class="row"><div class="lab">Открытия поста DTF</div><div class="track"><div class="fill" style="width:9.6%;background:#b83232"></div><div class="tick" style="left:9.6%"><span>минимум 360</span></div><div class="tick r" style="left:80.0%"><span>готово 3000</span></div></div><div class="val" style="color:#b83232">359</div></div>
+<div class="note" style="margin-top:8px">Скрытая статистика: главный комментарий (3 лайка): «+2 майнера получается»; прямой отказ: «Не доверяю ичи, оттуда ничего не качаю… я бы протестила, но с ичи»; куда советуют: Steam, VK Play; соседний пост в рекомендациях: «Я сделала свою игру мечты за 30 дней… заработала $17», 43 тыс. просмотров; вывод: барьер не в тексте страницы, а в доверии к скачиванию exe с itch; открытий на 100 показов: 13.9; дочитываний на 100 открытий: 69.6; кликов по ссылке на 100 открытий: 2.5; пик показов: около полуночи, первые 4 часа; к утру показы упали втрое; что сработало: заголовок с потерей и настоящим числом; гифка первым экраном; тема «Инди»; вечерняя публикация</div>
+<div class="note" style="margin-top:8px">Вердикт: Лучший пост блога: 22 комментария против 1–2 у прошлых. Формат в кандидаты. Слабое место прежнее: до игры доходят 9 человек из 359 открывших</div>
 </div>
-<p class="note">Откуда пороги: CTR, %: минимум: гора 06.12; готово: решение автора 05.12; Остаётся на 0:30, %: минимум: гора; готово: решение автора 05.12; Подписчики: минимум: больше нуля; готово: уровень тюрьмы, 1 на 250 просмотров; Переходы на itch: предложение ИИ; Скачивания демо: предложение ИИ.</p>
+<div class="card"><h3>№9 · 15.12 · itch · Страница, вариант B описания</h3>
+<div class="note">Вариант B стоит с 15.12. После замены: 22 просмотра страницы и 3 скачивания (всего 41 и 5). База A была 2 на 19. Выборка мала. На момент замены на вариант C (16.12, 12:15): 24 просмотра и 3 скачивания при B, всего 43 и 5</div>
+<div class="row"><div class="lab">Скачивания демо</div><div class="track"><div class="fill" style="width:24.0%;background:#b7791f"></div><div class="tick" style="left:24.0%"><span>минимум 3</span></div><div class="tick r" style="left:80.0%"><span>готово 10</span></div></div><div class="val" style="color:#b7791f">3</div></div>
+<div class="note" style="margin-top:8px">Вердикт: рано, ждём 7 дней</div>
+</div>
+<div class="card"><h3>№10 · 16.12 · itch · Страница, вариант C: гифка выше текста, первая строка с глаголом игрока, тёмная тема</h3>
+<div class="note">Ещё не вышло. Критерии записаны: да. Правка из прошлых выводов: Меняется одно обещание, первый экран: гифка геймплея стоит до любого текста, первая строка говорит, что делает игрок («Вы ведёте однорукого робота вверх по горе, и каждый захват это решение»). Остальной текст, инструкция, теги и файл игры как в B. Критерий (раздел 6, «Страница itch»): смотрим на следующих 100 просмотрах после сохранения; готово: 1 скачивание на 10 просмотров; повтор: ниже, значит менять обложку и первую гифку; откат: второй провал подряд, значит дело в крючке, а не в странице. Сравнение с B (3 на 22) только как направление. Тема оформления поставлена вместе с C: цифрами эти две правки не разделить. Известное ограничение: гифки сняты в редакторе на состоянии после билда 2, а на странице лежит билд 1; робот хорошо читается в двух гифках из четырёх, под альпинистом его не видно</div>
+</div>
+<div class="card"><h3>№11 · 16.12 · YouTube · Трейлер для игроков «One arm. No legs. Don&#x27;t drop him. Metroidvany free demo»</h3>
+<div class="note">Ещё не вышло. Критерии записаны: да. Правка из прошлых выводов: Новое звено: вход для игроков, а не для зрителей сериала. Ролик про игру без слова «разработка», без русского языка, 18 секунд, первый кадр действие. Критерии записаны в день публикации, до первых цифр (раздел 6): значок и название, через 2-3 часа: минимум CTR выше 0,9 %, готово от 5 %; переход на itch за 48 часов: минимум больше 1 перехода с YouTube, готово 1 на 100 просмотров; подписка за 7 дней: минимум больше нуля. Откат: показы стоят и переходов ноль, значит трейлер на канале сериала не находит игроков, нести его на другой вход (страница itch, статья), а не перемонтировать</div>
+</div>
+<p class="note">Откуда пороги: CTR, %: минимум: гора 06.12; готово: решение автора 05.12; Остаётся на 0:30, %: минимум: гора; готово: решение автора 05.12; Подписчики: минимум: больше нуля; готово: уровень тюрьмы, 1 на 250 просмотров; Переходы на itch: предложение ИИ; Скачивания демо: предложение ИИ; Взаимодействия с постом DTF (число под постом): минимум: два прошлых поста по 1,2 тыс.; готово: цель автора 15.12; Открытия поста DTF: минимум: пост 15.12 (359 открытий); готово: предложение ИИ, пересчёт цели автора «10 тыс.» из взаимодействий в открытия.</p>

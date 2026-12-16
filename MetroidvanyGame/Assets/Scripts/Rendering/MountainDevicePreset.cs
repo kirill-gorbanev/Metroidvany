@@ -38,7 +38,6 @@ namespace Fortress.Rendering
 
         Device applied = Device.Normal;
         MountainAtmosphere atmo;
-        MountainAtmosphere.Level[] atmoWas;
         Terrain terrain; float terrainWas;
         readonly List<CustomPassVolume> passesOff = new List<CustomPassVolume>();
         HDAdditionalCameraData camHd; bool camCustomWas; FrameSettingsOverrideMask camMaskWas; FrameSettings camFsWas;
@@ -84,32 +83,48 @@ namespace Fortress.Rendering
             if (quit) { yield return new WaitForSecondsRealtime(1f); Application.Quit(); }
         }
 
-        void OnDisable() { if (applied == Device.Weak) Restore(); }
+        void OnDisable()
+        {
+            if (applied == Device.Weak) Restore();
+            if (atmo && sceneLevels != null) { Clouds = Particles = true; Compose(-1); composed = -1; }
+        }
 
         void LateUpdate()
         {
             if (!Application.isPlaying) return;
             if (device != applied) { if (device == Device.Weak) ApplyWeak(); else Restore(); }
+            int key = (int)applied * 4 + (Clouds ? 2 : 0) + (Particles ? 1 : 0);
+            if (key != composed) Compose(key);
             // камеру героя могут пересоздать — пресет догоняет новую
             if (applied == Device.Weak) { var c = Camera.main; var hd = c ? c.GetComponent<HDAdditionalCameraData>() : null; if (hd != camHd) { RestoreCamera(); ApplyCamera(hd); } }
+        }
+
+        /// <summary>Выключатели игрока поверх пресета (настройки в паузе): облака и мгла (слои 8 и 10), снег и позёмка (слои 4 и 5).</summary>
+        public static bool Clouds = true, Particles = true;
+        int composed = -1; MountainAtmosphere.Level[] sceneLevels;
+
+        /// <summary>Уровни слоёв атмосферы = как в сцене → «Низко» на слабом устройстве → выключатели игрока.
+        /// На «Низко»: 2 каскада тени на 60 м, без мягкого свечения, снег 2000 хлопьев, облака 90 клубов вместо 260, мгла 60 вместо 160.</summary>
+        void Compose(int key)
+        {
+            composed = key;
+            if (!atmo) { atmo = GetComponent<MountainAtmosphere>(); if (!atmo) atmo = FindAnyObjectByType<MountainAtmosphere>(); }
+            if (!atmo) return;
+            if (sceneLevels == null) sceneLevels = new[] { atmo.lightSky, atmo.fogAir, atmo.post, atmo.snow, atmo.wind, atmo.heightLight, atmo.heroLight, atmo.cloudsBelow, atmo.frost, atmo.borderMist };
+            var l = (MountainAtmosphere.Level[])sceneLevels.Clone();
+            if (applied == Device.Weak) for (int i = 0; i < l.Length; i++) l[i] = Low(l[i]);
+            if (!Clouds) l[7] = l[9] = MountainAtmosphere.Level.Off;
+            if (!Particles) l[3] = l[4] = MountainAtmosphere.Level.Off;
+            atmo.lightSky = l[0]; atmo.fogAir = l[1]; atmo.post = l[2]; atmo.snow = l[3]; atmo.wind = l[4]; atmo.heightLight = l[5];
+            atmo.heroLight = l[6]; atmo.cloudsBelow = l[7]; atmo.frost = l[8]; atmo.borderMist = l[9];
+            atmo.Apply();
         }
 
         void ApplyWeak()
         {
             applied = Device.Weak;
             atmo = GetComponent<MountainAtmosphere>(); if (!atmo) atmo = FindAnyObjectByType<MountainAtmosphere>();
-            if (atmo)
-            {
-                atmoWas = new[] { atmo.lightSky, atmo.fogAir, atmo.post, atmo.snow, atmo.wind, atmo.heightLight, atmo.heroLight, atmo.cloudsBelow, atmo.frost, atmo.borderMist };
-                atmo.lightSky = Low(atmo.lightSky); atmo.fogAir = Low(atmo.fogAir); atmo.post = Low(atmo.post);
-                atmo.snow = Low(atmo.snow); atmo.wind = Low(atmo.wind);
-                atmo.heightLight = Low(atmo.heightLight);   // слой 6: на Низко — только температура и сила солнца (сессия атмосферы: цена в шуме)
-                atmo.heroLight = Low(atmo.heroLight);       // слой 7: свет робота 7 м (без теней на всех уровнях)
-                atmo.cloudsBelow = Low(atmo.cloudsBelow);   // слой 8: 90 клубов вместо 260
-                atmo.frost = Low(atmo.frost);               // слой 9: иней без искажения (цена прохода та же, ≈0.05–0.1 мс; Off сэкономил бы её)
-                atmo.borderMist = Low(atmo.borderMist);     // слой 10: мгла на границах, 60 клубов вместо 160
-                atmo.Apply();
-            }
+            // слои атмосферы выставляет Compose: пресет и выключатели игрока (облака, снег) складываются в одном месте
             terrain = Terrain.activeTerrain;
             if (terrain) { terrainWas = terrain.heightmapPixelError; terrain.heightmapPixelError = Mathf.Max(terrainWas, terrainPixelError); }
             mipWas = QualitySettings.globalTextureMipmapLimit;
@@ -145,12 +160,6 @@ namespace Fortress.Rendering
         void Restore()
         {
             applied = Device.Normal;
-            if (atmo && atmoWas != null)
-            {
-                atmo.lightSky = atmoWas[0]; atmo.fogAir = atmoWas[1]; atmo.post = atmoWas[2]; atmo.snow = atmoWas[3]; atmo.wind = atmoWas[4]; atmo.heightLight = atmoWas[5];
-                atmo.heroLight = atmoWas[6]; atmo.cloudsBelow = atmoWas[7]; atmo.frost = atmoWas[8]; atmo.borderMist = atmoWas[9];
-                atmo.Apply();
-            }
             if (terrain) terrain.heightmapPixelError = terrainWas;
             QualitySettings.globalTextureMipmapLimit = mipWas;
             foreach (var v in passesOff) if (v) v.enabled = true;

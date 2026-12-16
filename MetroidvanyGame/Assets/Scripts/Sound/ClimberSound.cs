@@ -30,7 +30,7 @@ namespace Fortress.Sound
             bell = new AudioClip[n]; n = 0; foreach (var c in all) if (c.name.StartsWith("bell_")) bell[n++] = c;
             var go = new GameObject("дыхание"); go.transform.SetParent(transform, false);
             breathSrc = go.AddComponent<AudioSource>(); breathSrc.clip = breath; breathSrc.playOnAwake = false; breathSrc.spatialBlend = 1f;
-            breathSrc.minDistance = 2f; breathSrc.maxDistance = 25f; breathSrc.rolloffMode = AudioRolloffMode.Linear;
+            breathSrc.minDistance = 1.5f; breathSrc.maxDistance = 9f;      // билд 2: было 2 / 25 м — вздохи были слышны у флажка «Начало тропы» и читались как случайный шум breathSrc.rolloffMode = AudioRolloffMode.Linear;
             robotBreaks = PfRobotBreak.Breaks; deliveries = PfBodyShop.Deliveries; lastFlag = PfRun.Last; ended = PfDemoEnd.Ended;
             breathNext = Time.unscaledTime + 3f;
         }

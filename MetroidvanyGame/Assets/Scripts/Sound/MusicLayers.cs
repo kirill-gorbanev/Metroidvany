@@ -10,15 +10,18 @@ namespace Fortress.Sound
     /// по плавным кривым — стыков нет. Дорожки разные, не стемы одной вещи: сведение — только громкостью.</summary>
     public sealed class MusicLayers : MonoBehaviour
     {
-        [Range(0f, 1f)] public float farGain = 0.70f, midGain = 0.36f, nearGain = 0.26f;
-        public Vector2 farCross = new Vector2(0.35f, 0.75f);          // высоты (доли), между которыми дальний слой переходит с низкого на высокий
+        [Range(0f, 1f)] public float farGain = 0.70f, midGain = 0.36f, nearGain = 0.26f;      // средний и ближний звучат, только если в PfTuning снята галка musicOneTrack
+        public Vector2 farCross = new Vector2(0.50f, 0.60f);          // билд 2: было 0.35–0.75 — две разные дорожки звучали вместе на половине горы          // высоты (доли), между которыми дальний слой переходит с низкого на высокий
         public Vector2 midTau = new Vector2(3f, 15f);                 // рост / спад, с
         public Vector2 nearTau = new Vector2(1.5f, 10f);
         public float duckTau = 1.2f;
         [Tooltip("Срез басов музыки, Гц (автор 13.12: «басы сильно бьют»): ниже этой частоты слой не играет. Ближний слой режется выше — в нём пульс.")]
         public float bassCut = 160f, nearBassCut = 260f;
 
-        AudioSource far0, far1, mid, near;
+        AudioSource far0, far1, mid, near; readonly System.Collections.Generic.List<AudioHighPassFilter> cuts = new System.Collections.Generic.List<AudioHighPassFilter>();
+        bool upper; float lastCut = -1f;
+        /// <summary>Сколько дорожек музыки сейчас слышно (громкость больше 0,01) — для проверок.</summary>
+        public int Audible { get { int n = 0; foreach (var a in new[] { far0, far1, mid, near }) if (a && a.volume > 0.01f) n++; return n; } }
         float vFar0, vFar1, vMid, vNear, activity, danger, duck = 1f, duckUntil, duckLevel = 1f;
         float prevY; bool havePrev; float fall;
         int robotBreaks, deliveries; bool alive = true;
@@ -30,6 +33,7 @@ namespace Fortress.Sound
             var a = go.AddComponent<AudioSource>(); a.clip = Resources.Load<AudioClip>("MountainSound/music/" + clip);
             a.loop = true; a.playOnAwake = false; a.spatialBlend = 0f; a.volume = 0f; a.priority = 32;
             var hp = go.AddComponent<AudioHighPassFilter>(); hp.cutoffFrequency = clip == "near" ? nearBassCut : bassCut; hp.highpassResonanceQ = 1f;
+            cuts.Add(hp);
             return a;
         }
 
@@ -82,16 +86,25 @@ namespace Fortress.Sound
             if (cl && cl.Alive && cl.Hooked) dang = Mathf.Max(dang, 0.35f + 0.5f * Mathf.Clamp01(cl.PeakForce / 3500f));
             activity = Follow(activity, act, dt, midTau); danger = Follow(danger, dang, dt, nearTau);
 
-            // дальний: плавный переход низ → верх по высоте (равная мощность)
-            float x = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(farCross.x, farCross.y, h));
+            // ОДНА ДОРОЖКА (автор 16.12, второй раз после билда 2: «накладывается друг на друга и давит басами»). В билде 2 дальний слой
+            // только приглушался до 10 %, а средний входил поверх при каждом движении робота — две разные вещи звучали вместе почти всё время.
+            // Теперь играет один дальний слой: внизу «низ», наверху «верх», переключение по высоте с гистерезисом и одним переходом за 3 с.
+            var tune = Fortress.Platformer.PfTuning.Live; bool one = tune.musicOneTrack;
+            if (tune.musicBassCut != lastCut) { lastCut = tune.musicBassCut; foreach (var c in cuts) c.cutoffFrequency = c.gameObject.name.Contains("ближний") ? Mathf.Max(nearBassCut, lastCut) : lastCut; }
+            if (h > farCross.y) upper = true; else if (h < farCross.x) upper = false;
+            float x = one ? (upper ? 1f : 0f) : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(farCross.x, farCross.y, h));
             float tFar0 = Mathf.Cos(x * Mathf.PI * 0.5f), tFar1 = Mathf.Sin(x * Mathf.PI * 0.5f);
             float baseFar = farGain * (0.8f + 0.2f * h);                          // пол у подножия: музыка слышна с первой секунды
             float mv = MountainSound.MusicVol * duck * SoundPool.Duck;               // под одиночные звуки музыка отступает
-            float dFar = (1f - 0.7f * danger);                                  // в напряжении дальний отходит, ближний выходит
-            vFar0 = Follow(vFar0, baseFar * tFar0 * dFar, dt, new Vector2(1.5f, 2.5f));
-            vFar1 = Follow(vFar1, baseFar * tFar1 * dFar, dt, new Vector2(1.5f, 2.5f));
-            vMid = Follow(vMid, midGain * activity * (0.4f + 0.6f * h), dt, new Vector2(0.5f, 1.5f));
-            vNear = Follow(vNear, nearGain * danger, dt, new Vector2(0.5f, 1.5f));
+            // билд 2 (игрок с DTF 16.12: «наслоение одной музыки на другую»): слышна одна дорожка — кто громче по смыслу, тот глушит остальные
+            float lead = one ? 0f : Mathf.Max(danger, 0.85f * activity);        // средний и ближний вышли — дальний уходит почти целиком
+            float dFar = 1f - 0.9f * Mathf.SmoothStep(0f, 1f, lead);
+            float layers = one ? 0f : 1f;
+            var farTau = one ? new Vector2(1.0f, 1.0f) : new Vector2(1.5f, 2.5f);    // одна дорожка: старая уходит так же быстро, как входит новая (переход около 3 с)
+            vFar0 = Follow(vFar0, baseFar * tFar0 * dFar, dt, farTau);
+            vFar1 = Follow(vFar1, baseFar * tFar1 * dFar, dt, farTau);
+            vMid = Follow(vMid, layers * midGain * activity * (0.4f + 0.6f * h) * (1f - 0.9f * Mathf.SmoothStep(0f, 1f, danger)), dt, new Vector2(0.5f, 1.5f));   // в напряжении средний уступает ближнему
+            vNear = Follow(vNear, layers * nearGain * danger, dt, new Vector2(0.5f, 1.5f));
             far0.volume = vFar0 * mv; far1.volume = vFar1 * mv; mid.volume = vMid * mv; near.volume = vNear * mv;
         }
     }

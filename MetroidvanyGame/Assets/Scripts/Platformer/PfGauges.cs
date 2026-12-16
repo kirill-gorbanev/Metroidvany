@@ -28,13 +28,13 @@ namespace Fortress.Platformer
         struct Cache { public int key; public string text; }
         static Cache cMoney = new Cache { key = -1 }, cTime = new Cache { key = -1 }, cHeight = new Cache { key = -99999 }, cBreaks = new Cache { key = -1 };
         static string Cached(ref Cache c, int key, System.Func<int, string> make) { if (c.key != key || c.text == null) { c.key = key; c.text = make(key); } return c.text; }
-        static readonly System.Func<int, string> MoneyS = v => v.ToString(), TimeS = v => PfRun.Clock(v / 10f), HeightS = v => v + " м", BreaksS = v => v.ToString("00");
+        static readonly System.Func<int, string> MoneyS = v => v.ToString(), TimeS = v => PfRun.Clock(v / 10f), HeightS = v => v + PfText.T(" м"), BreaksS = v => v.ToString("00");
 
         /// <summary>Шильдик: пластина + гравировка слева (мелкие капсы) + значение справа.</summary>
         static void Nameplate(Rect r, string label, string value, float a)
         {
             PfHints.Plate(r, a); float u = PfHints.U;
-            labelS.normal.textColor = new Color(Engrave.r, Engrave.g, Engrave.b, a); GUI.Label(new Rect(r.x + 14f * u, r.y, r.width * 0.5f, r.height), label, labelS);
+            labelS.normal.textColor = new Color(Engrave.r, Engrave.g, Engrave.b, a); GUI.Label(new Rect(r.x + 14f * u, r.y, r.width * 0.5f, r.height), PfText.T(label), labelS);
             valueS.normal.textColor = new Color(Ink.r, Ink.g, Ink.b, a); GUI.Label(new Rect(r.x + r.width * 0.3f, r.y, r.width * 0.7f - 14f * u, r.height), value, valueS);
         }
 
@@ -44,7 +44,7 @@ namespace Fortress.Platformer
             if (Event.current.type != EventType.Repaint) return;
             Styles(); float u = PfHints.U, h = 56f * u;
             if (!moneySeen) { lastMoney = PfBodyShop.Money; moneySeen = true; }
-            if (PfBodyShop.Money > lastMoney) PfRun.Say("Сдано +" + (PfBodyShop.Money - lastMoney), true);
+            if (PfBodyShop.Money > lastMoney) PfRun.Say(PfText.T("Сдано +") + (PfBodyShop.Money - lastMoney), true);
             lastMoney = PfBodyShop.Money;
             Nameplate(new Rect(24f * u, 24f * u, 190f * u, h), "ДЕНЬГИ", Cached(ref cMoney, PfBodyShop.Money, MoneyS), 1f);
             Nameplate(new Rect(Screen.width - 24f * u - 210f * u, 24f * u, 210f * u, h), "ВРЕМЯ", Cached(ref cTime, Mathf.FloorToInt(PfRun.RunTime * 10f), TimeS), 1f);
@@ -78,7 +78,7 @@ namespace Fortress.Platformer
             // --- справа: груз на спине (пока крюк держит альпиниста) и поломки ---
             var c = PfClimber.Live;
             float ag = PfHints.Alpha(10, c && (c.Hooked || !c.Alive));
-            if (ag > 0.003f) Nameplate(new Rect(W - 24f * u - 236f * u, H - 98f * u - 56f * u, 236f * u, 56f * u), "ГРУЗ", c && !c.Alive ? "погиб" : "на спине", ag);
+            if (ag > 0.003f) Nameplate(new Rect(W - 24f * u - 236f * u, H - 98f * u - 56f * u, 236f * u, 56f * u), "ГРУЗ", PfText.T(c && !c.Alive ? "погиб" : "на спине"), ag);
             Nameplate(new Rect(W - 24f * u - 236f * u, H - 30f * u - 56f * u, 236f * u, 56f * u), "ПОЛОМКИ", Cached(ref cBreaks, PfRobotBreak.Breaks, BreaksS), 1f);
         }
 
@@ -100,7 +100,7 @@ namespace Fortress.Platformer
                 GUI.Label(new Rect(p.x - 14f * u, p.y - 8f * u, 28f * u, 16f * u), Ticks[i], tickS);
             }
             tickS.normal.textColor = new Color(Engrave.r, Engrave.g, Engrave.b, 0.8f);
-            GUI.Label(new Rect(c.x - 22f * u, c.y + r.width * 0.18f, 44f * u, 14f * u), "м/с", tickS);
+            GUI.Label(new Rect(c.x - 22f * u, c.y + r.width * 0.18f, 44f * u, 14f * u), PfText.T("м/с"), tickS);
             float a = -135f + 270f * needle / WindMax; var m = GUI.matrix;
             GUIUtility.RotateAroundPivot(a, c);
             GUI.color = Signal; GUI.DrawTexture(new Rect(c.x - 1.5f * u, c.y - r.width * 0.36f, 3f * u, r.width * 0.42f), Texture2D.whiteTexture);

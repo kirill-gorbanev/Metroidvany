@@ -1,0 +1,14 @@
+ITCH DEVLOG, ENGLISH, 15.12.2026
+Куда: itch, Devlog страницы демо. Картинка: обложка с роботом и альпинистом.
+
+=== TITLE ===
+A one-armed robot, a mountain, and a man on its back: free demo
+
+=== BODY ===
+You are a rescue robot with one arm and no legs. You move by grabbing rock with the mouse and dragging your body up the slope.
+
+Somewhere near the top a climber is lying on a ledge. Hook him onto your back and bring him down the same way you came. Slip, and he falls. They only pay for a living one.
+
+The demo is one mountain. It is free and runs on Windows. This is month one of a game I plan to work on for forty years.
+
+If you try it, tell me how far you got and where you fell. That is the most useful thing you can send me.

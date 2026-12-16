@@ -1,0 +1,21 @@
+- [Shorts stats baseline](shorts-performance-baseline.md) — old shorts 281–1230 views; new style 771–1523 in 1–2 days, still 0 comments; «Правда о тюрьме» 3.9k
+- [Long video stats baseline](long-video-stats-baseline.md) — ep8 4 days: 10.3k impressions, CTR 0.5%, 126 views, 1:18 avg; ep7 37 views; «гора одной рукой» 2.5h: 6.9k impr, 80 views, ~1:48 avg; keep 6-8 min
+- [No black boxes, no speedups](no-black-boxes-no-speedups.md) — author dislikes black boxes under text and x3 sped-up footage
+- [Strong frames for preview](strong-frames-for-preview.md) — hover preview and first seconds need spectacular shots, not text, scribbles or blurred timelapse
+- [OBS multitrack](obs-multitrack-recording.md) — recordings since 2026-11-14: track 2 = mic only, track 3 = desktop; mic filter chain
+- [Long video edit style](long-video-edit-style.md) — story-like dissolves, no transition SFX/effects, tight pauses, no end title
+- [Low-power rendering](low-power-rendering.md) — circuit can't take full load: whisper ≤4 threads, ffmpeg 2 threads + NVENC, low priority
+- [Episode order: hook first](episode-order-hook-first.md) — ep1 got 0 views in 22h; cold-open teaser, Unity demo mid-episode
+- [Cut duplicated content](cut-duplicated-content.md) — drop search/brainstorm passes voiced again later + recaps; dull parts never early
+- [DTF articles](dtf-articles.md) — each episode → DTF article: author's words, txt for paste + html preview, readable frames + infographics
+- [No AI typography](no-ai-typography.md) — public texts: no em dash, arrows, «ёлочки», …; author spotted them in ep3 DTF
+- [Keep original voice sound](voice-keep-original-sound.md) — ep06: author chose untouched mic + normal music over EQ/denoise remix
+- [Series framework](series-framework.md) — videos + DTF: question, attempt, failure, search, conclusion, next question; 4 layers (game, art, personal, historical)
+- [Only my voice](only-my-voice-cut-videos.md) — episodes: mic track only; cut where a watched video plays or noise
+- [Ep08 montage rules](ep08-montage-rules.md) — never clip phrases, keep separators, no frozen frames, spectacular open, mountain form; full list D:\obs_vv\long\ПРАВИЛА-МОНТАЖА.md
+- [Next episode: Everest](next-episode-everest.md) — real-world topic first like «Правда о тюрьме» (270k impr at CTR 1.1%), ~3 min, game second half
+- [Series packaging decisions](series-packaging-decisions.md) — no episode numbers, AI only at the end, face, 100k target per video, A/B thumbnails
+- [Mountain post-mortem](mountain-postmortem-lessons.md) — title question in first 5 s, thumbnail changes with title, no process narration, 3-4 min, end with an action
+- [Chapter 1 recap video](chapter1-recap-video.md) — D:\obs_vv\long\2026-12-12_itogi: script, fragments, text cut, rough cut; waiting for author's recordings; next is the miner demo
+- [Big numbers halo](big-numbers-halo.md) — author wants big numbers and counters to look elite; only real numbers, one small number for viewers
+- [Render pipeline gotchas](render-pipeline-gotchas.md) — heredoc eats backslashes, nvenc needs -pix_fmt yuv420p, no PIL, tmap.json maps source to video time

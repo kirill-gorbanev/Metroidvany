@@ -1,0 +1,66 @@
+СТРАНИЦА ITCH, ВАРИАНТ C (16.12.2026)
+Что меняется против B: первый экран. Гифка геймплея стоит выше любого текста, первая строка говорит, что делает игрок.
+Источник: комментарии к статье на DTF 16.12 (К13, К14), эталон "Шапка поста и страницы игры".
+Остальной текст, инструкция и теги взяты из варианта B без правок.
+Проверка знаков: python tools/marketing/preflight.py --text design/marketing/itch_page_C.txt
+
+
+=== TITLE ===
+Metroidvany: Гора 01 (демо)
+
+
+=== SHORT DESCRIPTION ===
+Однорукий робот тащит альпиниста с горы. Платят только за живого.
+
+
+=== DESCRIPTION ===
+[картинка, первой строкой, до любого текста] 01_zahvat.gif: робот хватается рукой за камни и подтягивается
+
+[жирным] Вы ведёте однорукого робота вверх по горе, и каждый захват это решение.
+
+Хватаетесь мышью за камень, подтягиваетесь, хватаетесь снова. Наверху лежит альпинист. Цепляете его на спину и тащите вниз тем же путём.
+
+[картинка] 02_podbor.gif: робот подползает к альпинисту и цепляет его на спину
+
+Сорвались, значит уронили. За мёртвого не платят.
+
+Бесплатное демо, одна гора, Windows. Подсказки по управлению есть в игре.
+
+[жирным] You guide a one-armed robot up a mountain, and every grab is a decision.
+
+Grab rock with the mouse, pull yourself up, hook the climber onto your back and drag him down. Drop him and nobody pays. Free demo, one mountain, Windows.
+
+Сериал о разработке на YouTube, статьи на DTF, код на GitHub (три слова ссылками, одной строкой):
+https://youtube.com/channel/UCXr_XP3XjXPivN57cRkzfbQ
+https://dtf.ru/id293242
+https://github.com/kirill-gorbanev/Metroidvany
+
+
+=== SCREENSHOTS (правая колонка, сверху вниз) ===
+03_most.gif (человек на спине, мост над обрывом), 04_spusk.gif (спуск по настилу), дальше нынешние скриншоты.
+Гифки нарезаны из записи игры автора 16.12 (D:/obs_vv/2026-12-16 11-45-16.mkv), интерфейс обрезан.
+Гифки загружает автор: перетащить четыре файла из design/marketing/gif_02 в "Add screenshots".
+
+
+=== GAMEPLAY VIDEO ===
+Сейчас стоит ролик со значком "ОДНОЙ РУКОЙ" (значок в списке мёртвого). Предложение: ссылку убрать, место ролика займут гифки. Решает автор.
+
+
+=== HTML ОПИСАНИЯ (адреса картинок подставляются после загрузки) ===
+<p><img src="АДРЕС_01_zahvat"></p>
+<p><strong>Вы ведёте однорукого робота вверх по горе, и каждый захват это решение.</strong></p>
+<p>Хватаетесь мышью за камень, подтягиваетесь, хватаетесь снова. Наверху лежит альпинист. Цепляете его на спину и тащите вниз тем же путём.</p>
+<p><img src="АДРЕС_02_podbor"></p>
+<p>Сорвались, значит уронили. За мёртвого не платят.</p>
+<p>Бесплатное демо, одна гора, Windows. Подсказки по управлению есть в игре.</p>
+<p><strong>You guide a one-armed robot up a mountain, and every grab is a decision.</strong></p>
+<p>Grab rock with the mouse, pull yourself up, hook the climber onto your back and drag him down. Drop him and nobody pays. Free demo, one mountain, Windows.</p>
+<p>Сериал о разработке на <a href="https://youtube.com/channel/UCXr_XP3XjXPivN57cRkzfbQ">YouTube</a>, статьи на <a href="https://dtf.ru/id293242">DTF</a>, код на <a href="https://github.com/kirill-gorbanev/Metroidvany">GitHub</a>.</p>
+
+
+=== DOWNLOAD & INSTALL INSTRUCTIONS ===
+Без правок, как в варианте B (design/marketing/itch_page_B.txt).
+
+
+=== TAGS ===
+Без правок: 3d, atmospheric, climbing, difficult, mountains, physics, robots, short, singleplayer, snow

@@ -87,6 +87,7 @@ namespace Fortress.Platformer
             UpdateHintNear();
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb == null || Arm2Hero.Manual || Time.timeScale <= 0f) return;
+            if (!hintNear) return;     // билд 2 (игрок с DTF 16.12): радио работает только там, где показана подсказка — у кабины или у остановки, а не с любого места горы
             if (kb.eKey.wasPressedThisFrame) Radio(true);
             else if (kb.qKey.wasPressedThisFrame) Radio(false);
         }

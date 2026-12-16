@@ -7,7 +7,7 @@ namespace Fortress.Platformer
     /// вторая часть через месяц“ и ссылки на ютуб, на dtf»). Висит на приёмной (рядом с PfBodyShop). Когда тело сдано и деньги начислены:
     /// пара секунд, чтобы тело улеглось (обычная физика), затем плавное затемнение, время и герой замирают (Time.timeScale 0 и
     /// Arm2Hero.Manual — тот же флаг, что у паузы; контроллер и ввод героя не трогаются, R и Esc при этом мертвы), курсор показывается,
-    /// проявляются текст и две кнопки-ссылки. Пустой адрес скрывает свою кнопку. Ничего сверх: ни счётчиков, ни подсказок, ни «выйти».
+    /// проявляются текст и две кнопки-ссылки. Пустой адрес скрывает свою кнопку. Под ссылками — кнопка «Сыграть ещё раз» (автор 16.12). Ничего сверх: ни счётчиков, ни подсказок, ни «выйти».
     /// Раскладка по спеке дизайнера: единица u = высота экрана / 1080, всё от u.</summary>
     public class PfDemoEnd : MonoBehaviour
     {
@@ -27,7 +27,7 @@ namespace Fortress.Platformer
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Ended = false; }
 
-        void Awake() { shop = GetComponent<PfBodyShop>(); }
+        void Awake() { shop = GetComponent<PfBodyShop>(); Ended = false; }       // Ended — статика: после «начать заново» сцена новая, финала ещё не было
         /// <summary>Открыть ссылку (в веб-сборке — новая вкладка); строка в лог — видно в Player.log, что клик дошёл.</summary>
         public static void Open(string url) { url = url == null ? "" : url.Trim(); Debug.Log("[Финал] открываю ссылку: " + url); if (url.Length > 0) Application.OpenURL(url); }
         public string YoutubeUrl => youtubeUrl; public string DtfUrl => dtfUrl;
@@ -72,25 +72,26 @@ namespace Fortress.Platformer
             float bt = tt - textIn * 0f - buttonsDelay, ba = Mathf.Clamp01(bt / buttonsIn);
             bool yt = !string.IsNullOrWhiteSpace(youtubeUrl), dt = !string.IsNullOrWhiteSpace(dtfUrl);
             int n = (yt ? 1 : 0) + (dt ? 1 : 0);
+            bool restart = false;
 
             // 2. текст
             if (ta > 0f)
             {
-                float cy = (n > 0 ? 0.40f : 0.50f) * H, bw = 0.8f * W;
+                float cy = 0.40f * H, bw = 0.8f * W;
                 title.fontSize = Mathf.RoundToInt(64f * u); sub.fontSize = Mathf.RoundToInt(40f * u);
                 title.normal.textColor = new Color(Gold.r, Gold.g, Gold.b, ta); sub.normal.textColor = new Color(0.85f, 0.9f, 0.95f, ta);
                 float h1 = 80f * u, h2 = 56f * u, gap = 16f * u, top = cy - (h1 + gap + h2) * 0.5f;
-                GUI.Label(new Rect((W - bw) * 0.5f, top, bw, h1), "Демка закончилась.", title);
-                GUI.Label(new Rect((W - bw) * 0.5f, top + h1 + gap, bw, Mathf.Max(h2, 0f)), "Вторая часть — через месяц", sub);
+                GUI.Label(new Rect((W - bw) * 0.5f, top, bw, h1), PfText.T("Демка закончилась."), title);
+                GUI.Label(new Rect((W - bw) * 0.5f, top + h1 + gap, bw, Mathf.Max(h2, 0f)), PfText.T("Вторая часть — через месяц"), sub);
             }
 
-            // 3. кнопки-ссылки (кликаются, только когда полностью проявились)
-            if (n > 0 && ba > 0f)
+            // 3. кнопки-ссылки и «сыграть ещё раз» под ними (кликаются, только когда полностью проявились)
+            if (ba > 0f)
             {
                 float bwid = 300f * u, bh = 76f * u, gap = 40f * u, total = n * bwid + (n - 1) * gap, x = (W - total) * 0.5f, y = 0.62f * H - bh * 0.5f;
                 btn.fontSize = Mathf.RoundToInt(30f * u);
                 bool on = ba >= 0.99f; var prev = GUI.enabled; GUI.enabled = on; GUI.color = new Color(1f, 1f, 1f, ba);
-                void One(string label, string url)
+                void One(string label, System.Action act)
                 {
                     var r = new Rect(x, y, bwid, bh); x += bwid + gap;
                     var hov = on && r.Contains(Event.current.mousePosition); bool down = hov && UnityEngine.InputSystem.Mouse.current != null && UnityEngine.InputSystem.Mouse.current.leftButton.isPressed;
@@ -98,16 +99,19 @@ namespace Fortress.Platformer
                     var rr = down ? new Rect(r.x, r.y + 2f * u, r.width, r.height) : r;
                     var fill = down ? new Color(Gold.r, Gold.g, Gold.b, 0.38f) : hov ? new Color(Gold.r, Gold.g, Gold.b, 0.18f) : new Color(1f, 1f, 1f, 0.05f);
                     GUI.color = new Color(fill.r, fill.g, fill.b, fill.a * ba); GUI.DrawTexture(r, white); GUI.color = new Color(1f, 1f, 1f, ba);
-                    if (GUI.Button(r, GUIContent.none, GUIStyle.none)) Open(url);
+                    if (GUI.Button(r, GUIContent.none, GUIStyle.none)) act();
                     GUI.Label(rr, label, btn);
                     float b2 = Mathf.Max(2f * u, 1f); var edge = new Color(Gold.r, Gold.g, Gold.b, hov ? 1f : 0.55f); GUI.color = new Color(edge.r, edge.g, edge.b, edge.a * ba);
                     GUI.DrawTexture(new Rect(r.x, r.y, r.width, b2), white); GUI.DrawTexture(new Rect(r.x, r.yMax - b2, r.width, b2), white);
                     GUI.DrawTexture(new Rect(r.x, r.y, b2, r.height), white); GUI.DrawTexture(new Rect(r.xMax - b2, r.y, b2, r.height), white);
                     GUI.color = new Color(1f, 1f, 1f, ba);
                 }
-                if (yt) One("YouTube", youtubeUrl); if (dt) One("DTF", dtfUrl);
+                if (yt) One("YouTube", () => Open(youtubeUrl)); if (dt) One("DTF", () => Open(dtfUrl));
+                x = (W - bwid) * 0.5f; if (n > 0) y += bh + 28f * u;
+                One(PfText.T("Сыграть ещё раз"), () => restart = true);
                 GUI.color = Color.white; GUI.enabled = prev;
             }
+            if (restart) { Debug.Log("[Финал] сыграть ещё раз"); PfPause.RestartRun(); }
         }
     }
 }
